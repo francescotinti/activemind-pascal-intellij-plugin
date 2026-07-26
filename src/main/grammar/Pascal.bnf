@@ -73,10 +73,14 @@
 
   // Declarations that introduce a name share one mixin, so rename/navigation behave identically
   // everywhere and no generated class is hand-edited (CLAUDE.md §9.4, §11.2).
-  implements("constDecl|typeDecl|varDecl|fieldDecl|propertyDecl|routineDecl|enumMember|parameter|typeParam|unitHeader|programHeader|libraryHeader")
+  implements("constDecl|typeDecl|varDecl|fieldDecl|propertyDecl|routineDecl|enumMember|parameter|typeParam|programHeader|libraryHeader")
     ="com.activemind.intellij.pascal.psi.PascalNamedElement"
-  mixin("constDecl|typeDecl|varDecl|fieldDecl|propertyDecl|routineDecl|enumMember|parameter|typeParam|unitHeader|programHeader|libraryHeader")
+  mixin("constDecl|typeDecl|varDecl|fieldDecl|propertyDecl|routineDecl|enumMember|parameter|typeParam|programHeader|libraryHeader")
     ="com.activemind.intellij.pascal.psi.impl.PascalNamedElementImpl"
+
+  // A unit header keeps the shared named-element behaviour but redefines its name (see the mixin).
+  implements("unitHeader")="com.activemind.intellij.pascal.psi.PascalNamedElement"
+  mixin("unitHeader")="com.activemind.intellij.pascal.psi.impl.PascalUnitHeaderMixin"
 
   // Reference-bearing elements resolve through their own mixin.
   mixin("referenceExpr")="com.activemind.intellij.pascal.psi.impl.PascalReferenceExprMixin"

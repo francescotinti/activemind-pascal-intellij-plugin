@@ -49,6 +49,9 @@ Nothing released yet: `0.1.0-SNAPSHOT` is a development build, installable from
 
 ### Fixed
 
+- Namespaced units (`unit Models.Person;`) did not resolve from a `uses` clause, and a unit header
+  reported only the last segment of its name as the unit name.
+
 - Completion after a chain of two or more links (`O.Inner.`) returned nothing. Single-link
   completion always worked, which is why it went unnoticed.
 
@@ -58,5 +61,6 @@ Nothing released yet: `0.1.0-SNAPSHOT` is a development build, installable from
   still parses without errors, so nothing is flagged as invalid; only that expression's structure is
   wrong. Distinguishing the two needs to know whether `Foo` is generic, which the parser cannot ask.
 - `asm … end` blocks are tokenized but not parsed.
-- No stub indices yet, so symbol search and cross-unit resolution read PSI directly.
+- No stub indices yet, so symbol search and cross-unit resolution read PSI directly. Large projects
+  will feel this before they feel anything else.
 - No Free Pascal build/run integration, Lazarus import, inspections or debugger yet.

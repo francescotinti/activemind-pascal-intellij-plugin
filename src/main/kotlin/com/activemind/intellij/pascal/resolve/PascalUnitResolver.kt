@@ -18,14 +18,26 @@ import com.intellij.psi.search.GlobalSearchScope
 object PascalUnitResolver {
 
     fun findUnit(project: Project, unitName: String, scope: GlobalSearchScope): PascalFile? {
-        val wanted = unitName.substringAfterLast('.').toPascalKey()
+        // A namespaced unit is stored under its FULL name (`unit Models.Person;` in
+        // `models.person.pas`), so reducing the request to its last segment before comparing made
+        // every dotted unit unresolvable. Both forms are accepted: the full name first, because it is
+        // the more specific match, then the last segment for a unit whose file drops the namespace.
+        val full = unitName.trim().toPascalKey()
+        val lastSegment = full.substringAfterLast('.')
         val manager = PsiManager.getInstance(project)
 
-        return FileTypeIndex.getFiles(PascalFileType, scope)
+        val candidates = FileTypeIndex.getFiles(PascalFileType, scope)
             .asSequence()
-            .filter { it.nameWithoutExtension.toPascalKey() == wanted }
-            .mapNotNull { manager.findFile(it) as? PascalFile }
-            .firstOrNull()
+            .mapNotNull { file ->
+                when (file.nameWithoutExtension.toPascalKey()) {
+                    full -> 0 to file
+                    lastSegment -> 1 to file
+                    else -> null
+                }
+            }
+            .sortedBy { it.first }
+
+        return candidates.mapNotNull { manager.findFile(it.second) as? PascalFile }.firstOrNull()
     }
 
     /** Every unit name available in [scope], for completion of `uses` clauses. */
