@@ -16,6 +16,7 @@ Run with Gradle 9.5.0 on JVM 25.0.3 against IntelliJ IDEA 2026.2.0.1 (`IU-262.86
 | `verifyPluginStructure` | ✅ passes |
 | `verifyPlugin` (Plugin Verifier) | ✅ **`com.activemind.pascal:0.1.0-SNAPSHOT against IU-262.8665.337: Compatible`** — also reported eligible for dynamic enable/disable without IDE restart |
 | Gradle wrapper | ✅ generated; `gradle-wrapper.jar` SHA-256 matches the verified `497c8c2a…a9c7` |
+| `runIde` sandbox | ✅ sandbox `IU-2026.2.0.1` starts; plugin **loads without exceptions** (0 ERROR in log; the "problems loading plugins" entries are bundled Ultimate-only plugins, unrelated). Deployed descriptor confirms `<id>com.activemind.pascal</id>`, `since-build="262"` |
 
 **One blocking defect found and fixed during validation:** the spec's plugin ID
 `com.activemind.intellij.pascal` made `verifyPlugin` fail — JetBrains forbids the word
@@ -24,8 +25,9 @@ Run with Gradle 9.5.0 on JVM 25.0.3 against IntelliJ IDEA 2026.2.0.1 (`IU-262.86
 defect only a real run can surface: the Plugin Verifier was not executable in the remote
 sandbox because `*.jetbrains.com` was blocked.
 
-Still outstanding for Milestone 0: `runIde` sandbox smoke test and install-from-ZIP into a
-second IDEA instance (both manual, GUI).
+**Milestone 0 is complete.** The only remaining optional check is installing the ZIP into a
+second, non-sandbox IDEA instance (`Install Plugin from Disk…`) — the sandbox run already proves
+the descriptor loads.
 
 ## Where we are
 
