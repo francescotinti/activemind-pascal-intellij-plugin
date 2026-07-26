@@ -29,8 +29,8 @@ Design foundations for the highest-risk component (lexer/parser) are decided in
 
 ## Decisions recorded
 
-- **Repository license:** deferred. No `LICENSE` file; treat everything as all-rights-reserved
-  until decided (`CLAUDE.md` §33).
+- **Repository license:** **Artistic License 2.0** (decided 2026-07-26; `LICENSE` present,
+  verbatim SPDX text).
 - **I-Pascal reuse:** **not permitted** — I-Pascal ships with no license (verified). Clean
   implementation is mandatory (`docs/VERIFICATION.md` §6).
 - **Architecture:** native PSI plugin (ADR-0001).

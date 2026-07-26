@@ -116,8 +116,11 @@ the 2026.1 row). The correct branch is **262** — do not copy the wrong value i
 
 ## 6. Legal baseline — I-Pascal
 
-**Decision recorded:** repository license *deferred* (no `LICENSE` file yet; treat everything as
-all-rights-reserved). I-Pascal reuse *pending license verification*.
+**Decision recorded:** repository license = **Artistic License 2.0** (decided 2026-07-26;
+`LICENSE` holds the verbatim SPDX text). I-Pascal reuse *pending license verification*.
+
+> Note: our repository being Artistic-2.0 does not change the I-Pascal finding below — I-Pascal
+> has **no** license of its own, so it grants us nothing to reuse regardless of our license.
 
 **Verification result: I-Pascal has NO license.** No `LICENSE`/`LICENSE.txt`/`COPYING` in
 `casteng/i-pascal`, no license header in source files, readme silent, homepage
