@@ -4,7 +4,7 @@ import com.activemind.intellij.pascal.psi.PascalArgumentList
 import com.activemind.intellij.pascal.psi.PascalParameter
 import com.activemind.intellij.pascal.psi.PascalRoutineDecl
 import com.activemind.intellij.pascal.psi.PascalTypes
-import com.activemind.intellij.pascal.resolve.PascalImportedSymbols
+import com.activemind.intellij.pascal.resolve.PascalOverloads
 import com.activemind.intellij.pascal.resolve.PascalScopes
 import com.activemind.intellij.pascal.util.toPascalKey
 import com.intellij.lang.parameterInfo.CreateParameterInfoContext
@@ -90,16 +90,13 @@ class PascalParameterInfoHandler : ParameterInfoHandler<PascalArgumentList, Pasc
      * presented rather than one arbitrarily chosen signature (CLAUDE.md §12.6).
      */
     private fun candidateRoutines(argumentList: PascalArgumentList): List<PascalRoutineDecl> {
-        val callee = calleeNameOf(argumentList)?.toPascalKey() ?: return emptyList()
-        // Imported units are consulted too: an overload declared in a used unit is just as real as
-        // a local one. Comparison goes through the canonical key, like every other lookup.
-        val local = PascalScopes.visibleDeclarations(argumentList)
-        val imported = PascalImportedSymbols.importedDeclarations(argumentList)
-        return (local + imported)
+        val callee = calleeNameOf(argumentList) ?: return emptyList()
+        // The SAME collector the references use, so Parameter Info and Ctrl+Click can never
+        // disagree about what the call might target. No arity filtering here on purpose: while
+        // typing, the argument list is incomplete, and the whole overload set is what the user
+        // needs to see (CLAUDE.md §12.6).
+        return PascalOverloads.candidates(argumentList, callee)
             .filterIsInstance<PascalRoutineDecl>()
-            .filter { it.name?.toPascalKey() == callee }
-            .distinct()
-            .toList()
     }
 
     private fun calleeNameOf(argumentList: PascalArgumentList): String? {

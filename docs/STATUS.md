@@ -335,6 +335,27 @@ as braces at all, so the matching machinery never asked about them. They now sha
 
 First brace-matching tests in the project (7), including a broken-file case.
 
+## PR 3 — overload resolution (done, closes §12.6 initial phase)
+
+References are now **poly-variant**: an overload set has several legitimate targets and
+`PsiReferenceBase` had no way to expose them — it silently returned the first.
+**112 tests green**; `verifyPlugin` **Compatible**.
+
+- New `PascalOverloads` — one collector shared by reference resolution and Parameter Info, so the
+  two can no longer disagree about what a call might target.
+- Arity filtering counts declared **identifiers**, not parameter nodes (`A, B: Integer` is arity 2),
+  and treats defaulted parameters as a range (minimum..maximum), so `Greet('hi')` matches
+  `Greet(Name: string; Loud: Boolean = False)`.
+- When the set does not narrow to one, `multiResolve` returns all of it and `resolve()` returns
+  null — §12.6: *"Non scegliere arbitrariamente un overload quando la semantica è incerta"*.
+- Parameter Info deliberately does **not** filter by arity: while typing, the argument list is
+  incomplete and the full set is what the user needs.
+
+**A conceptual mistake worth recording**: the first version treated every duplicated name as an
+overload set, which broke three existing shadowing tests. In Pascal **only routines overload**;
+a variable, constant or type with the same name is *shadowed* — the innermost wins and the outer
+ones are invisible. Treating shadowing as ambiguity turns correct code into a false multi-target.
+
 ## Next steps
 
 - **Manual Milestone-0 smoke:** `./gradlew runIde` (sandbox loads without plugin exceptions) and
