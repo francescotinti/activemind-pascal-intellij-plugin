@@ -7,7 +7,7 @@
 **Target IDE verificato:** IntelliJ IDEA 2026.2.0.1, build `262.8665.337`  
 **Nome provvisorio del progetto:** `object-pascal-intellij`  
 **Nome visualizzato provvisorio:** `Object Pascal`  
-**Plugin ID provvisorio:** `com.activemind.intellij.pascal`  
+**Plugin ID definitivo:** `com.activemind.pascal` (deciso 2026-07-26; NON può contenere `intellij`)  
 **Package radice provvisorio:** `com.activemind.intellij.pascal`  
 **Vendor provvisorio:** `Active Mind`  
 **Linguaggio del plugin:** Kotlin, con codice Java generato da Grammar-Kit/JFlex  
@@ -41,6 +41,17 @@ originale dove differiscono:
 5. **`since-build = 262`** è corretto: la tabella docs JetBrains riporta per errore `261` — ignorarlo.
 6. **Parser output FPC**: le severità reali su cui indicizzare sono **Fatal / Error / Warning /
    Note / Hint** (formato `file(riga,col) Severità: testo`).
+7. **Plugin ID — correzione bloccante scoperta eseguendo il Plugin Verifier (2026-07-26).**
+   Il valore originale `com.activemind.intellij.pascal` fa **fallire `verifyPlugin`**: JetBrains
+   vieta i plugin ID contenenti la parola `intellij` (regola `TemplateWordInPluginId`, attiva dal
+   2024-03-26). ID definitivo: **`com.activemind.pascal`**. Note:
+   - la regola vale **solo per il plugin ID**: il package Kotlin `com.activemind.intellij.pascal`,
+     il `pluginGroup` Maven e gli id dei `Configurable` possono conservare `intellij`;
+   - **non** usare `-mute TemplateWordInPluginId` per aggirare il controllo (vietato da §0.7, e
+     comunque applicabile solo a plugin già pubblicati);
+   - l'ID è **permanente** dopo la pubblicazione sul Marketplace.
+   Esito dopo la correzione: `com.activemind.pascal:0.1.0-SNAPSHOT against IU-262.8665.337:
+   **Compatible**`.
 
 Vincolo d'ambiente: la sessione remota di sviluppo non può scaricare la piattaforma
 (`*.jetbrains.com` bloccato); build e validazione avvengono in locale (`docs/VERIFICATION.md` §7).
@@ -625,7 +636,7 @@ rootProject.name = "object-pascal-intellij"
 ```properties
 pluginGroup=com.activemind.intellij.pascal
 pluginVersion=0.1.0-SNAPSHOT
-pluginId=com.activemind.intellij.pascal
+pluginId=com.activemind.pascal
 pluginName=Object Pascal
 pluginVendor=Active Mind
 
@@ -821,7 +832,7 @@ Versionare:
 
 ```xml
 <idea-plugin>
-    <id>com.activemind.intellij.pascal</id>
+    <id>com.activemind.pascal</id>
     <name>Object Pascal</name>
     <vendor>Active Mind</vendor>
 
