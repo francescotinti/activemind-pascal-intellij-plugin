@@ -58,6 +58,10 @@
             language="Object Pascal"
             implementationClass="com.activemind.intellij.pascal.completion.PascalCompletionContributor"/>
 
+        <codeInsight.parameterInfo
+            language="Object Pascal"
+            implementationClass="com.activemind.intellij.pascal.completion.PascalParameterInfoHandler"/>
+
         <psiDocumentationTargetProvider
             implementation="com.activemind.intellij.pascal.documentation.PascalDocumentationTargetProvider"/>
 

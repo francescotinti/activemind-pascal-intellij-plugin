@@ -25,9 +25,34 @@ object PascalMembers {
         else -> emptyList()
     }
 
+    /**
+     * Members of [type] that are legitimately visible from [accessSite].
+     *
+     * Inside the declaring type everything is visible; from outside only public/published members
+     * are. Without this filter the IDE would happily offer — and navigate to — private fields,
+     * which is worse than offering nothing because it suggests code that will not compile.
+     */
+    fun accessibleMembersOf(type: PascalType, accessSite: PsiElement): List<PascalNamedElement> {
+        val declaringBody = (type as? PascalType.Named)?.body
+        val insideDeclaringType = declaringBody != null &&
+            PsiTreeUtil.isAncestor(declaringBody, accessSite, false)
+
+        if (insideDeclaringType) return membersOf(type)
+
+        return membersOf(type).filter { member ->
+            PascalVisibility.of(member as PsiElement).isAccessibleFromOutside
+        }
+    }
+
     fun findMember(type: PascalType, name: String): PascalNamedElement? {
         val key = name.toPascalKey()
         return membersOf(type).firstOrNull { it.name?.toPascalKey() == key }
+    }
+
+    /** Like [findMember] but honouring visibility from [accessSite]. */
+    fun findAccessibleMember(type: PascalType, name: String, accessSite: PsiElement): PascalNamedElement? {
+        val key = name.toPascalKey()
+        return accessibleMembersOf(type, accessSite).firstOrNull { it.name?.toPascalKey() == key }
     }
 
     private fun collectMembers(

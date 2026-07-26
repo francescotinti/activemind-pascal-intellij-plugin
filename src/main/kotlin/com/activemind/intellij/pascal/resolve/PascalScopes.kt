@@ -10,6 +10,7 @@ import com.activemind.intellij.pascal.psi.PascalRoutineDecl
 import com.activemind.intellij.pascal.psi.PascalTypeDecl
 import com.activemind.intellij.pascal.psi.PascalTypes
 import com.activemind.intellij.pascal.psi.PascalVarDecl
+import com.activemind.intellij.pascal.psi.PascalWithStatement
 import com.activemind.intellij.pascal.util.toPascalKey
 import com.intellij.psi.PsiElement
 import com.intellij.psi.util.PsiTreeUtil
@@ -30,9 +31,30 @@ object PascalScopes {
         var scope: PsiElement? = origin
         while (scope != null) {
             yieldAll(declarationsDirectlyIn(scope, stopAt = origin))
+
+            // `with Expr do ...` injects the members of Expr's type into the scope. Enclosing
+            // `with` statements are handled because this runs at every level of the walk.
+            if (scope is PascalWithStatement) {
+                yieldAll(membersInjectedBy(scope, origin))
+            }
             scope = scope.parent
         }
     }
+
+    /**
+     * Members brought into scope by a `with` statement.
+     *
+     * Multiple receivers (`with A, B do`) are searched right-to-left, which is the Pascal rule:
+     * the last receiver wins when both expose the same name.
+     */
+    private fun membersInjectedBy(
+        withStatement: PascalWithStatement,
+        accessSite: PsiElement,
+    ): List<PascalNamedElement> =
+        withStatement.exprList.reversed().flatMap { receiver ->
+            val outerScope = withStatement.parent ?: return@flatMap emptyList()
+            PascalMemberResolution.membersOfExpression(receiver, accessSite, outerScope)
+        }
 
     fun resolve(origin: PsiElement, name: String): PascalNamedElement? {
         val key = name.toPascalKey()

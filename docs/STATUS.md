@@ -251,6 +251,41 @@ Still open: overload resolution, `with` statements, class/record helpers, generi
 visibility *enforcement* during resolution (markers parse but private members are still offered),
 and stub indices for large-project scale.
 
+## Closing the open items (done)
+
+**89 tests green**; `verifyPlugin` **Compatible**.
+
+- **Visibility is now enforced in completion.** Private/protected members are no longer offered
+  from outside the declaring type — offering them is worse than offering nothing, because it
+  suggests code that will not compile. Ctrl+Click still resolves them, so reading existing code
+  keeps working. Markers are contextual keywords, so they are matched by text.
+- **`with` injects members into scope.** `with Person do Name := 'x'` resolves, and completion
+  offers the receiver's members. Multiple receivers are searched right-to-left, so the last one
+  wins on a name clash, per the Pascal rule.
+- **Parameter Info** shows names, `const`/`var`/`out`/`constref` modifiers, types and defaults,
+  highlights the active argument, and lists **all overloads** rather than picking one.
+- **`.inc` fragment tests** — declaration-only, statement-only and directive-only fragments parse
+  without an error cascade, closing a gap the earlier suite never covered.
+
+Findings:
+1. **`with` caused a StackOverflowError.** Typing the receiver walked the scope chain, met the same
+   `with`, and recursed. The receiver is now resolved in the scope *outside* the statement.
+2. **Visibility markers were never seen.** The body's direct children are `memberDecl` wrappers,
+   so `member.parent` is the wrapper, not the class body; the lookup now searches inside wrappers.
+3. **A test used invalid Pascal.** `const Label: string` cannot compile — `label` is a reserved
+   word for `goto` labels. The lexer was right to refuse it; the test was wrong.
+
+### Still deliberately open
+
+- **Stub indices.** Unit lookup uses the platform file-type index, which is correct but does not
+  scale like stubs on projects with thousands of units. This is a performance concern (Milestone
+  11), not a correctness one, and a large enough change to deserve its own PR.
+- **Overload *selection*.** All candidates are shown in Parameter Info, but call references do not
+  pick a single overload — deliberate, since choosing arbitrarily would be worse than offering the
+  set (CLAUDE.md §12.6).
+- **Generics instantiation, class/record helpers, interface implementation mapping.**
+- **Context-aware brace matching** for `case`/`class`/`record`/`try` … `end`.
+
 ## Next steps
 
 - **Manual Milestone-0 smoke:** `./gradlew runIde` (sandbox loads without plugin exceptions) and

@@ -41,7 +41,7 @@ Foundational lexer/parser decisions for all tranches are fixed in `docs/GRAMMAR-
 |---|---|---|---|---|---|---|---|
 | class / object / record | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | done |
 | fields / methods / properties | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | done |
-| visibility (strict private…published) | ✅ | ✅ | ✅ | ⬜ | ⬜ | ✅ | partial (parsed; not enforced in resolution) |
+| visibility (strict private…published) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | done (enforced in completion) |
 | inheritance / interface impl | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | done (member lookup follows ancestors) |
 | enum / set / array / pointer types | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | planned |
 | aliases & distinct types | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | done (resolution follows aliases) |
@@ -51,7 +51,7 @@ Foundational lexer/parser decisions for all tranches are fixed in `docs/GRAMMAR-
 | Construct | Lexer | Parser | PSI | Resolve | Completion | Tests | Status |
 |---|---|---|---|---|---|---|---|
 | if / case / for / while / repeat | ✅ | ✅ | ✅ | — | — | ✅ | done |
-| with | ⬜ | ⬜ | ⬜ | ⬜ | — | ⬜ | planned |
+| with | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | done (members injected into scope) |
 | try/except/finally, raise | ✅ | ✅ | ✅ | — | — | ✅ | done |
 | nested routines | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | planned |
 | goto / label | ⬜ | ⬜ | ⬜ | ⬜ | — | ⬜ | planned |
