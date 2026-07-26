@@ -93,6 +93,33 @@ Two findings worth keeping:
    classpath — which does catch an unpackaged icon (confirmed by deleting one). A wrong path in
    code remains a manual-sandbox check.
 
+## Tasks 4–5 — lexer, parser, PSI (done)
+
+`Pascal.flex` + `Pascal.bnf` are live and wired into the build; 150 PSI classes are generated.
+Added `PascalLexerAdapter`, `PascalParserDefinition`, `PascalFile`, `PascalTokenSets`,
+syntax highlighter + factory, and a colour settings page. **25 tests green**
+(4 file type, 8 lexer, 13 parser); `verifyPlugin` still **Compatible**.
+
+The lexer implements the decisions from `docs/GRAMMAR-DESIGN.md`: one identifier rule plus a
+`Locale.ROOT` keyword table, directives separated from comments by the `$` after the opener,
+unterminated comments/strings emitted as a single recoverable token, and a catch-all rule that
+guarantees progress (no zero-length loops).
+
+Three defects found by running the suite, each worth remembering:
+
+1. **`recoverWhile` swallowed the following declaration.** Grammar-Kit applies it after *every*
+   invocation, not only after a failure, so recovery ate the next `const`/`var` entry. Fixed by
+   stopping recovery at `IDENTIFIER`, where the next declaration begins.
+2. **`program` could not have declaration sections** — the root rule went straight from header to
+   `begin`, so `var I: Integer;` failed to parse.
+3. **`clean` + build produced no lexer.** `generateLexer` reported UP-TO-DATE with its output
+   already deleted, because `pathToClass` was unset and the task could not declare its output
+   precisely. Fixed with explicit `targetRootOutputDir` + `pathToClass` (and `mustRunAfter(clean)`),
+   satisfying the §6.3.1 requirement that a clean build regenerates everything.
+
+Not yet done in this area: golden AST dumps, `.inc` fragment tests, generics/helpers
+(tranche D), and semantic work (stubs, indices, resolution) — all still ahead.
+
 ## Next steps
 
 - **Manual Milestone-0 smoke:** `./gradlew runIde` (sandbox loads without plugin exceptions) and

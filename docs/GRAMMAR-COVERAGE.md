@@ -21,25 +21,25 @@ Foundational lexer/parser decisions for all tranches are fixed in `docs/GRAMMAR-
 | Construct | Lexer | Parser | PSI | Resolve | Completion | Tests | Status |
 |---|---|---|---|---|---|---|---|
 | file type + language registration | — | — | — | — | — | ✅ | **done** (Task 3: `.pas .pp .p .lpr .dpr .dpk .inc`) |
-| program header | ⬜ | ⬜ | ⬜ | — | — | ⬜ | planned |
-| unit header + interface/implementation | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | planned |
-| library / package header | ⬜ | ⬜ | ⬜ | — | — | ⬜ | planned |
-| `uses` clause (+ `in 'path'`) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | planned |
-| const / type / var sections | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | planned |
-| global routine decl + heading | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | planned |
-| parameters (const/var/out/constref) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | planned |
-| begin/end compound statement | ⬜ | ⬜ | ⬜ | — | — | ⬜ | planned |
-| simple calls & references | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | planned |
-| comments `{ }` `(* *)` `//` | ⬜ | — | ⬜ | — | — | ⬜ | planned |
-| compiler directives `{$…}` (as tokens) | ⬜ | — | ⬜ | — | — | ⬜ | planned |
+| program header | ✅ | ✅ | ✅ | — | — | ✅ | done |
+| unit header + interface/implementation | ✅ | ✅ | ✅ | ⬜ | ⬜ | ✅ | done |
+| library / package header | ✅ | ✅ | ✅ | — | — | ⬜ | partial |
+| `uses` clause (+ `in 'path'`) | ✅ | ✅ | ✅ | ⬜ | ⬜ | ✅ | done |
+| const / type / var sections | ✅ | ✅ | ✅ | ⬜ | ⬜ | ✅ | done |
+| global routine decl + heading | ✅ | ✅ | ✅ | ⬜ | ⬜ | ✅ | done |
+| parameters (const/var/out/constref) | ✅ | ✅ | ✅ | ⬜ | ⬜ | ✅ | done |
+| begin/end compound statement | ✅ | ✅ | ✅ | — | — | ✅ | done |
+| simple calls & references | ✅ | ✅ | ✅ | ⬜ | ⬜ | ✅ | done |
+| comments `{ }` `(* *)` `//` | ✅ | — | ✅ | — | — | ✅ | done |
+| compiler directives `{$…}` (as tokens) | ✅ | — | ✅ | — | — | ✅ | done |
 | `{$I include}` navigation | ⬜ | — | ⬜ | ⬜ | — | ⬜ | planned |
-| string / number literals | ⬜ | — | ⬜ | — | — | ⬜ | planned |
+| string / number literals | ✅ | — | ✅ | — | — | ✅ | done |
 
 ### Tranche B — types & members
 
 | Construct | Lexer | Parser | PSI | Resolve | Completion | Tests | Status |
 |---|---|---|---|---|---|---|---|
-| class / object / record | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | planned |
+| class / object / record | ✅ | ✅ | ✅ | ⬜ | ⬜ | ⬜ | partial (parses; no members tests yet) |
 | fields / methods / properties | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | planned |
 | visibility (strict private…published) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | planned |
 | inheritance / interface impl | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | planned |
@@ -50,9 +50,9 @@ Foundational lexer/parser decisions for all tranches are fixed in `docs/GRAMMAR-
 
 | Construct | Lexer | Parser | PSI | Resolve | Completion | Tests | Status |
 |---|---|---|---|---|---|---|---|
-| if / case / for / while / repeat | ⬜ | ⬜ | ⬜ | — | — | ⬜ | planned |
+| if / case / for / while / repeat | ✅ | ✅ | ✅ | — | — | ✅ | done |
 | with | ⬜ | ⬜ | ⬜ | ⬜ | — | ⬜ | planned |
-| try/except/finally, raise | ⬜ | ⬜ | ⬜ | — | — | ⬜ | planned |
+| try/except/finally, raise | ✅ | ✅ | ✅ | — | — | ✅ | done |
 | nested routines | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | planned |
 | goto / label | ⬜ | ⬜ | ⬜ | ⬜ | — | ⬜ | planned |
 

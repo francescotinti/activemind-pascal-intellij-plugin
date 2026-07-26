@@ -1,0 +1,281 @@
+{
+  parserClass="com.activemind.intellij.pascal.parser.PascalParser"
+  parserUtilClass="com.intellij.lang.parser.GeneratedParserUtilBase"
+
+  psiClassPrefix="Pascal"
+  psiImplClassSuffix="Impl"
+  psiPackage="com.activemind.intellij.pascal.psi"
+  psiImplPackage="com.activemind.intellij.pascal.psi.impl"
+
+  elementTypeHolderClass="com.activemind.intellij.pascal.psi.PascalTypes"
+  elementTypeClass="com.activemind.intellij.pascal.psi.PascalElementType"
+  tokenTypeClass="com.activemind.intellij.pascal.psi.PascalTokenType"
+
+  // Token names are shared with Pascal.flex: the lexer imports PascalTypes, so there is exactly
+  // one token model (CLAUDE.md §8.4). Keywords are matched case-insensitively by the lexer via a
+  // single lookup table — see docs/GRAMMAR-DESIGN.md decision 1.
+  tokens=[
+    // --- trivia -----------------------------------------------------------------
+    WHITE_SPACE='regexp:\s+'
+    LINE_COMMENT='regexp://.*'
+    BLOCK_COMMENT='regexp:\{[^$][^}]*\}'
+    COMPILER_DIRECTIVE='regexp:\{\$[^}]*\}'
+
+    // --- literals ---------------------------------------------------------------
+    IDENTIFIER='regexp:[a-zA-Z_][a-zA-Z0-9_]*'
+    INTEGER_LITERAL='regexp:\d+'
+    REAL_LITERAL='regexp:\d+\.\d+'
+    STRING_LITERAL="regexp:'([^'\r\n]|'')*'"
+    CHAR_CODE_LITERAL='regexp:#\d+'
+
+    // --- keywords ---------------------------------------------------------------
+    AND='and'          ARRAY='array'        AS='as'              ASM='asm'
+    BEGIN='begin'      CASE='case'          CLASS='class'        CONST='const'
+    CONSTRUCTOR='constructor'                DESTRUCTOR='destructor'
+    CONSTREF='constref'                      DISPINTERFACE='dispinterface'
+    DIV='div'          DO='do'              DOWNTO='downto'      ELSE='else'
+    END='end'          EXCEPT='except'      EXPORTS='exports'
+    FINALIZATION='finalization'              FINALLY='finally'
+    FILE='file'        FOR='for'            FORWARD='forward'    FUNCTION='function'
+    GENERIC='generic'  GOTO='goto'          IF='if'
+    IMPLEMENTATION='implementation'          IN='in'
+    INHERITED='inherited'                    INITIALIZATION='initialization'
+    INLINE='inline'    INTERFACE='interface' IS='is'             LABEL='label'
+    LIBRARY='library'  MOD='mod'            NIL='nil'            NOT='not'
+    OBJECT='object'    OF='of'              ON='on'              OPERATOR='operator'
+    OR='or'            OUT='out'            PACKED='packed'      PACKAGE='package'
+    PROCEDURE='procedure'                    PROGRAM='program'
+    PROPERTY='property'                      RAISE='raise'
+    RECORD='record'    REPEAT='repeat'
+    RESOURCESTRING='resourcestring'          SET='set'
+    SHL='shl'          SHR='shr'            SPECIALIZE='specialize'
+    STRING='string'    THEN='then'          THREADVAR='threadvar'
+    TO='to'            TRY='try'            TYPE='type'          UNIT='unit'
+    UNTIL='until'      USES='uses'          VAR='var'            WHILE='while'
+    WITH='with'        XOR='xor'
+
+    // --- operators and punctuation ---------------------------------------------
+    ASSIGN=':='        PLUS='+'             MINUS='-'            STAR='*'
+    SLASH='/'          EQ='='               NEQ='<>'             LT='<'
+    GT='>'             LE='<='              GE='>='              AT='@'
+    CARET='^'          DOTDOT='..'          DOT='.'              COMMA=','
+    SEMI=';'           COLON=':'            LPAREN='('           RPAREN=')'
+    LBRACKET='['       RBRACKET=']'
+  ]
+
+  // Recovery is attached per-rule (never globally) so a broken declaration does not swallow the
+  // rest of the file — docs/GRAMMAR-DESIGN.md decision 4.
+  extends(".*Expr")=expr
+}
+
+// ============================================================================
+// File roots
+// ============================================================================
+
+pascalFile ::= programFile | unitFile | libraryFile | fragmentFile
+
+private programFile ::= programHeader usesClause? declaration* block '.'?
+private unitFile ::= unitHeader interfaceSection? implementationSection?
+                     initializationSection? finalizationSection? END? '.'?
+private libraryFile ::= libraryHeader usesClause? declaration* block '.'?
+
+// An include fragment (.inc) has no header: parse a best-effort sequence so a standalone
+// fragment still yields highlighting and partial PSI (CLAUDE.md §3.2).
+private fragmentFile ::= fragmentItem*
+private fragmentItem ::= declaration | statement | COMPILER_DIRECTIVE
+
+programHeader ::= PROGRAM qualifiedName programParams? ';' { pin=1 }
+unitHeader ::= UNIT qualifiedName ';' { pin=1 }
+libraryHeader ::= LIBRARY qualifiedName ';' { pin=1 }
+
+private programParams ::= '(' identifierList? ')'
+
+// ============================================================================
+// Sections
+// ============================================================================
+
+interfaceSection ::= INTERFACE usesClause? declaration* { pin=1 }
+implementationSection ::= IMPLEMENTATION usesClause? declaration* { pin=1 }
+initializationSection ::= INITIALIZATION statementList? { pin=1 }
+finalizationSection ::= FINALIZATION statementList? { pin=1 }
+
+usesClause ::= USES usesItem (',' usesItem)* ';' { pin=1 recoverWhile=usesRecover }
+usesItem ::= qualifiedName (IN STRING_LITERAL)?
+private usesRecover ::= !(';' | INTERFACE | IMPLEMENTATION | declarationStart | BEGIN | END)
+
+// ============================================================================
+// Declarations
+// ============================================================================
+
+declaration ::= constSection | typeSection | varSection | threadVarSection
+              | resourceStringSection | labelSection | routineDecl
+              { recoverWhile=declarationRecover }
+
+private declarationStart ::= CONST | TYPE | VAR | THREADVAR | RESOURCESTRING | LABEL
+                           | PROCEDURE | FUNCTION | CONSTRUCTOR | DESTRUCTOR | OPERATOR
+private declarationRecover ::= !(declarationStart | INTERFACE | IMPLEMENTATION
+                              | INITIALIZATION | FINALIZATION | BEGIN | END | USES)
+
+constSection ::= CONST constDecl* { pin=1 }
+constDecl ::= IDENTIFIER (':' typeRef)? '=' expr ';' { pin=1 recoverWhile=memberRecover }
+
+typeSection ::= TYPE typeDecl* { pin=1 }
+typeDecl ::= IDENTIFIER '=' typeRef ';' { pin=2 recoverWhile=memberRecover }
+
+varSection ::= VAR varDecl* { pin=1 }
+threadVarSection ::= THREADVAR varDecl* { pin=1 }
+varDecl ::= identifierList ':' typeRef ('=' expr)? ';' { pin=2 recoverWhile=memberRecover }
+
+resourceStringSection ::= RESOURCESTRING resourceStringDecl* { pin=1 }
+resourceStringDecl ::= IDENTIFIER '=' expr ';' { pin=2 recoverWhile=memberRecover }
+
+labelSection ::= LABEL identifierList ';' { pin=1 }
+
+// Recovery after a declaration must stop at IDENTIFIER: that is where the NEXT declaration in the
+// same section begins. Without it the recovery would swallow the following declaration, because
+// Grammar-Kit applies recoverWhile after every invocation, not only after a failure.
+private memberRecover ::= !(IDENTIFIER | declarationStart | BEGIN | END | INTERFACE
+                          | IMPLEMENTATION | INITIALIZATION | FINALIZATION | USES)
+
+// ----------------------------------------------------------------------------
+// Routines
+// ----------------------------------------------------------------------------
+
+routineDecl ::= routineHeading ';' routineDirective* routineBody? { pin=1 }
+
+routineHeading ::= routineKind qualifiedName parameterList? (':' typeRef)?
+private routineKind ::= PROCEDURE | FUNCTION | CONSTRUCTOR | DESTRUCTOR | OPERATOR
+
+routineDirective ::= (FORWARD | INLINE | IDENTIFIER) ';'
+
+private routineBody ::= declaration* block ';'?
+
+parameterList ::= '(' (parameter (';' parameter)*)? ')' { pin=1 }
+parameter ::= parameterModifier? identifierList (':' typeRef)? ('=' expr)?
+private parameterModifier ::= CONST | VAR | OUT | CONSTREF
+
+// ============================================================================
+// Types
+// ============================================================================
+
+typeRef ::= arrayType | setType | pointerType | recordType | classType
+          | enumType | subrangeType | routineType | simpleType
+
+simpleType ::= qualifiedName | STRING | FILE
+pointerType ::= '^' typeRef { pin=1 }
+arrayType ::= PACKED? ARRAY ('[' arrayIndex (',' arrayIndex)* ']')? OF typeRef { pin=2 }
+private arrayIndex ::= expr ('..' expr)?
+setType ::= PACKED? SET OF typeRef { pin=2 }
+enumType ::= '(' enumMember (',' enumMember)* ')'
+enumMember ::= IDENTIFIER ('=' expr)?
+subrangeType ::= expr '..' expr
+routineType ::= (PROCEDURE | FUNCTION) parameterList? (':' typeRef)? (OF OBJECT)?
+
+recordType ::= PACKED? RECORD memberDecl* END { pin=2 }
+classType ::= PACKED? (CLASS | OBJECT | INTERFACE) classAncestors? memberDecl* END { pin=2 }
+private classAncestors ::= '(' qualifiedName (',' qualifiedName)* ')'
+
+memberDecl ::= visibilitySection | fieldDecl | routineDecl | propertyDecl
+             { recoverWhile=memberDeclRecover }
+private memberDeclRecover ::= !(END | ';' | declarationStart | PROPERTY | IDENTIFIER)
+
+visibilitySection ::= 'strict'? (IDENTIFIER)
+fieldDecl ::= identifierList ':' typeRef ';' { pin=2 }
+propertyDecl ::= PROPERTY IDENTIFIER propertyIndex? (':' typeRef)? propertyAccessor* ';' { pin=1 }
+private propertyIndex ::= '[' parameter (';' parameter)* ']'
+private propertyAccessor ::= IDENTIFIER (qualifiedName | INTEGER_LITERAL)?
+
+// ============================================================================
+// Statements
+// ============================================================================
+
+block ::= BEGIN statementList? END { pin=1 }
+
+statementList ::= statement (';' statement?)*
+
+statement ::= block
+            | ifStatement
+            | caseStatement
+            | forStatement
+            | whileStatement
+            | repeatStatement
+            | withStatement
+            | tryStatement
+            | raiseStatement
+            | gotoStatement
+            | inheritedStatement
+            | assignmentOrCall
+            { recoverWhile=statementRecover }
+
+private statementRecover ::= !(';' | END | ELSE | UNTIL | EXCEPT | FINALLY
+                             | declarationStart | INITIALIZATION | FINALIZATION)
+
+ifStatement ::= IF expr THEN statement? (ELSE statement?)? { pin=1 }
+caseStatement ::= CASE expr OF caseItem* (ELSE statementList?)? END { pin=1 }
+caseItem ::= caseLabels ':' statement? ';'?
+private caseLabels ::= caseLabel (',' caseLabel)*
+private caseLabel ::= expr ('..' expr)?
+forStatement ::= FOR forControl DO statement? { pin=1 }
+private forControl ::= qualifiedName ':=' expr (TO | DOWNTO) expr
+                     | qualifiedName IN expr
+whileStatement ::= WHILE expr DO statement? { pin=1 }
+repeatStatement ::= REPEAT statementList? UNTIL expr { pin=1 }
+withStatement ::= WITH expr (',' expr)* DO statement? { pin=1 }
+tryStatement ::= TRY statementList? (exceptPart | finallyPart) END { pin=1 }
+private exceptPart ::= EXCEPT exceptHandler* (ELSE statementList?)? | EXCEPT statementList?
+exceptHandler ::= ON IDENTIFIER (':' typeRef)? DO statement? ';'? { pin=1 }
+private finallyPart ::= FINALLY statementList?
+raiseStatement ::= RAISE expr? { pin=1 }
+gotoStatement ::= GOTO (IDENTIFIER | INTEGER_LITERAL) { pin=1 }
+inheritedStatement ::= INHERITED (qualifiedName argumentList?)? { pin=1 }
+
+assignmentOrCall ::= expr (':=' expr)?
+
+// ============================================================================
+// Expressions (precedence climbing — no direct left recursion)
+// ============================================================================
+
+expr ::= relationalExpr
+
+relationalExpr ::= additiveExpr (relationalOp additiveExpr)*
+private relationalOp ::= '=' | '<>' | '<' | '>' | '<=' | '>=' | IN | IS
+
+additiveExpr ::= multiplicativeExpr (additiveOp multiplicativeExpr)*
+private additiveOp ::= '+' | '-' | OR | XOR
+
+multiplicativeExpr ::= unaryExpr (multiplicativeOp unaryExpr)*
+private multiplicativeOp ::= '*' | '/' | DIV | MOD | AND | SHL | SHR | AS
+
+unaryExpr ::= unaryOp* postfixExpr
+private unaryOp ::= '+' | '-' | NOT | '@'
+
+postfixExpr ::= primaryExpr postfixOp*
+private postfixOp ::= '.' IDENTIFIER | argumentList | indexList | '^'
+
+argumentList ::= '(' (expr (',' expr)*)? ')'
+indexList ::= '[' (expr (',' expr)*)? ']'
+
+primaryExpr ::= literal
+              | parenExpr
+              | setConstructor
+              | inheritedExpr
+              | specializeExpr
+              | referenceExpr
+
+parenExpr ::= '(' expr ')' { pin=1 }
+setConstructor ::= '[' (setElement (',' setElement)*)? ']' { pin=1 }
+private setElement ::= expr ('..' expr)?
+inheritedExpr ::= INHERITED qualifiedName?
+specializeExpr ::= SPECIALIZE qualifiedName typeArguments?
+private typeArguments ::= '<' typeRef (',' typeRef)* '>'
+referenceExpr ::= IDENTIFIER
+
+literal ::= INTEGER_LITERAL | REAL_LITERAL | STRING_LITERAL | CHAR_CODE_LITERAL | NIL
+          | STRING
+
+// ============================================================================
+// Shared
+// ============================================================================
+
+qualifiedName ::= IDENTIFIER ('.' IDENTIFIER)*
+identifierList ::= IDENTIFIER (',' IDENTIFIER)*

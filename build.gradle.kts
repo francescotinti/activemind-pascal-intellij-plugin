@@ -71,7 +71,45 @@ intellijPlatform {
     }
 }
 
+// Generated lexer/parser sources live under build/ and are never versioned (CLAUDE.md §5.1).
+// The two generator roots stay separate so cleaning one cannot delete the other's output.
+sourceSets {
+    main {
+        java {
+            srcDir(tasks.generateLexer.flatMap { it.targetRootOutputDir })
+            srcDir(tasks.generateParser.flatMap { it.targetRootOutputDir })
+        }
+    }
+}
+
 tasks {
+    generateLexer {
+        sourceFile.set(file("src/main/grammar/Pascal.flex"))
+        // pathToClass must be set explicitly: without it the task cannot declare its output
+        // precisely, reports UP-TO-DATE after a clean, and leaves compilation without sources.
+        targetRootOutputDir.set(layout.buildDirectory.dir("generated/sources/grammarkit-lexer/java/main"))
+        pathToClass.set("com/activemind/intellij/pascal/lexer/PascalLexer.java")
+        purgeOldFiles.set(true)
+        mustRunAfter(clean)
+    }
+
+    generateParser {
+        sourceFile.set(file("src/main/grammar/Pascal.bnf"))
+        targetRootOutputDir.set(layout.buildDirectory.dir("generated/sources/grammarkit-parser/java/main"))
+        pathToParser.set("com/activemind/intellij/pascal/parser/PascalParser.java")
+        pathToPsiRoot.set("com/activemind/intellij/pascal/psi")
+        purgeOldFiles.set(true)
+        mustRunAfter(clean)
+    }
+
+    compileJava {
+        dependsOn(generateLexer, generateParser)
+    }
+
+    compileKotlin {
+        dependsOn(generateLexer, generateParser)
+    }
+
     test {
         useJUnit()
     }

@@ -22,6 +22,17 @@
             implementationClass="com.activemind.intellij.pascal.lang.PascalFileType"
             fieldName="INSTANCE"
             extensions="pas;pp;p;lpr;dpr;dpk;inc"/>
+
+        <lang.parserDefinition
+            language="Object Pascal"
+            implementationClass="com.activemind.intellij.pascal.parser.PascalParserDefinition"/>
+
+        <lang.syntaxHighlighterFactory
+            language="Object Pascal"
+            implementationClass="com.activemind.intellij.pascal.editor.highlighting.PascalSyntaxHighlighterFactory"/>
+
+        <colorSettingsPage
+            implementation="com.activemind.intellij.pascal.editor.colors.PascalColorSettingsPage"/>
     </extensions>
 
     <!--
