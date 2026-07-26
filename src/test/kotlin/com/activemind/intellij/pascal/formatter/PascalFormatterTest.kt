@@ -78,6 +78,24 @@ class PascalFormatterTest : BasePlatformTestCase() {
         """.trimIndent()
     )
 
+    fun testIdempotentOnClassWithHeritage() = assertIdempotent(
+        """
+        unit U;
+        interface
+        type
+          IBaz = interface
+          end;
+          TBar = class
+          end;
+          TFoo = class(TBar, IBaz)
+          public
+            Name: string;
+          end;
+        implementation
+        end.
+        """.trimIndent()
+    )
+
     fun testFormatterPreservesStringContents() {
         val source = "program P;\nbegin\n  WriteLn('a  ,  b := c');\nend."
         val formatted = format(source)

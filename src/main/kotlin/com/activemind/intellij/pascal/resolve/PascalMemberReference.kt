@@ -62,11 +62,35 @@ object PascalMemberResolution {
             ?: receiver.takeIf { it.node?.elementType == PascalTypes.IDENTIFIER }
             ?: return null
 
+        // In a chain `a.b.c` the receiver of `.c` is the leaf `b`, which is a MEMBER of `a` and
+        // not a name in the lexical scope. Type it through its own receiver first; only fall back
+        // to the scope chain when there is no preceding dot.
+        precedingReceiverOf(identifier)?.let { outer ->
+            val outerType = typeOfReceiver(outer, resolutionOrigin) ?: return null
+            val member = PascalMembers.findMember(outerType, identifier.text) ?: return null
+            return PascalTypeInference.typeOfDeclaration(member as PsiElement)
+                .takeUnless { it is PascalType.Unknown || it is PascalType.Error }
+        }
+
         // Resolve from [resolutionOrigin], not from the receiver itself: for a `with` receiver the
         // origin is the scope OUTSIDE the with, otherwise typing the receiver would walk back into
         // the same with statement and recurse forever.
         val declaration = PascalScopes.resolve(resolutionOrigin, identifier.text) ?: return null
         val type = PascalTypeInference.typeOfDeclaration(declaration as PsiElement)
         return type.takeUnless { it is PascalType.Unknown || it is PascalType.Error }
+    }
+
+    /**
+     * The expression to the left of the dot that precedes [identifier], if any.
+     *
+     * `postfixOp` is a private grammar rule, so a chain is one flat `postfixExpr` whose children
+     * are `receiver DOT IDENTIFIER DOT IDENTIFIER…`; the preceding receiver is therefore the
+     * sibling before the dot that sits before this identifier.
+     */
+    private fun precedingReceiverOf(identifier: PsiElement): PsiElement? {
+        val siblings = identifier.parent?.node?.getChildren(null) ?: return null
+        val index = siblings.indexOfFirst { it.psi === identifier }
+        if (index < 1 || siblings[index - 1].elementType != PascalTypes.DOT) return null
+        return siblings.take(index - 1).lastOrNull { it.psi != null }?.psi
     }
 }

@@ -42,7 +42,8 @@ Foundational lexer/parser decisions for all tranches are fixed in `docs/GRAMMAR-
 | class / object / record | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | done |
 | fields / methods / properties | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | done |
 | visibility (strict private…published) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | done (enforced in completion) |
-| inheritance / interface impl | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | done (member lookup follows ancestors) |
+| inheritance (base class) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | done (incl. cross-unit) |
+| interface implementation | ✅ | ✅ | ✅ | ✅ | — | ✅ | partial (heritage split + gutter marker; interface→implementors needs an index) |
 | enum / set / array / pointer types | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | planned |
 | aliases & distinct types | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | done (resolution follows aliases) |
 
@@ -70,7 +71,7 @@ Foundational lexer/parser decisions for all tranches are fixed in `docs/GRAMMAR-
 
 | Construct | Lexer | Parser | PSI | Resolve | Completion | Tests | Status |
 |---|---|---|---|---|---|---|---|
-| `asm … end` | ⬜ | ⬜ | ⬜ | — | — | ⬜ | planned |
+| `asm … end` | ✅ (token) | ❌ | — | — | — | — | **not parsed**: ASM is lexed but no rule uses it, so asm blocks do not parse and `asm`/`end` is excluded from brace matching |
 | packages / exports | ⬜ | ⬜ | ⬜ | ⬜ | — | ⬜ | planned |
 | dotted unit names | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | planned |
 | escaped identifiers (per dialect) | ⬜ | ⬜ | ⬜ | ⬜ | — | ⬜ | planned |

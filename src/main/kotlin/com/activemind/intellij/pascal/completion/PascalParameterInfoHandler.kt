@@ -4,7 +4,9 @@ import com.activemind.intellij.pascal.psi.PascalArgumentList
 import com.activemind.intellij.pascal.psi.PascalParameter
 import com.activemind.intellij.pascal.psi.PascalRoutineDecl
 import com.activemind.intellij.pascal.psi.PascalTypes
+import com.activemind.intellij.pascal.resolve.PascalImportedSymbols
 import com.activemind.intellij.pascal.resolve.PascalScopes
+import com.activemind.intellij.pascal.util.toPascalKey
 import com.intellij.lang.parameterInfo.CreateParameterInfoContext
 import com.intellij.lang.parameterInfo.ParameterInfoUIContext
 import com.intellij.lang.parameterInfo.ParameterInfoUtils
@@ -88,10 +90,14 @@ class PascalParameterInfoHandler : ParameterInfoHandler<PascalArgumentList, Pasc
      * presented rather than one arbitrarily chosen signature (CLAUDE.md §12.6).
      */
     private fun candidateRoutines(argumentList: PascalArgumentList): List<PascalRoutineDecl> {
-        val callee = calleeNameOf(argumentList) ?: return emptyList()
-        return PascalScopes.visibleDeclarations(argumentList)
+        val callee = calleeNameOf(argumentList)?.toPascalKey() ?: return emptyList()
+        // Imported units are consulted too: an overload declared in a used unit is just as real as
+        // a local one. Comparison goes through the canonical key, like every other lookup.
+        val local = PascalScopes.visibleDeclarations(argumentList)
+        val imported = PascalImportedSymbols.importedDeclarations(argumentList)
+        return (local + imported)
             .filterIsInstance<PascalRoutineDecl>()
-            .filter { it.name.equals(callee, ignoreCase = true) }
+            .filter { it.name?.toPascalKey() == callee }
             .distinct()
             .toList()
     }

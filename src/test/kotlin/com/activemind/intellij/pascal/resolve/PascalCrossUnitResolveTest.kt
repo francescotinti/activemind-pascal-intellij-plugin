@@ -100,6 +100,89 @@ class PascalCrossUnitResolveTest : BasePlatformTestCase() {
         assertNull("without a uses clause the symbol must not resolve", resolvedNameAtCaret())
     }
 
+    /** BUG 1: inheriting from an ancestor declared in a USED unit must work. */
+    fun testInheritsMemberFromAncestorInUsedUnit() {
+        myFixture.addFileToProject(
+            "base.pas",
+            """
+            unit Base;
+            interface
+            type
+              TBase = class
+              public
+                InheritedField: Integer;
+              end;
+            implementation
+            end.
+            """.trimIndent()
+        )
+        myFixture.configureByText(
+            "main.pas",
+            """
+            program P;
+            uses
+              Base;
+            type
+              TChild = class(TBase)
+              public
+                OwnField: Integer;
+              end;
+            var
+              Item: TChild;
+            begin
+              Item.<caret>
+            end.
+            """.trimIndent()
+        )
+        myFixture.completeBasic()
+        val items = myFixture.lookupElementStrings.orEmpty()
+        assertTrue("own member, got ${'$'}items", items.contains("OwnField"))
+        assertTrue(
+            "member inherited from an ancestor in a used unit must be offered, got ${'$'}items",
+            items.contains("InheritedField"),
+        )
+    }
+
+    /** Negative: the ancestor lives in a unit that is NOT used, so nothing is contributed. */
+    fun testAncestorInUnusedUnitContributesNothing() {
+        myFixture.addFileToProject(
+            "base.pas",
+            """
+            unit Base;
+            interface
+            type
+              TBase = class
+              public
+                InheritedField: Integer;
+              end;
+            implementation
+            end.
+            """.trimIndent()
+        )
+        myFixture.configureByText(
+            "main.pas",
+            """
+            program P;
+            type
+              TChild = class(TBase)
+              public
+                OwnField: Integer;
+              end;
+            var
+              Item: TChild;
+            begin
+              Item.<caret>
+            end.
+            """.trimIndent()
+        )
+        myFixture.completeBasic()
+        val items = myFixture.lookupElementStrings.orEmpty()
+        assertFalse(
+            "without a uses clause the ancestor is unknown: ${'$'}items",
+            items.contains("InheritedField"),
+        )
+    }
+
     fun testLocalDeclarationShadowsImportedOne() {
         addMathUtils()
         myFixture.configureByText(

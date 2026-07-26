@@ -1,11 +1,13 @@
 package com.activemind.intellij.pascal.types
 
+import com.activemind.intellij.pascal.psi.PascalClassType
 import com.activemind.intellij.pascal.psi.PascalFieldDecl
 import com.activemind.intellij.pascal.psi.PascalNamedElement
 import com.activemind.intellij.pascal.psi.PascalPropertyDecl
 import com.activemind.intellij.pascal.psi.PascalRoutineDecl
 import com.activemind.intellij.pascal.psi.PascalTypeDecl
 import com.activemind.intellij.pascal.psi.PascalTypes
+import com.activemind.intellij.pascal.psi.impl.PascalAncestorRefMixin
 import com.activemind.intellij.pascal.util.toPascalKey
 import com.intellij.psi.PsiElement
 import com.intellij.psi.util.PsiTreeUtil
@@ -78,22 +80,32 @@ object PascalMembers {
         return members
     }
 
-    /** Members of every ancestor named in the class header, e.g. `TChild = class(TParent)`. */
+    /**
+     * Members contributed by ancestors.
+     *
+     * A class inherits from its BASE CLASS only. The interfaces it lists are contracts: their
+     * members are not inherited, and offering them would suggest methods the class may never have
+     * implemented. An interface, by contrast, does inherit from its parent interfaces.
+     */
     private fun inheritedMembers(
         body: PsiElement,
         visited: MutableSet<String>,
         depth: Int,
     ): List<PascalNamedElement> {
-        val ancestors = body.node.getChildren(null)
-            .filter { it.elementType == PascalTypes.QUALIFIED_NAME }
-            .mapNotNull { it.psi }
+        val classType = body as? PascalClassType ?: return emptyList()
+        val heritage = PascalHeritageResolver.heritageOf(classType)
+
+        val contributors = when (PascalHeritageResolver.kindOf(classType)) {
+            PascalTypeKind.INTERFACE -> heritage.interfaces
+            else -> listOfNotNull(heritage.baseClass)
+        }
 
         val inherited = mutableListOf<PascalNamedElement>()
-        ancestors.forEach { ancestor ->
+        contributors.forEach { ancestor ->
             val key = ancestor.text.toPascalKey()
             if (!visited.add(key)) return@forEach // already walked: cyclic or diamond
 
-            val declaration = ancestor.reference?.resolve() as? PascalTypeDecl
+            val declaration = (ancestor as? PascalAncestorRefMixin)?.resolveTypeDeclaration()
                 ?: resolveTypeByName(ancestor, ancestor.text)
                 ?: return@forEach
 

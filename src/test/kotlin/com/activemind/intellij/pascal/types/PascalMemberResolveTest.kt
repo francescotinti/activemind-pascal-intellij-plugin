@@ -123,6 +123,30 @@ class PascalMemberResolveTest : BasePlatformTestCase() {
         assertNull("a member that does not exist must not resolve", name)
     }
 
+    /** BUG 3: the middle segment of a chain must be typed as a member, not looked up lexically. */
+    fun testResolvesChainedMemberAccess() {
+        val name = resolvedNameAtCaret(
+            """
+            program P;
+            type
+              TAddress = class
+              public
+                City: string;
+              end;
+              TPerson = class
+              public
+                Address: TAddress;
+              end;
+            var
+              Person: TPerson;
+            begin
+              Person.Address.Ci<caret>ty := 'x';
+            end.
+            """.trimIndent()
+        )
+        assertEquals("City", name)
+    }
+
     fun testMemberCompletionAfterDot() {
         myFixture.configureByText(
             "Test.pas",

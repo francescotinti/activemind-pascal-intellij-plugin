@@ -286,6 +286,32 @@ Findings:
 - **Generics instantiation, class/record helpers, interface implementation mapping.**
 - **Context-aware brace matching** for `case`/`class`/`record`/`try` … `end`.
 
+## PR 1 — heritage, interfaces, cross-unit inheritance (done)
+
+Three **active defects** fixed — these produced wrong answers, not missing ones.
+**99 tests green**; `verifyPlugin` **Compatible**.
+
+1. **Cross-unit inheritance was dead.** `inheritedMembers` called `ancestor.reference?.resolve()`,
+   but `qualifiedName` had no mixin so the reference was always `null`; it silently fell back to a
+   current-file-only search. Earlier tests passed only because base and derived lived in one file.
+   Fixed with a dedicated `ancestorRef` rule + mixin — deliberately NOT a mixin on `qualifiedName`,
+   which also carries every declaration name and would create self-references.
+2. **Interface members were injected as phantom members.** Completion on a `TFoo = class(TBar, IBaz)`
+   offered `IBaz`'s methods even when `TFoo` never implemented them. A class now inherits from its
+   **base class only**; an interface still inherits from its parent interfaces.
+3. **`a.b.c` was not typed.** The middle segment was looked up lexically instead of as a member of
+   `a`; chains now type through their own receiver.
+
+Also: `PascalHeritageResolver` classifies ancestors **without guessing** — anything unresolvable
+goes to `unclassified`, never to `baseClass`. Gutter marker for implementation → interface member,
+matching on name **and** kind **and** arity (arity counts identifiers: `A, B: Integer` is 2).
+`PascalParameterInfoHandler` now uses the canonical `toPascalKey()` and consults imported units.
+Removed the stray `Test.pas` that had been committed from manual testing.
+
+**Not done, deliberately**: interface→implementors navigation (needs a project-wide scan, forbidden
+by §12.5 without an index — becomes cheap with stubs) and an "unimplemented member" inspection (too
+many false positives: method resolution clauses, `implements` delegation, abstract classes).
+
 ## Next steps
 
 - **Manual Milestone-0 smoke:** `./gradlew runIde` (sandbox loads without plugin exceptions) and

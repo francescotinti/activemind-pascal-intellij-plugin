@@ -77,6 +77,7 @@
   // Reference-bearing elements resolve through their own mixin.
   mixin("referenceExpr")="com.activemind.intellij.pascal.psi.impl.PascalReferenceExprMixin"
   mixin("postfixExpr")="com.activemind.intellij.pascal.psi.impl.PascalPostfixExprMixin"
+  mixin("ancestorRef")="com.activemind.intellij.pascal.psi.impl.PascalAncestorRefMixin"
   mixin("simpleType")="com.activemind.intellij.pascal.psi.impl.PascalSimpleTypeMixin"
   mixin("usesItem")="com.activemind.intellij.pascal.psi.impl.PascalUsesItemMixin"
 }
@@ -185,8 +186,13 @@ subrangeType ::= expr '..' expr
 routineType ::= (PROCEDURE | FUNCTION) parameterList? (':' typeRef)? (OF OBJECT)?
 
 recordType ::= PACKED? RECORD memberDecl* END { pin=2 }
-classType ::= PACKED? (CLASS | OBJECT | INTERFACE) classAncestors? memberDecl* END { pin=2 }
-private classAncestors ::= '(' qualifiedName (',' qualifiedName)* ')'
+classType ::= PACKED? classKind classHeritage? memberDecl* END { pin=2 }
+private classKind ::= CLASS | OBJECT | INTERFACE
+
+// Public and labelled so base class and implemented interfaces can be told apart. They share one
+// syntax, so the distinction is made semantically by PascalHeritageResolver, never by position.
+classHeritage ::= '(' ancestorRef (',' ancestorRef)* ')' { pin=1 }
+ancestorRef ::= qualifiedName
 
 // Order matters: fieldDecl is tried before visibilitySection, because a visibility marker
 // (private/public/...) is a CONTEXTUAL keyword, i.e. an ordinary IDENTIFIER to the lexer.

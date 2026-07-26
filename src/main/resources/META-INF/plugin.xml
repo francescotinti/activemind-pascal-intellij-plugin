@@ -65,6 +65,10 @@
         <psiDocumentationTargetProvider
             implementation="com.activemind.intellij.pascal.documentation.PascalDocumentationTargetProvider"/>
 
+        <codeInsight.lineMarkerProvider
+            language="Object Pascal"
+            implementationClass="com.activemind.intellij.pascal.navigation.PascalImplementationLineMarkerProvider"/>
+
         <lang.findUsagesProvider
             language="Object Pascal"
             implementationClass="com.activemind.intellij.pascal.refactoring.PascalFindUsagesProvider"/>

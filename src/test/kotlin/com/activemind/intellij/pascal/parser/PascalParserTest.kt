@@ -131,6 +131,40 @@ class PascalParserTest : BasePlatformTestCase() {
         """.trimIndent()
     )
 
+    fun testClassWithBaseAndInterfaces() = assertParsesCleanly(
+        """
+        unit U;
+        interface
+        type
+          IBaz = interface
+            procedure Go;
+          end;
+          TBar = class
+          end;
+          TFoo = class(TBar, IBaz)
+            procedure Go;
+          end;
+        implementation
+        end.
+        """.trimIndent()
+    )
+
+    fun testInterfaceWithParentInterface() = assertParsesCleanly(
+        """
+        unit U;
+        interface
+        type
+          IBase = interface
+          end;
+          IChild = interface(IBase)
+          end;
+        implementation
+        end.
+        """.trimIndent()
+    )
+
+    fun testTruncatedHeritageRecovers() = assertRecovers("type TFoo = class(TBar,")
+
     fun testMixedCaseKeywords() = assertParsesCleanly(
         """
         PROGRAM P;
