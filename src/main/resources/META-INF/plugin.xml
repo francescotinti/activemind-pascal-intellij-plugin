@@ -38,9 +38,11 @@
             language="Object Pascal"
             implementationClass="com.activemind.intellij.pascal.editor.PascalCommenter"/>
 
-        <lang.braceMatcher
-            language="Object Pascal"
-            implementationClass="com.activemind.intellij.pascal.editor.PascalBraceMatcher"/>
+        <!-- Registered on the file-type EP: only this one accepts a full BraceMatcher /
+             NontrivialBraceMatcher, which is what allows `end` to have several openers. -->
+        <braceMatcher
+            filetype="Object Pascal"
+            implementationClass="com.activemind.intellij.pascal.editor.PascalContextualBraceMatcher"/>
 
         <lang.foldingBuilder
             language="Object Pascal"

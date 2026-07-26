@@ -312,6 +312,29 @@ Removed the stray `Test.pas` that had been committed from manual testing.
 by §12.5 without an index — becomes cheap with stubs) and an "unimplemented member" inspection (too
 many false positives: method resolution clauses, `implements` delegation, abstract classes).
 
+## PR 2 — contextual brace matching (done, closes §10.4)
+
+`end` now matches the keyword it actually closes: `begin`, `case`, `class`, `record`, `object`
+and `try`. **106 tests green**; `verifyPlugin` **Compatible**.
+
+`PairedBraceMatcher` maps a token to exactly ONE opposite, which is why only `begin`/`end` and
+`repeat`/`until` could be registered before. The fix is `NontrivialBraceMatcher` (via
+`PairedBraceMatcherAdapter`), whose `getOppositeBraceTokenTypes` returns a **list**. It must be
+registered on the **`braceMatcher`** file-type EP — `lang.braceMatcher` only accepts the
+one-to-one interface.
+
+The non-obvious part: overriding `getOppositeBraceTokenTypes` alone changed nothing, because
+`getBraceTokenGroupId` returned **-1** for `case`/`class`/`record`/`try` — they were not recognised
+as braces at all, so the matching machinery never asked about them. They now share `begin`'s group.
+
+**Deliberately not paired**, to avoid being wrong:
+- `asm` — the token is lexed but no rule uses it, so `asm … end` does not parse at all.
+- `interface` — it is both a unit section (not closed by `end`) and a type kind
+  (`IFoo = interface … end`, which is). Distinguishing them needs a look back for `=`; a matcher
+  that is right half the time is worse than one that stays silent.
+
+First brace-matching tests in the project (7), including a broken-file case.
+
 ## Next steps
 
 - **Manual Milestone-0 smoke:** `./gradlew runIde` (sandbox loads without plugin exceptions) and
