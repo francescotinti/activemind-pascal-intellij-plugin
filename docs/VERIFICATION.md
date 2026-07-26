@@ -1,0 +1,155 @@
+# Verification report — toolchain, platform API & legal baseline
+
+**Purpose:** de-risk the `CLAUDE.md` specification *before* writing code, by verifying
+every pinned version, DSL signature and legal assumption against authoritative live
+sources. Method: JetBrains SDK docs source (`JetBrains/intellij-sdk-docs`), plugin
+public-API dumps and task sources on GitHub, official Gradle checksums, Kotlin release
+docs, and Free Pascal documentation. Date of verification: **2026-07-26**.
+
+> Overall verdict: **0 critical findings.** Every version fixed by the spec exists and
+> the pins are mutually consistent. The corrections below are precision/hardening only.
+
+---
+
+## 1. Target platform & toolchain — all VERIFIED
+
+| Item (as pinned in CLAUDE.md) | Verdict | Evidence |
+|---|---|---|
+| IntelliJ IDEA `2026.2.0.1` = build `262.8665.337` | ✅ | JetBrains release-notes article "IntelliJ IDEA 2026.2.0.1 (262.8665.337 build)" |
+| `since-build = 262` | ✅ | branch rule `26`+`2`; all 2026.2 builds are `262.xxxx` |
+| Java toolchain **25** | ✅ | SDK docs `build_number_ranges.md`: 2026.2 → Java 25 (the 21→25 bump lands *at* 2026.2; 2026.1 was 21) |
+| Gradle `9.5.0` | ✅ | gradle.org/releases (released 2026-04-28) |
+| Gradle `-bin` SHA-256 `553c78f5…6b746` | ✅ **exact** | gradle.org/release-checksums |
+| `gradle-wrapper.jar` SHA-256 `497c8c2a…a9c7` | ✅ **exact** | gradle.org/release-checksums |
+| Kotlin Gradle Plugin `2.4.10` | ✅ | kotlinlang.org/docs/releases (2026-07-14) |
+| IntelliJ Platform Gradle Plugin `2.18.1` | ✅ | plugin CHANGELOG (2026-07-10), latest 2.x |
+| GrammarKit subplugin `2.18.1` | ✅ | integrated subplugin, rides the platform-plugin version (added in 2.12.0) |
+| FPC `3.2.2` baseline | ✅ | still the current stable in 2026 (3.2.4 = RC only, 3.3.x = dev) |
+| `JvmTarget.JVM_25` in KGP DSL | ✅ | KGP enum (introduced 2.3.0) |
+| foojay-resolver-convention `1.0.0` | ✅ | Gradle plugin portal |
+
+**Key consistency insight:** Gradle **9.5.0 is the correct pin precisely because Kotlin
+2.4.x declares 9.5.0 as its maximum fully-supported Gradle.** Do **not** bump to 9.6.x
+while on Kotlin 2.4.x. This is not arbitrary — it is a hard compatibility ceiling.
+
+## 2. Build DSL (`build.gradle.kts` / `settings.gradle.kts`) — VERIFIED
+
+Verified against the plugin's public-API dump and integration tests:
+
+- `intellijPlatform { intellijIdea(platformVersion) }` — real helper. **Note:** IntelliJ IDEA
+  Community/Ultimate were **unified in 2026** (IC no longer separately published), so
+  `intellijIdea(...)` is now the preferred form. `create(IntelliJPlatformType.IntellijIdea, v)`
+  and `intellijIdeaCommunity/Ultimate(...)` remain valid equivalents.
+- `testFramework(TestFrameworkType.Platform)` — verified (`Platform` object exists).
+- `pluginConfiguration { ideaVersion { sinceBuild = …; untilBuild = provider { null } } }`
+  — verified. Leaving `untilBuild` unset is the *recommended* pattern for since-build 243+;
+  the project-configuration verifier flags it if set.
+- `pluginVerification { ides { create(IntelliJPlatformType.IntellijIdea, platformVersion) } }`
+  — verified.
+- `settings.gradle.kts`: `id("org.jetbrains.intellij.platform.settings")` +
+  `intellijPlatform { defaultRepositories() }` — verified.
+- `kotlin.stdlib.default.dependency=false` — correct; platform bundles stdlib + coroutines,
+  and the verifier warns if stdlib is not excluded.
+- `org.gradle.configuration-cache=true` — supported by 2.18.x (tracking issues closed; the
+  plugin's own build enables it). Verify against the concrete task graph as milestones grow.
+- Minimum Gradle for the 2.x line is **9.0.0** — 9.5.0 satisfies it.
+
+## 3. Grammar-Kit / JFlex wiring (§6.3.1) — VERIFIED, with corrections
+
+- `generateLexer` and `generateParser` **both** expose `targetRootOutputDir` (a
+  `DirectoryProperty`), so `srcDir(tasks.generateLexer.flatMap { it.targetRootOutputDir })`
+  works **as written**. Default outputs match exactly:
+  `build/generated/sources/grammarkit-{lexer,parser}/java/main`.
+- `sourceFile` (RegularFileProperty) + `packageName` (Property<String>) on the lexer task;
+  parser task has `sourceFile` only. Matches the spec.
+- BNF root attributes (`parserClass`, `parserUtilClass=com.intellij.lang.parser.GeneratedParserUtilBase`,
+  `psiClassPrefix`, `psiImplClassSuffix`, `psiPackage`, `psiImplPackage`,
+  `elementTypeHolderClass`, `elementTypeClass`, `tokenTypeClass`) — all valid.
+- Bundled by 2.18.1: **JFlex 1.10.17**, **Grammar-Kit 2023.3.4**, lexer uses the
+  IntelliJ-patched `idea-flex.skeleton`.
+
+**Correction ✎** — §6.3.1 calls `pathToParser`/`pathToPsiRoot` *legacy*. They are **current**
+valid properties. The actual legacy ones are `targetOutputDir` (lexer) and `targetFile`.
+
+**Trap to document ⚠** — the wiring holds only for the **integrated**
+`org.jetbrains.intellij.platform.grammarkit` (which the spec correctly uses). The *standalone*
+`org.jetbrains.grammarkit` names the lexer output `targetOutputDir` and would break the wiring.
+
+## 4. Platform API surface for a language plugin — VERIFIED
+
+- `<fileType … fieldName="INSTANCE">` with a Kotlin `object` — a Kotlin `object` compiles to a
+  static `INSTANCE` field, so this resolves the singleton. Idiomatic; matches the official
+  `simple_language_plugin` sample.
+- Quick Documentation: `DocumentationTargetProvider` is the current API (since 2023.1); the old
+  `com.intellij.lang.documentation.DocumentationProvider` is deprecated. Spec §13.4 already
+  chooses the new one.
+- Kotlin UI DSL **v2** (`com.intellij.ui.dsl.builder`) is current; v1 (`com.intellij.ui.layout.*`)
+  is an **error since 2025.1** and **fully removed in 2026.3**. Never touch `com.intellij.ui.layout`.
+- `<depends>com.intellij.modules.platform</depends>` remains the correct minimal dependency.
+- **No** language-API removals in the 2026.1/2026.2 cycle threaten the classes the spec names
+  (lexer, parser, PSI, `PsiReference`, `CompletionContributor`, `FindUsagesProvider`, rename,
+  `LocalInspectionTool`, `RunConfiguration`, `ColorSettingsPage`). PolySymbols renames, K1 Kotlin
+  removal and CLion-Classic removal are all irrelevant to a Pascal plugin.
+
+### New risks the spec does not call out (added to threading guidance)
+
+1. **`ReadAction.compute()` / `ReadAction.run()` / `runReadAction()` are deprecated** (non-
+   cancellable). Migrate to `readAction {}` / `smartReadAction {}` / `ReadAction.nonBlocking()`.
+   *This is the most probable real breakage surface for a language plugin.*
+2. **`OSProcessHandler.waitFor()` on EDT or under a read lock now logs `LOG.error`.** Directly
+   affects Milestone 8 (run config invoking `fpc`) — do the wait off-EDT / in a coroutine.
+3. **AWT input handlers no longer run under the write-intent lock (2026.1).** Custom
+   mouse/hover/gutter handlers that read PSI must wrap access in a read action.
+4. Forward-looking (2026.3): `Sdk` becomes a sealed/non-extendable interface — reinforces the
+   spec's decision *not* to implement a custom `Sdk` initially.
+
+### Doc caveat
+The JetBrains version→branch table currently mislabels 2026.2's branch as `261` (copy-paste from
+the 2026.1 row). The correct branch is **262** — do not copy the wrong value into `since-build`.
+
+## 5. Free Pascal — VERIFIED
+
+- Info flags `-iV` (version), `-iTP` (target CPU), `-iTO` (target OS). Path flags `-Fu`, `-Fi`,
+  `-Fl`, `-FU`, `-FE`. Mode `-Mobjfpc` / `-Mdelphi`. Defines `-d<sym>`. All correct.
+- Diagnostic severities FPC actually emits: **Fatal, Error, Warning, Note, Hint** — the compiler
+  output parser must key on these five. Default line format: `file.pas(line,col) Severity: text`.
+
+## 6. Legal baseline — I-Pascal
+
+**Decision recorded:** repository license = **Artistic License 2.0** (decided 2026-07-26;
+`LICENSE` holds the verbatim SPDX text). I-Pascal reuse *pending license verification*.
+
+> Note: our repository being Artistic-2.0 does not change the I-Pascal finding below — I-Pascal
+> has **no** license of its own, so it grants us nothing to reuse regardless of our license.
+
+**Verification result: I-Pascal has NO license.** No `LICENSE`/`LICENSE.txt`/`COPYING` in
+`casteng/i-pascal`, no license header in source files, readme silent, homepage
+(siberika.com) unreachable. Under copyright law, source with no license grant = **all rights
+reserved**. "Free" denotes the plugin being gratis, **not** reusable source.
+
+**Consequence:** reuse of I-Pascal grammar/code/tests is **not permitted** without explicit
+written permission or relicensing from the author. The project therefore **must** follow the
+clean-implementation path: observe public behavior and feature inventory only; do not copy
+creative expression. (This matches CLAUDE.md §7.3.)
+
+## 7. Build-environment constraint (this remote session)
+
+Probed 2026-07-26 via the session's egress proxy:
+
+| Host | Result | Needed for |
+|---|---|---|
+| `services.gradle.org` | ✅ reachable | Gradle distribution |
+| `repo1.maven.org` (Maven Central) | ✅ 200 | JUnit, transitive deps |
+| `plugins.gradle.org` (Plugin Portal) | ✅ 200 | Gradle plugins incl. IntelliJ Platform Gradle Plugin |
+| `*.jetbrains.com` (`www`, `cache-redirector`, `plugins`, `download`) | ❌ **403 CONNECT — policy denial** | **IntelliJ Platform artifacts + JetBrains Runtime 25** |
+
+**Impact.** With the current network policy, `./gradlew` cannot resolve
+`intellijPlatform { intellijIdea("2026.2.0.1") }` or the JBR, so **`test`, `buildPlugin`,
+`verifyPlugin`, `runIde` are not runnable in this sandbox.** The Milestone-0 acceptance
+criteria that depend on the platform must be validated either (a) after the environment's
+network policy is broadened to allow the `*.jetbrains.com` hosts above, or (b) on a local
+machine. This is an environment property, not a spec defect. The proxy denial is a gateway
+policy (403 CONNECT); it cannot and must not be worked around by disabling TLS/proxy.
+
+Source files, grammar and pure-JVM logic can still be authored here; only platform-dependent
+Gradle tasks are blocked.
