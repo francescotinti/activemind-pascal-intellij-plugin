@@ -1,0 +1,94 @@
+package com.activemind.intellij.pascal.resolve
+
+import com.activemind.intellij.pascal.psi.PascalConstDecl
+import com.activemind.intellij.pascal.psi.PascalEnumMember
+import com.activemind.intellij.pascal.psi.PascalFieldDecl
+import com.activemind.intellij.pascal.psi.PascalNamedElement
+import com.activemind.intellij.pascal.psi.PascalParameter
+import com.activemind.intellij.pascal.psi.PascalPropertyDecl
+import com.activemind.intellij.pascal.psi.PascalRoutineDecl
+import com.activemind.intellij.pascal.psi.PascalTypeDecl
+import com.activemind.intellij.pascal.psi.PascalTypes
+import com.activemind.intellij.pascal.psi.PascalVarDecl
+import com.activemind.intellij.pascal.util.toPascalKey
+import com.intellij.psi.PsiElement
+import com.intellij.psi.util.PsiTreeUtil
+
+/**
+ * Name resolution walking outwards from the reference (CLAUDE.md §12.3).
+ *
+ * Order: names introduced by the innermost node (parameters, locals, nested routines) first, then
+ * the enclosing routine(s), then the type being declared, then the whole file. Cross-unit
+ * resolution through `uses` is layered on top by [PascalUnitResolver].
+ *
+ * Every comparison is case-insensitive via `toPascalKey()`, never by `equals`.
+ */
+object PascalScopes {
+
+    /** All declarations visible from [origin], innermost first. */
+    fun visibleDeclarations(origin: PsiElement): Sequence<PascalNamedElement> = sequence {
+        var scope: PsiElement? = origin
+        while (scope != null) {
+            yieldAll(declarationsDirectlyIn(scope, stopAt = origin))
+            scope = scope.parent
+        }
+    }
+
+    fun resolve(origin: PsiElement, name: String): PascalNamedElement? {
+        val key = name.toPascalKey()
+        return visibleDeclarations(origin).firstOrNull { it.name?.toPascalKey() == key }
+    }
+
+    /**
+     * Declarations introduced directly by [scope].
+     *
+     * A `varDecl`/`fieldDecl` can declare several names at once (`A, B: Integer`), so each
+     * identifier of the list is surfaced through a lightweight view rather than only the first.
+     */
+    private fun declarationsDirectlyIn(scope: PsiElement, stopAt: PsiElement): List<PascalNamedElement> {
+        val found = mutableListOf<PascalNamedElement>()
+
+        scope.children.forEach { child ->
+            when (child) {
+                is PascalConstDecl, is PascalTypeDecl, is PascalRoutineDecl,
+                is PascalPropertyDecl, is PascalEnumMember, is PascalParameter,
+                -> found += child as PascalNamedElement
+
+                is PascalVarDecl, is PascalFieldDecl -> found += child as PascalNamedElement
+
+                else -> {
+                    // Sections (const/type/var/interface/implementation) and the grammar-only
+                    // `declaration` wrapper are transparent: their contents belong to this scope.
+                    if (child.isTransparentForScope()) {
+                        found += declarationsDirectlyIn(child, stopAt)
+                    }
+                }
+            }
+        }
+        return found
+    }
+
+    private fun PsiElement.isTransparentForScope(): Boolean {
+        val type = node?.elementType ?: return false
+        return type == PascalTypes.DECLARATION ||
+            type == PascalTypes.CONST_SECTION ||
+            type == PascalTypes.TYPE_SECTION ||
+            type == PascalTypes.VAR_SECTION ||
+            type == PascalTypes.THREAD_VAR_SECTION ||
+            type == PascalTypes.RESOURCE_STRING_SECTION ||
+            type == PascalTypes.INTERFACE_SECTION ||
+            type == PascalTypes.IMPLEMENTATION_SECTION ||
+            type == PascalTypes.PARAMETER_LIST ||
+            type == PascalTypes.ROUTINE_HEADING ||
+            type == PascalTypes.CLASS_TYPE ||
+            type == PascalTypes.RECORD_TYPE
+    }
+
+    /** Declarations a completion contributor can offer at [origin], de-duplicated by name. */
+    fun completionCandidates(origin: PsiElement): List<PascalNamedElement> {
+        val seen = mutableSetOf<String>()
+        return visibleDeclarations(origin)
+            .filter { element -> element.name?.let { seen.add(it.toPascalKey()) } == true }
+            .toList()
+    }
+}

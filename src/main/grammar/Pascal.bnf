@@ -66,6 +66,18 @@
   // Recovery is attached per-rule (never globally) so a broken declaration does not swallow the
   // rest of the file — docs/GRAMMAR-DESIGN.md decision 4.
   extends(".*Expr")=expr
+
+  // Declarations that introduce a name share one mixin, so rename/navigation behave identically
+  // everywhere and no generated class is hand-edited (CLAUDE.md §9.4, §11.2).
+  implements("constDecl|typeDecl|varDecl|fieldDecl|propertyDecl|routineDecl|enumMember|parameter|unitHeader|programHeader|libraryHeader")
+    ="com.activemind.intellij.pascal.psi.PascalNamedElement"
+  mixin("constDecl|typeDecl|varDecl|fieldDecl|propertyDecl|routineDecl|enumMember|parameter|unitHeader|programHeader|libraryHeader")
+    ="com.activemind.intellij.pascal.psi.impl.PascalNamedElementImpl"
+
+  // Reference-bearing elements resolve through their own mixin.
+  mixin("referenceExpr")="com.activemind.intellij.pascal.psi.impl.PascalReferenceExprMixin"
+  mixin("simpleType")="com.activemind.intellij.pascal.psi.impl.PascalSimpleTypeMixin"
+  mixin("usesItem")="com.activemind.intellij.pascal.psi.impl.PascalUsesItemMixin"
 }
 
 // ============================================================================

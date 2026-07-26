@@ -145,6 +145,42 @@ Three of the initial failures were defects in the tests, not the code: reformatt
 `WriteCommandAction`, folding regions only exist after the highlighting pass, and toggling a line
 comment twice needs a selection because the action moves the caret.
 
+## Milestones 4–5 — named PSI, references, resolution (partial)
+
+The plugin now understands names: **Ctrl+Click, Find Usages and Rename work.**
+**52 tests green**; `verifyPlugin` **Compatible**, no deprecated API.
+
+Delivered:
+- `toPascalKey()` — the single canonical name normaliser (`Locale.ROOT`, never the system
+  locale). Every comparison and lookup goes through it.
+- `PascalNamedElement` + one shared mixin for const/type/var/field/property/routine/enum
+  member/parameter/unit headers, wired via Grammar-Kit `implements`/`mixin` so no generated
+  class is hand-edited.
+- `PascalScopes` — resolution walking outwards from the reference (innermost names first),
+  with sections and the grammar-only `declaration` node traversed transparently.
+- `PascalUnitResolver` — `uses` items navigate to the declaring file via the platform's
+  file-type index, never by scanning the filesystem.
+- References on identifiers, **type mentions** and unit names; `PascalFindUsagesProvider`;
+  working rename that rewrites references through freshly parsed nodes.
+
+Verified behaviour: locals, constants, parameters, routines, types and units all resolve;
+resolution and Find Usages are case-insensitive; an inner declaration shadows an outer one;
+unknown names stay unresolved; occurrences inside string literals are neither counted as
+usages nor rewritten by rename.
+
+Findings:
+1. **Type references needed their own mixin.** They travel through `simpleType`/`qualifiedName`,
+   not `referenceExpr`, so Ctrl+Click on a type silently did nothing until that was added.
+2. **Mixin classes must not be named like the generated ones.** `PascalReferenceExprImpl`
+   collided with Grammar-Kit's own output in the same package; renamed to `...Mixin`.
+3. **`handleElementRename` updates the reference text, it does not rename the declaration.**
+   The first implementation threw instead, breaking rename entirely.
+
+Deliberately NOT done yet (still open for these milestones): stub indices (unit/type/routine
+stubs with versioned serialization), member resolution through a receiver (`obj.Field`),
+inheritance and helper lookup, overload resolution, and cross-unit resolution of symbols
+(only unit FILES resolve today, not symbols imported from them).
+
 ## Next steps
 
 - **Manual Milestone-0 smoke:** `./gradlew runIde` (sandbox loads without plugin exceptions) and
