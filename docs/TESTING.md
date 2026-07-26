@@ -67,6 +67,11 @@ FPC_EXECUTABLE=/usr/bin/fpc ./gradlew fpcIntegrationTest
 The FPC output parser under test must key on the real FPC severities — **Fatal, Error, Warning,
 Note, Hint** — and the `file(line,col) Severity: text` format (`docs/VERIFICATION.md` §5).
 
+**Version matrix.** The development baseline is FPC **3.2.3**, but **3.2.2 is the minimum
+supported** version (it is the latest stable upstream, so most users will have it). Differential
+cases should therefore be runnable against both, and the toolchain detection tests must assert a
+version *range* rather than an exact string match — see `CLAUDE.md` §0-bis item 8.
+
 ## 7. Real-world corpus — with license discipline
 
 Beyond hand-written fixtures, exercise the parser on real Pascal. **After the I-Pascal finding

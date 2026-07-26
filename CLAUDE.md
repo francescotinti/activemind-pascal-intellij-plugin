@@ -11,7 +11,7 @@
 **Package radice provvisorio:** `com.activemind.intellij.pascal`  
 **Vendor provvisorio:** `Active Mind`  
 **Linguaggio del plugin:** Kotlin, con codice Java generato da Grammar-Kit/JFlex  
-**Toolchain Pascal primaria:** Free Pascal Compiler 3.2.2  
+**Toolchain Pascal primaria:** Free Pascal Compiler 3.2.3 (baseline di sviluppo; 3.2.2 supportata)  
 **IDE Pascal interoperabile:** Lazarus 4.x; baseline consigliata Lazarus 4.8  
 **Licenza del nuovo repository:** Artistic License 2.0 (decisa 2026-07-26; file `LICENSE` presente).
 
@@ -52,6 +52,15 @@ originale dove differiscono:
    - l'ID è **permanente** dopo la pubblicazione sul Marketplace.
    Esito dopo la correzione: `com.activemind.pascal:0.1.0-SNAPSHOT against IU-262.8665.337:
    **Compatible**`.
+8. **Baseline FPC allineata a `3.2.3`** (decisione 2026-07-26, §2.1 aggiornata). Contesto verificato
+   sulla macchina di sviluppo:
+   - `fpc -iV` riporta **3.2.3**, ma il pacchetto è **`fpc-3.2.4~rc1-3.fc44`** (Fedora): si tratta
+     del branch *fixes* pre-rilascio della 3.2.4, non di una release stabile a sé;
+   - **`3.2.2` resta l'ultima stable ufficiale upstream** ed è quindi la **versione minima
+     supportata**: il plugin non deve richiedere feature esclusive di 3.2.3/3.2.4-rc;
+   - la toolchain detection deve **accettare un intervallo di versioni** e non fare match esatto su
+     una stringa; i test differenziali FPC vanno eseguiti idealmente su entrambe (3.2.2 e 3.2.3);
+   - se la 3.2.4 finale esce prima della Milestone 8, rivalutare la baseline in una PR dedicata.
 
 Vincolo d'ambiente: la sessione remota di sviluppo non può scaricare la piattaforma
 (`*.jetbrains.com` bloccato); build e validazione avvengono in locale (`docs/VERIFICATION.md` §7).
@@ -200,7 +209,7 @@ Sviluppatore abituato a IntelliJ IDEA, PhpStorm, PyCharm, GoLand, RustRover o al
 | IntelliJ Platform GrammarKit subplugin | `2.18.1` | plugin `org.jetbrains.intellij.platform.grammarkit` |
 | Grammar-Kit/JFlex toolchain | fornita dal subplugin `2.18.1` | non fissare dipendenze generator separate senza necessità |
 | JUnit | `4.13.2` | insieme al test framework della IntelliJ Platform |
-| Free Pascal Compiler | `3.2.2` | compilatore stabile primario |
+| Free Pascal Compiler | `3.2.3` | baseline di sviluppo (vedi §0-bis punto 8); **minima supportata: `3.2.2`** |
 | Lazarus | `4.8` consigliato | supporto import/build successivo |
 
 ## 2.2 Regole sulle versioni
@@ -2119,7 +2128,7 @@ Ricerca esplicita e controllata:
 - installazione Lazarus selezionata;
 - Homebrew/MacPorts, se rilevabile senza scansioni invasive.
 
-Comandi di probing da verificare con FPC 3.2.2:
+Comandi di probing da verificare con FPC 3.2.3 (e con 3.2.2, versione minima supportata):
 
 ```bash
 fpc -iV
@@ -2159,7 +2168,7 @@ La schermata deve mostrare:
 
 ```text
 Free Pascal executable: [...]
-Detected version: 3.2.2
+Detected version: 3.2.3
 Target CPU: x86_64
 Target OS: darwin/linux/win64
 Status: Valid
@@ -3008,7 +3017,7 @@ Installare:
 2. JDK/JBR 25 per Gradle;
 3. Plugin DevKit dall'IDE Marketplace;
 4. opzionalmente Grammar-Kit nell'IDE per editing `.bnf/.flex`;
-5. FPC 3.2.2 per test toolchain;
+5. FPC 3.2.3 per test toolchain (3.2.2 accettabile: è la minima supportata);
 6. Lazarus 4.8 per milestone Lazarus.
 
 Verifica terminale:
@@ -3306,7 +3315,7 @@ Prima di usare action/tag, verificare che le major indicate siano correnti e con
 
 ## 25.2 Job FPC opzionale
 
-Aggiungere un job Linux che installa FPC 3.2.2 da fonte affidabile o usa un'immagine controllata, poi:
+Aggiungere un job Linux che installa FPC da fonte affidabile o usa un'immagine controllata, poi:
 
 ```bash
 FPC_EXECUTABLE="$(command -v fpc)" ./gradlew fpcIntegrationTest
@@ -4332,6 +4341,6 @@ Sostituire `./gradlew` con:
 e impostare le environment variables secondo PowerShell:
 
 ```powershell
-$env:FPC_EXECUTABLE = "C:\lazarus\fpc\3.2.2\bin\x86_64-win64\fpc.exe"
+$env:FPC_EXECUTABLE = "C:\lazarus\fpc\3.2.3\bin\x86_64-win64\fpc.exe"
 .\gradlew.bat fpcIntegrationTest
 ```
