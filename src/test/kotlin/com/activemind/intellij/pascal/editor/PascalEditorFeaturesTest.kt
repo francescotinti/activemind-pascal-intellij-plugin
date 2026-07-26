@@ -5,6 +5,17 @@ import com.intellij.testFramework.fixtures.BasePlatformTestCase
 
 class PascalEditorFeaturesTest : BasePlatformTestCase() {
 
+    /**
+     * Highlighting must not start while the project is still indexing.
+     *
+     * Introducing a stub index made the fixture index on setup, and indexing cancels the daemon —
+     * which a highlighting test reports as "You must not cancel daemon inside highlighting test".
+     * The production code is not involved; the test simply has to wait for smart mode.
+     */
+    private fun awaitSmartMode() {
+        com.intellij.testFramework.DumbModeTestUtils.waitForSmartMode(project)
+    }
+
     // --- commenter --------------------------------------------------------------
 
     fun testLineCommentToggle() {
@@ -51,6 +62,7 @@ class PascalEditorFeaturesTest : BasePlatformTestCase() {
             end.
             """.trimIndent()
         )
+        awaitSmartMode()
         myFixture.doHighlighting() // folding regions are produced by the highlighting pass
         val regions = myFixture.editor.foldingModel.allFoldRegions
         assertTrue("expected at least one fold region", regions.isNotEmpty())
@@ -59,6 +71,7 @@ class PascalEditorFeaturesTest : BasePlatformTestCase() {
 
     fun testFoldingOnBrokenFileDoesNotCrash() {
         myFixture.configureByText("T.pas", "unit U; interface const A = ; implementation")
+        awaitSmartMode()
         myFixture.doHighlighting()
         assertNotNull(myFixture.editor.foldingModel.allFoldRegions)
     }

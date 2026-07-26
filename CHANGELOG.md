@@ -47,6 +47,12 @@ Nothing released yet: `0.1.0-SNAPSHOT` is a development build, installable from
 - **Interface implementation markers** in the gutter, linking a member to the interface member it
   implements.
 
+### Changed
+
+- Units are now located through an index keyed on the name in `unit X;` rather than by matching file
+  names, so a unit resolves even while its file is being renamed, and namespaced units resolve under
+  their full name.
+
 ### Fixed
 
 - Namespaced units (`unit Models.Person;`) did not resolve from a `uses` clause, and a unit header
@@ -61,6 +67,6 @@ Nothing released yet: `0.1.0-SNAPSHOT` is a development build, installable from
   still parses without errors, so nothing is flagged as invalid; only that expression's structure is
   wrong. Distinguishing the two needs to know whether `Foo` is generic, which the parser cannot ask.
 - `asm … end` blocks are tokenized but not parsed.
-- No stub indices yet, so symbol search and cross-unit resolution read PSI directly. Large projects
-  will feel this before they feel anything else.
+- Only unit names are indexed so far. Types, routines and members are still found by reading PSI, so
+  large projects will feel that before anything else.
 - No Free Pascal build/run integration, Lazarus import, inspections or debugger yet.

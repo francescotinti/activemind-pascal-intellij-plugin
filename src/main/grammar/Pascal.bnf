@@ -78,8 +78,12 @@
   mixin("constDecl|typeDecl|varDecl|fieldDecl|propertyDecl|routineDecl|enumMember|parameter|typeParam|programHeader|libraryHeader")
     ="com.activemind.intellij.pascal.psi.impl.PascalNamedElementImpl"
 
-  // A unit header keeps the shared named-element behaviour but redefines its name (see the mixin).
+  // Stub support. `fallbackStubElementType` is load-bearing: without it Grammar-Kit emits the
+  // constructor overload taking IStubElementType, which is obsolete in 2026.2 (§0.6).
+  fallbackStubElementType="com.intellij.psi.tree.IElementType"
+
   implements("unitHeader")="com.activemind.intellij.pascal.psi.PascalNamedElement"
+  stubClass("unitHeader")="com.activemind.intellij.pascal.stubs.PascalUnitHeaderStub"
   mixin("unitHeader")="com.activemind.intellij.pascal.psi.impl.PascalUnitHeaderMixin"
 
   // Reference-bearing elements resolve through their own mixin.

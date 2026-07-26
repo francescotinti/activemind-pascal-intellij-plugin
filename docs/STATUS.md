@@ -491,82 +491,97 @@ first for a reason that had nothing to do with generics.
 lists come first, since `SpacingBuilder` is first-match-wins, and a companion test asserts ordinary
 comparisons are still spaced.
 
-## PR 6 — stub indices: attempted, NOT landed (and what was learned)
+## PR 6 — stub indices, unit stage (done)
 
-**185 tests green**; `verifyPlugin` **Compatible**. Two things did land; the stub layer itself did
-not. The working spike is preserved on the `spike/stub-indices` branch — do not merge it, but start
-from it: everything below was verified against the platform jars or by running it.
+**194 tests green**; `verifyPlugin` **Compatible**. The unit-name stub index is live, on the current
+API: `LanguageStubDefinition` + `StubRegistryExtension` + `StubIndexExtension`. The obsolete
+`IStubFileElementType` is not referenced anywhere, so `PascalParserDefinition.getFileNodeType()` stays
+an ordinary `IFileElementType` — the platform learns about Pascal stubs from the extension point.
 
-### Landed
+### The blocker was a bug in my test, not in the product
 
-**Namespaced units were broken, and the fix needs no stubs.** `uses Models.Person` did not resolve:
-lookup reduced the requested name to its last segment (`person`) before comparing it with a file name
-(`models.person`). Separately, `getName()` on a unit header reported only the last segment. A unit is
-the one declaration whose name is the WHOLE dotted string — everywhere else the last segment is the
-name and the earlier segments name an owner (`TPerson.Describe` declares `Describe`). Four failing
-tests, now green, covering resolution, Ctrl+Click, symbol visibility through the import, and naming.
-
-**`toPascalKey` finally has a test**, which §11.3 required all along — see the commit for why the doc
-comment was also wrong about which `lowercase` overload is dangerous.
-
-### Not landed, and why
-
-The index itself **works**: 6 tests showed keys built, normalised, dotted names handled correctly, and
-lookup among 30 units answering from the index. The blocker is elsewhere — reading any PSI on a
-stub-backed element in a file open in the editor throws:
+The first attempt was abandoned on the strength of this exception:
 
 ```
 PsiInvalidElementAccessException: stub hierarchy is invalid:
 StubRef has null containing file stub        (StubBasedPsiElementBase.getNode)
 ```
 
-It is not the green-stub read: removing that changed nothing, because `getNode()` itself fails. The
-element is bound to a `StubRef` its file cannot resolve. Most likely cause: `PascalFileStub` extends
-`PsiFileStubImpl`, whose `getType()` returns the platform's own static `IStubFileElementType TYPE`
-rather than `PascalParserDefinition.FILE`, so `PsiFileImpl` never recognises the tree as its own.
-`PsiFileStubImpl` therefore looks like the wrong root for the `languageStubDefinition` path, and the
-next attempt should begin by establishing what `LanguageStubDescriptor.fileElementSerializer` is meant
-to be paired with.
+and a diagnosis that `PsiFileStubImpl` must be the wrong tree root. **That diagnosis was wrong.** A
+probe of the live wiring showed everything already correct:
 
-Stopping was the choice §0.11 asks for: the branch stays compilable and a half-migrated stub layer is
-worse than none. The reconnaissance is the deliverable from the attempt.
+| Probe | Result |
+|---|---|
+| `PsiFileImpl.getStubDescriptor()` | `LanguageStubDescriptorImpl(Object Pascal)` — the new path is wired |
+| `descriptor.fileElementType` | `FILE` — a plain `IFileElementType` **is** accepted |
+| `descriptor.fileElementSerializer` | `PascalFileStubSerializer` |
+| `getStubFactory(UNIT_HEADER)` | `PascalUnitHeaderStubFactory` |
+| `getElementTypeForStubBuilder()` | `null` — the obsolete path, correctly unused |
+| `header.name` on an open file | `Models.Person`, no exception |
 
-### Verified facts for the next attempt (none assumed)
+The real cause was a test line: `PascalUnitHeaderStubImpl(null, names)`. A non-file stub with a null
+parent is malformed — it has no containing file stub by construction — and the framework's post-test
+validation tripped over it while trying to render the element. The lesson is the one from PR 4 in a new
+costume: an exception surfaced by a test is not evidence about the product until the product is probed
+directly. Reaching for an architectural explanation first cost an entire attempt.
+
+### What is asserted
+
+Nine tests, and the load-bearing one goes end to end **without opening the file**:
+`StubIndex.getElements` hands back a `PascalUnitHeader` built by `createPsi` from a deserialized stub,
+so reading its name exercises `serialize`, `deserialize` and `createPsi` together and proves the name
+did not come from a parse. That is the structural substitute for a wall-clock threshold — it says what
+regressed, and it cannot pass for the wrong reason.
+
+Also covered: normalised keys (only the key form is stored), a namespaced unit indexed under its full
+name and *not* under its last segment, lookup among 40 units, unknown units yielding null, and a unit
+found by its declaration when the file name disagrees — which the old file-name matching could not do
+at all.
+
+Mutation-checked: removing the file-element-type serializer registration breaks 8 of the 9 tests;
+removing the `getIElementType()` override breaks highlighting.
+
+### Verified facts worth keeping
 
 | Fact | How it was established |
 |---|---|
-| `LanguageStubDefinition` (stubVersion, builder) via EP `com.intellij.languageStubDefinition`; `StubRegistryExtension` via `stubElementRegistryExtension`; `StubIndexExtension` via `stubIndex` | signatures read from `intellij.platform.core.jar`, EP declarations from the platform XML |
-| `IStubFileElementType` is in `intellij.platform.core.impl.jar` and stays unused (§0.6) | located; deliberately not referenced |
-| `fallbackStubElementType="com.intellij.psi.tree.IElementType"` in the BNF is load-bearing **and works** | the generated constructor is `PascalUnitHeaderImpl(PascalUnitHeaderStub, IElementType)` — read from the generated source |
-| `getIElementType()` MUST be overridden as `= elementTypeImpl` | without it, the first highlighting pass dies with *"Not a stub type: UNIT_HEADER"*; the inherited `getElementType()` casts to the obsolete `IStubElementType` |
-| the override only compiles if the base class declares `StubBasedPsiElement<T>` | `getIElementType` is a *default* method on that interface, not on `StubBasedPsiElementBase` |
-| the stub-tree ROOT needs its own serializer, via `registerStubSerializer(fileElementType, …)` | without it the index is **silently empty** — no error, no warning. This was the difference between 5 failures and 1 |
-| a stubbed rule cannot share `PascalNamedElementImpl` | it extends `ASTWrapperPsiElement`; a stubbed element must extend `StubBasedPsiElementBase`. The plan did not anticipate this — a second named-element base is required |
-| adding a stub index makes the test fixture index on setup, and indexing cancels the daemon | highlighting tests then fail with *"You must not cancel daemon inside highlighting test"*; they need `DumbModeTestUtils.waitForSmartMode(project)` first |
+| `fallbackStubElementType="com.intellij.psi.tree.IElementType"` in the BNF is load-bearing | the generated constructor is `PascalUnitHeaderImpl(PascalUnitHeaderStub, IElementType)` — read from the generated source, not assumed |
+| `getIElementType()` must be overridden as `= elementTypeImpl` | otherwise the first highlighting pass dies with *"Not a stub type: UNIT_HEADER"*, because the inherited `getElementType()` casts to the obsolete `IStubElementType` |
+| the override only compiles if the base declares `StubBasedPsiElement<T>` | `getIElementType` is a *default* method on that interface, not on `StubBasedPsiElementBase` |
+| the stub-tree ROOT needs its own serializer via `registerStubSerializer(fileElementType, …)` | without it the index is **silently empty** — no error, no warning |
+| a stubbed rule cannot share `PascalNamedElementImpl` | it extends `ASTWrapperPsiElement`; a stubbed element must extend `StubBasedPsiElementBase`. Hence `PascalNamedElementSupport`, holding the naming logic both bases delegate to. The plan did not anticipate this |
+| adding a stub index makes test fixtures index on setup, and indexing cancels the daemon | highlighting tests then fail with *"You must not cancel daemon inside highlighting test"* and need `DumbModeTestUtils.waitForSmartMode(project)` first |
+| `unit Models.Person;` declares the unit "Models.Person" | the one declaration whose name is the whole dotted string; stub and AST must agree or the answer depends on whether the file was parsed |
 
-### Two plan premises that were wrong
+### Two plan premises that measurement contradicted
 
 **"Latent dumb-mode bug".** The claim was that `PascalCompletionContributor` is `DumbAware` but
 reaches `FileTypeIndex`, risking `IndexNotReadyException`. Measured: with `isDumb == true`,
 `FileTypeIndex.getFiles` returns results and does not throw — file-type data comes from the VFS, not
-from parsed content. No guard was added, because a "return empty when dumb" façade would have
-*degraded* working behaviour. `PascalDumbModeTest` stays as a harness positioned to fail when a stub
-index — genuinely unavailable in dumb mode — is queried unguarded.
+from parsed content. No guard was added there, because a "return empty when dumb" façade would have
+*degraded* working behaviour. The genuinely dumb-unsafe query is the new stub one, and
+`PascalUnitResolver` guards exactly that, falling back to file names while indexing.
 
-**The structural no-parse assertion.** The plan proposed asserting that at most one file has
-`isContentsLoaded == true`. That needs `PsiFileImpl.isContentsLoaded`, which lives in an `impl`
-package §4.5 rules out, and every public alternative measures document caching rather than parsing —
-which stub *indexing* legitimately triggers. A first attempt at it was written, found to be vacuous,
-and deleted rather than kept as a test that passes for the wrong reason. What replaced it:
-`StubIndex.getContainingFiles` answers with virtual files straight from the index, so a correct answer
-among many units *is* the evidence. The stricter assertion belongs to the stage that rewrites
-imported-symbol lookup, where it is the one that matters.
+**The `isContentsLoaded` assertion.** It needs `PsiFileImpl.isContentsLoaded`, which lives in an
+`impl` package §4.5 rules out, and every public alternative measures document caching rather than
+parsing — which stub *indexing* legitimately triggers. A first attempt was written, found to be
+vacuous, and deleted rather than kept as a test that passes for the wrong reason. The
+`StubIndex.getElements` round trip above replaces it and is stronger.
+
+### Still to do in Milestone 4
+
+The remaining stages are unchanged in shape, and now cheap: the hard part was the file-stub wiring.
+- interface/implementation sections + `typeDecl`/`routineDecl`/`constDecl`/`varDecl` stubs and indices,
+  then rewriting `PascalImportedSymbols`, which still walks the full PSI of every used unit on every
+  miss, uncached — the actual hot path;
+- `classType`/`recordType`/`fieldDecl`/`propertyDecl`/`enumMember` + a member index;
+- `PascalGotoSymbolContributor` (§11.8).
+
+`names: List<String>` is already the stub shape, so `A, B: Integer` declaring two names will not force
+a version bump.
 
 ## Next steps
 
-- **PR 6 — stub indices** (Milestone 4): resume from `spike/stub-indices`, starting with the file-stub
-  root question above. Everything else in that branch is verified working.
-- **`PascalImportedSymbols` is still the hot path**: it walks the full PSI of every used unit on every
-  miss, uncached. That can be fixed with `CachedValuesManager` independently of stubs, the same way
-  `PascalHelpers` already does it.
+- **Milestone 4, remaining stages**: declaration and member stubs plus their indices, then
+  `PascalImportedSymbols` — still the hot path, walking the full PSI of every used unit on every miss.
 - **Milestone 8 (FPC build/run)** — deferred by decision, not blocked.

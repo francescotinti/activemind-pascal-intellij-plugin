@@ -16,6 +16,17 @@
     <resource-bundle>messages.PascalBundle</resource-bundle>
 
     <extensions defaultExtensionNs="com.intellij">
+        <!-- Stubs: the current API. `IStubFileElementType` is obsolete in 2026.2 and forbidden
+             by CLAUDE.md §0.6, even though the SDK docs still describe it. -->
+        <languageStubDefinition
+            language="Object Pascal"
+            implementationClass="com.activemind.intellij.pascal.stubs.PascalStubDefinition"/>
+
+        <stubElementRegistryExtension
+            implementation="com.activemind.intellij.pascal.stubs.PascalStubRegistryExtension"/>
+
+        <stubIndex implementation="com.activemind.intellij.pascal.index.PascalUnitIndex"/>
+
         <fileType
             name="Object Pascal"
             language="Object Pascal"

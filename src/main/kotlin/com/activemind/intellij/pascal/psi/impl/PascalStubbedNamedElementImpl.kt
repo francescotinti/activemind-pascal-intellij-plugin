@@ -1,0 +1,47 @@
+package com.activemind.intellij.pascal.psi.impl
+
+import com.activemind.intellij.pascal.psi.PascalNamedElement
+import com.activemind.intellij.pascal.stubs.PascalNamedStub
+import com.intellij.extapi.psi.StubBasedPsiElementBase
+import com.intellij.lang.ASTNode
+import com.intellij.psi.PsiElement
+import com.intellij.psi.StubBasedPsiElement
+import com.intellij.psi.tree.IElementType
+
+/**
+ * Base for a named declaration whose name is also stored in a stub.
+ *
+ * The point of the stub is that [getName] answers without touching the AST: during a cross-unit
+ * lookup the file's text is never parsed, which is what makes navigation scale to thousands of units
+ * (CLAUDE.md §11, §18.2). The AST path remains for a file that is already open, and for rename,
+ * which must edit real text.
+ *
+ * Both constructors are required: Grammar-Kit generates one call for each — from the AST while
+ * parsing, and from a stub while loading an index.
+ */
+abstract class PascalStubbedNamedElementImpl<T : PascalNamedStub<*>> :
+    StubBasedPsiElementBase<T>, PascalNamedElement, StubBasedPsiElement<T> {
+
+    constructor(node: ASTNode) : super(node)
+
+    constructor(stub: T, nodeType: IElementType) : super(stub, nodeType)
+
+    /**
+     * Required by the current stub API, and not optional.
+     *
+     * The inherited `getElementType()` casts to `IStubElementType`, the obsolete type this plugin
+     * does not use, and fails with *"Not a stub type: UNIT_HEADER"* the first time the highlighting
+     * pass asks. `getElementTypeImpl()` returns the plain `IElementType` the element was actually
+     * built with.
+     */
+    override fun getIElementType(): IElementType = elementTypeImpl
+
+    override fun getNameIdentifier(): PsiElement? = PascalNamedElementSupport.nameIdentifierOf(node)
+
+    override fun getName(): String? = nameIdentifier?.text
+
+    override fun setName(name: String): PsiElement =
+        PascalNamedElementSupport.rename(this, nameIdentifier, name)
+
+    override fun getTextOffset(): Int = nameIdentifier?.textOffset ?: super.getTextOffset()
+}
