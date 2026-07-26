@@ -210,6 +210,47 @@ Findings:
 Not claimed here: member completion after `.`, type-aware (level 5) completion and Parameter Info
 — all three need the type system.
 
+## Type system, member access and cross-unit symbols (done)
+
+The plugin now resolves through types. **76 tests green**; `verifyPlugin` **Compatible**.
+
+Delivered:
+- `PascalType` — a small sealed model that keeps **Unknown separate from Error**: "we could not
+  work it out" must never be shown to the user as "this is wrong" (CLAUDE.md §20.2).
+- `PascalTypeInference` — types of declarations and type refs, following **aliases** to the type
+  that actually has members, with a depth bound so a cyclic alias cannot hang the IDE.
+- `PascalMembers` — members of a class/record **including inherited ones**, walking ancestors with
+  a visited set (a cyclic hierarchy in broken code is common, and must not loop).
+- `PascalMemberResolution` + a reference on `receiver.member`, so Ctrl+Click lands on the field or
+  method. Chains stay navigable segment by segment.
+- **Member completion after `.`** — offers only the receiver's members, not the whole scope.
+- `PascalImportedSymbols` — symbols from units in `uses`, enforcing that **only the interface
+  section is public**: declarations in `implementation` never leak to consumers (§12.2). Local
+  declarations always shadow imported ones.
+
+### A real grammar bug the tests exposed
+
+Member resolution failed for **fields but worked for methods**, which was the clue. The cause was
+in the grammar, not the resolver: `visibilitySection ::= 'strict'? IDENTIFIER` matched *any*
+identifier, so in
+
+```pascal
+TPerson = class
+  Name: string;
+end;
+```
+
+`Name` was consumed as a visibility marker and `: string;` became an `ERROR_ELEMENT` — the whole
+class body failed to parse. Visibility markers are **contextual keywords** (ordinary identifiers to
+the lexer), so the rule now requires a negative lookahead (`IDENTIFIER !(':' | ',' | '=' | '(')`)
+and `fieldDecl` is tried first. Two parser tests covering a class with fields, methods, visibility
+and a property were added — the earlier parser suite had no such case, which is why this slipped
+through.
+
+Still open: overload resolution, `with` statements, class/record helpers, generics instantiation,
+visibility *enforcement* during resolution (markers parse but private members are still offered),
+and stub indices for large-project scale.
+
 ## Next steps
 
 - **Manual Milestone-0 smoke:** `./gradlew runIde` (sandbox loads without plugin exceptions) and

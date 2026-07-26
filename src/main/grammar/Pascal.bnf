@@ -76,6 +76,7 @@
 
   // Reference-bearing elements resolve through their own mixin.
   mixin("referenceExpr")="com.activemind.intellij.pascal.psi.impl.PascalReferenceExprMixin"
+  mixin("postfixExpr")="com.activemind.intellij.pascal.psi.impl.PascalPostfixExprMixin"
   mixin("simpleType")="com.activemind.intellij.pascal.psi.impl.PascalSimpleTypeMixin"
   mixin("usesItem")="com.activemind.intellij.pascal.psi.impl.PascalUsesItemMixin"
 }
@@ -187,11 +188,17 @@ recordType ::= PACKED? RECORD memberDecl* END { pin=2 }
 classType ::= PACKED? (CLASS | OBJECT | INTERFACE) classAncestors? memberDecl* END { pin=2 }
 private classAncestors ::= '(' qualifiedName (',' qualifiedName)* ')'
 
-memberDecl ::= visibilitySection | fieldDecl | routineDecl | propertyDecl
+// Order matters: fieldDecl is tried before visibilitySection, because a visibility marker
+// (private/public/...) is a CONTEXTUAL keyword, i.e. an ordinary IDENTIFIER to the lexer.
+// Without the negative lookahead below, `Name: string;` was consumed as a visibility section and
+// the field failed to parse.
+memberDecl ::= fieldDecl | routineDecl | propertyDecl | visibilitySection
              { recoverWhile=memberDeclRecover }
 private memberDeclRecover ::= !(END | ';' | declarationStart | PROPERTY | IDENTIFIER)
 
-visibilitySection ::= 'strict'? (IDENTIFIER)
+// A visibility marker is an identifier NOT followed by ':' ',' '=' or '(' — those shapes mean a
+// field, a list, an initialiser or a call instead.
+visibilitySection ::= IDENTIFIER !(':' | ',' | '=' | '(')
 fieldDecl ::= identifierList ':' typeRef ';' { pin=2 }
 propertyDecl ::= PROPERTY IDENTIFIER propertyIndex? (':' typeRef)? propertyAccessor* ';' { pin=1 }
 private propertyIndex ::= '[' parameter (';' parameter)* ']'

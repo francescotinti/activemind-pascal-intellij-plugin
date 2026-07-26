@@ -99,6 +99,38 @@ class PascalParserTest : BasePlatformTestCase() {
         """.trimIndent()
     )
 
+    fun testClassWithFieldsMethodsAndVisibility() = assertParsesCleanly(
+        """
+        unit U;
+        interface
+        type
+          TPerson = class
+          private
+            FName: string;
+          public
+            Age: Integer;
+            function Describe: string;
+            property Name: string read FName;
+          end;
+        implementation
+        end.
+        """.trimIndent()
+    )
+
+    fun testRecordWithFields() = assertParsesCleanly(
+        """
+        unit U;
+        interface
+        type
+          TPoint = record
+            X: Integer;
+            Y: Integer;
+          end;
+        implementation
+        end.
+        """.trimIndent()
+    )
+
     fun testMixedCaseKeywords() = assertParsesCleanly(
         """
         PROGRAM P;

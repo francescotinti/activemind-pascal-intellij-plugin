@@ -39,12 +39,12 @@ Foundational lexer/parser decisions for all tranches are fixed in `docs/GRAMMAR-
 
 | Construct | Lexer | Parser | PSI | Resolve | Completion | Tests | Status |
 |---|---|---|---|---|---|---|---|
-| class / object / record | ✅ | ✅ | ✅ | ⬜ | ⬜ | ⬜ | partial (parses; no members tests yet) |
-| fields / methods / properties | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | planned |
-| visibility (strict private…published) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | planned |
-| inheritance / interface impl | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | planned |
+| class / object / record | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | done |
+| fields / methods / properties | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | done |
+| visibility (strict private…published) | ✅ | ✅ | ✅ | ⬜ | ⬜ | ✅ | partial (parsed; not enforced in resolution) |
+| inheritance / interface impl | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | done (member lookup follows ancestors) |
 | enum / set / array / pointer types | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | planned |
-| aliases & distinct types | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | planned |
+| aliases & distinct types | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | done (resolution follows aliases) |
 
 ### Tranche C — control flow
 

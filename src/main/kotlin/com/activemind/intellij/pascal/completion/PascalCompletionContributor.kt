@@ -55,8 +55,36 @@ private class PascalCompletionProvider : CompletionProvider<CompletionParameters
         // Inside comments, directives and string literals completion would be noise.
         if (position.isInsideNonCodeToken()) return
 
+        // After a dot only members of the receiver make sense: offering the whole scope there
+        // would bury the useful suggestions (CLAUDE.md §13.1 level 4).
+        val receiver = receiverBeforeDot(position)
+        if (receiver != null) {
+            addMembers(receiver, result)
+            return
+        }
+
         addScopeDeclarations(position, result)
         addKeywords(position, result)
+    }
+
+    /** The expression before a `.` immediately left of the caret, if any. */
+    private fun receiverBeforeDot(position: PsiElement): PsiElement? {
+        var previous = com.intellij.psi.util.PsiTreeUtil.prevVisibleLeaf(position)
+        if (previous?.node?.elementType != PascalTypes.DOT) return null
+
+        previous = com.intellij.psi.util.PsiTreeUtil.prevVisibleLeaf(previous)
+        return previous?.parent
+    }
+
+    private fun addMembers(receiver: PsiElement, result: CompletionResultSet) {
+        com.activemind.intellij.pascal.resolve.PascalMemberResolution
+            .membersOfReceiver(receiver)
+            .forEach { member ->
+                val name = member.name ?: return@forEach
+                result.addElement(
+                    LookupElementBuilder.create(name).withTypeText(member.describeKind())
+                )
+            }
     }
 
     /** Locals first: they are what the author is most likely to mean (CLAUDE.md §13.2). */

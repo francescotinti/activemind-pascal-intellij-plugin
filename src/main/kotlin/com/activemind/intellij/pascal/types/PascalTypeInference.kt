@@ -1,0 +1,104 @@
+package com.activemind.intellij.pascal.types
+
+import com.activemind.intellij.pascal.psi.PascalArrayType
+import com.activemind.intellij.pascal.psi.PascalClassType
+import com.activemind.intellij.pascal.psi.PascalFieldDecl
+import com.activemind.intellij.pascal.psi.PascalParameter
+import com.activemind.intellij.pascal.psi.PascalPointerType
+import com.activemind.intellij.pascal.psi.PascalPropertyDecl
+import com.activemind.intellij.pascal.psi.PascalRecordType
+import com.activemind.intellij.pascal.psi.PascalRoutineDecl
+import com.activemind.intellij.pascal.psi.PascalSimpleType
+import com.activemind.intellij.pascal.psi.PascalTypeDecl
+import com.activemind.intellij.pascal.psi.PascalTypeRef
+import com.activemind.intellij.pascal.psi.PascalTypes
+import com.activemind.intellij.pascal.psi.PascalVarDecl
+import com.activemind.intellij.pascal.util.toPascalKey
+import com.intellij.psi.PsiElement
+import com.intellij.psi.util.PsiTreeUtil
+
+/**
+ * Works out the type of a declaration or expression.
+ *
+ * Deliberately shallow: it covers what member access needs (declared types, aliases, pointers,
+ * arrays) and returns [PascalType.Unknown] elsewhere rather than guessing (CLAUDE.md §20.3).
+ */
+object PascalTypeInference {
+
+    private val PRIMITIVES = setOf(
+        "integer", "cardinal", "byte", "word", "longint", "longword", "int64", "qword",
+        "shortint", "smallint", "single", "double", "extended", "real", "currency",
+        "boolean", "bytebool", "wordbool", "longbool", "char", "widechar", "ansichar",
+        "string", "ansistring", "widestring", "unicodestring", "shortstring", "pointer",
+        "variant", "text",
+    )
+
+    /** The type of what a declaration declares. */
+    fun typeOfDeclaration(declaration: PsiElement): PascalType = when (declaration) {
+        is PascalVarDecl -> declaration.typeRef?.let(::typeOfTypeRef) ?: PascalType.Unknown
+        is PascalFieldDecl -> declaration.typeRef?.let(::typeOfTypeRef) ?: PascalType.Unknown
+        is PascalParameter -> declaration.typeRef?.let(::typeOfTypeRef) ?: PascalType.Unknown
+        is PascalPropertyDecl -> declaration.typeRef?.let(::typeOfTypeRef) ?: PascalType.Unknown
+
+        // For a function the interesting type is what it returns.
+        is PascalRoutineDecl ->
+            declaration.routineHeading?.typeRef?.let(::typeOfTypeRef) ?: PascalType.Unknown
+
+        // `type TAlias = TOther;` — resolve through the alias.
+        is PascalTypeDecl -> declaration.typeRef?.let(::typeOfTypeRef) ?: PascalType.Unknown
+
+        else -> PascalType.Unknown
+    }
+
+    fun typeOfTypeRef(typeRef: PascalTypeRef): PascalType {
+        typeRef.pointerType?.let { pointer ->
+            return PascalType.Pointer(pointer.typeRef?.let(::typeOfTypeRef) ?: PascalType.Unknown)
+        }
+        typeRef.arrayType?.let { array ->
+            return PascalType.Array(array.typeRef?.let(::typeOfTypeRef) ?: PascalType.Unknown)
+        }
+        typeRef.classType?.let { return namedFromBody(it, "class") }
+        typeRef.recordType?.let { return namedFromBody(it, "record") }
+        typeRef.simpleType?.let { return typeOfSimpleType(it) }
+        return PascalType.Unknown
+    }
+
+    private fun namedFromBody(body: PsiElement, kind: String): PascalType {
+        // An anonymous class/record body: the enclosing typeDecl gives it a name when present.
+        val owner = PsiTreeUtil.getParentOfType(body, PascalTypeDecl::class.java)
+        val name = owner?.name ?: kind
+        return PascalType.Named(name, owner ?: body, body)
+    }
+
+    private fun typeOfSimpleType(simpleType: PascalSimpleType): PascalType {
+        val text = simpleType.text.trim()
+        val key = text.substringAfterLast('.').toPascalKey()
+        if (key in PRIMITIVES) return PascalType.Primitive(text)
+
+        // A type mention carries a reference; following it gives the declaration.
+        val target = simpleType.reference?.resolve()
+        val declaration = target as? PascalTypeDecl ?: return PascalType.UnresolvedNamed(text)
+        return namedTypeOf(declaration)
+    }
+
+    /** The [PascalType.Named] for a `typeDecl`, following aliases to the type that has members. */
+    fun namedTypeOf(declaration: PascalTypeDecl, depth: Int = 0): PascalType {
+        if (depth > MAX_ALIAS_DEPTH) return PascalType.Unknown // guards against cyclic aliases
+
+        val typeRef = declaration.typeRef ?: return PascalType.Unknown
+        val body = typeRef.classType ?: typeRef.recordType
+        if (body != null) {
+            return PascalType.Named(declaration.name ?: "?", declaration, body)
+        }
+
+        // Alias: `type TId = Integer;` or `type TOther = TSomething;`
+        val aliased = typeRef.simpleType?.let { simple ->
+            val key = simple.text.trim().substringAfterLast('.').toPascalKey()
+            if (key in PRIMITIVES) return PascalType.Primitive(simple.text.trim())
+            (simple.reference?.resolve() as? PascalTypeDecl)?.let { namedTypeOf(it, depth + 1) }
+        }
+        return aliased ?: PascalType.Named(declaration.name ?: "?", declaration, null)
+    }
+
+    private const val MAX_ALIAS_DEPTH = 20
+}
