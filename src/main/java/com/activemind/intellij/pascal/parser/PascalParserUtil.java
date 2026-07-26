@@ -3,6 +3,7 @@ package com.activemind.intellij.pascal.parser;
 import com.activemind.intellij.pascal.psi.PascalTypes;
 import com.intellij.lang.PsiBuilder;
 import com.intellij.lang.parser.GeneratedParserUtilBase;
+import com.intellij.psi.tree.IElementType;
 
 /**
  * Parser helpers callable from {@code Pascal.bnf} through the {@code <<...>>} external-rule syntax.
@@ -37,5 +38,88 @@ public class PascalParserUtil extends GeneratedParserUtilBase {
         }
         builder.advanceLexer();
         return true;
+    }
+
+    /** Longest plausible type-argument list, in tokens. A runaway scan must never be possible. */
+    private static final int MAX_LOOKAHEAD = 48;
+
+    /**
+     * Zero-width guard: does a Delphi-style type-argument list start here, in a TYPE position?
+     *
+     * Delphi writes `TList<Integer>` where objfpc requires `specialize TList<Integer>`, which makes
+     * `<` ambiguous with "less than". A type position cannot hold a comparison in practice, so a
+     * balanced scan over plausible type tokens is enough here.
+     */
+    public static boolean typeArgumentListAhead(PsiBuilder builder, int level) {
+        return scanTypeArguments(builder, false);
+    }
+
+    /**
+     * The same guard for an EXPRESSION position, where `<` really is a comparison most of the time.
+     *
+     * A balanced scan alone is not sufficient: `WriteLn(A < B, C > D)` does contain a matching `>`,
+     * and fpc 3.2.3 compiles it as two comparisons. The discriminator is what FOLLOWS the `>` — a
+     * type-argument list in an expression can only be continued by `.` (`TList<Integer>.Create`) or
+     * `(` (a generic call). An identifier after `>` means the `<` was an operator.
+     */
+    public static boolean typeArgumentListAheadInExpr(PsiBuilder builder, int level) {
+        return scanTypeArguments(builder, true);
+    }
+
+    private static boolean scanTypeArguments(PsiBuilder builder, boolean requireMemberAccessFollow) {
+        int at = 0;
+        if (builder.lookAhead(at) != PascalTypes.IDENTIFIER) {
+            return false;
+        }
+        at++;
+        // Skip a dotted name: `Collections.TList<Integer>`.
+        while (builder.lookAhead(at) == PascalTypes.DOT
+                && builder.lookAhead(at + 1) == PascalTypes.IDENTIFIER) {
+            at += 2;
+        }
+        if (builder.lookAhead(at) != PascalTypes.LT) {
+            return false;
+        }
+        at++;
+
+        int depth = 1;
+        for (int scanned = 0; depth > 0; scanned++) {
+            if (scanned > MAX_LOOKAHEAD) {
+                return false;
+            }
+            IElementType token = builder.lookAhead(at);
+            if (token == null) {
+                return false; // end of file: nothing to balance against
+            } else if (token == PascalTypes.LT) {
+                depth++;
+            } else if (token == PascalTypes.GT) {
+                depth--;
+            } else if (!isPlausibleTypeArgumentToken(token)) {
+                return false;
+            }
+            at++;
+        }
+
+        if (!requireMemberAccessFollow) {
+            return true;
+        }
+        IElementType follow = builder.lookAhead(at);
+        return follow == PascalTypes.DOT || follow == PascalTypes.LPAREN;
+    }
+
+    /**
+     * Tokens a type-argument list may contain.
+     *
+     * Deliberately narrow: every token accepted here widens the set of comparisons that could be
+     * mistaken for generics. A string literal, a number or an operator immediately rules the
+     * construct out — which is what saves `WriteLn(A < B, ' ', C > D)`.
+     */
+    private static boolean isPlausibleTypeArgumentToken(IElementType token) {
+        return token == PascalTypes.IDENTIFIER
+                || token == PascalTypes.DOT
+                || token == PascalTypes.COMMA
+                || token == PascalTypes.STRING
+                || token == PascalTypes.FILE
+                || token == PascalTypes.CARET;
     }
 }

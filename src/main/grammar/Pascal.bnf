@@ -169,7 +169,10 @@ private memberRecover ::= !(IDENTIFIER | declarationStart | BEGIN | END | INTERF
 // pinning there would commit to a routine declaration on sight of anything.
 routineDecl ::= GENERIC? routineHeading ';' routineDirective* routineBody? { pin=2 }
 
-routineHeading ::= routineKind qualifiedName typeParamList? parameterList? (':' typeRef)?
+// The trailing `('.' IDENTIFIER)*` exists for Delphi's `function TList<T>.Get: T;`, where the
+// parameter list interrupts the qualified name. It is a no-op for every other heading.
+routineHeading ::= routineKind qualifiedName typeParamList? ('.' IDENTIFIER)* parameterList?
+                   (':' typeRef)?
 private routineKind ::= PROCEDURE | FUNCTION | CONSTRUCTOR | DESTRUCTOR | OPERATOR
 
 routineDirective ::= (FORWARD | INLINE | IDENTIFIER) ';'
@@ -253,7 +256,13 @@ typeConstraint ::= CLASS | RECORD | qualifiedName
 // Type arguments are only ever reached after `specialize` in this commit, so no `<` that could be a
 // comparison operator is affected. Delphi's bracket-only syntax is a separate, riskier change.
 typeArguments ::= '<' typeRef (',' typeRef)* '>' { pin=1 }
-specializedType ::= SPECIALIZE qualifiedName typeArguments { pin=1 }
+
+// One PSI shape for both dialects — `qualifiedName` + `typeArguments` either way — so resolution and
+// substitution need no idea which spelling produced the node. The alternatives are private, and
+// Grammar-Kit lifts their children into `specializedType`.
+specializedType ::= specializedFpc | specializedDelphi
+private specializedFpc ::= SPECIALIZE qualifiedName typeArguments { pin=1 }
+private specializedDelphi ::= <<typeArgumentListAhead>> qualifiedName typeArguments
 
 // ============================================================================
 // Statements
@@ -336,7 +345,9 @@ parenExpr ::= '(' expr ')' { pin=1 }
 setConstructor ::= '[' (setElement (',' setElement)*)? ']' { pin=1 }
 private setElement ::= expr ('..' expr)?
 inheritedExpr ::= INHERITED qualifiedName?
-specializeExpr ::= SPECIALIZE qualifiedName typeArguments?
+specializeExpr ::= specializeExprFpc | specializeExprDelphi
+private specializeExprFpc ::= SPECIALIZE qualifiedName typeArguments? { pin=1 }
+private specializeExprDelphi ::= <<typeArgumentListAheadInExpr>> qualifiedName typeArguments
 referenceExpr ::= IDENTIFIER
 
 literal ::= INTEGER_LITERAL | REAL_LITERAL | STRING_LITERAL | CHAR_CODE_LITERAL | NIL

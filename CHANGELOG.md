@@ -37,15 +37,26 @@ Nothing released yet: `0.1.0-SNAPSHOT` is a development build, installable from
   search-and-replace, with comments and string literals left alone by default.
 - **Overload sets** are exposed as multiple targets when a call cannot be narrowed to one candidate,
   instead of silently picking the first.
+- **Generics**, in both dialects: FPC `generic TList<T>` / `specialize TList<Integer>` and Delphi's
+  `TList<Integer>`, including constraints, several type parameters, nesting, generic routines and
+  specialized ancestors. A type argument is substituted for its parameter, so `TBox<TPerson>.Item`
+  offers `TPerson`'s members while `TBox<TCar>.Item` offers `TCar`'s.
 - **Class, record and type helpers** — `class helper for T`, `record helper for T` and
   `type helper for T` contribute their members to the extended type, with the precedence Free Pascal
   applies: one active helper per type, and a helper hides a same-named member of the type it extends.
 - **Interface implementation markers** in the gutter, linking a member to the interface member it
   implements.
 
+### Fixed
+
+- Completion after a chain of two or more links (`O.Inner.`) returned nothing. Single-link
+  completion always worked, which is why it went unnoticed.
+
 ### Known gaps
 
-- Generics (`generic`/`specialize` and Delphi `<T>`) are not yet parsed.
+- In Delphi mode, `Foo(A < B, C > (D))` is read as a generic call rather than two comparisons. It
+  still parses without errors, so nothing is flagged as invalid; only that expression's structure is
+  wrong. Distinguishing the two needs to know whether `Foo` is generic, which the parser cannot ask.
 - `asm … end` blocks are tokenized but not parsed.
 - No stub indices yet, so symbol search and cross-unit resolution read PSI directly.
 - No Free Pascal build/run integration, Lazarus import, inspections or debugger yet.

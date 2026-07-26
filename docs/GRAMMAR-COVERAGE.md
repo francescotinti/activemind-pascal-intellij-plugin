@@ -61,7 +61,8 @@ Foundational lexer/parser decisions for all tranches are fixed in `docs/GRAMMAR-
 
 | Construct | Lexer | Parser | PSI | Resolve | Completion | Tests | Status |
 |---|---|---|---|---|---|---|---|
-| generics (`generic`/`specialize` + Delphi) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | planned |
+| generics — FPC `generic`/`specialize` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | done — params, constraints (`class`/`record`, NOT `constructor`), nested, generic routines, specialized ancestors; substitution applied per specialization |
+| generics — Delphi `<T>` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | done behind a balanced lookahead + follow-token discriminator; **one documented residual ambiguity**: `Foo(A < B, C > (D))` reads as a generic call (no parse error, wrong interpretation only) |
 | class/record/type helpers | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | done — `helper` is contextual; **one** active helper per type; all three spellings (`class`/`record`/`type helper for`), verified against fpc 3.2.3 |
 | operator overloading | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | planned |
 | advanced compiler directives | ⬜ | — | ⬜ | — | — | ⬜ | planned |

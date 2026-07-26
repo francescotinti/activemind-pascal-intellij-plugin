@@ -416,12 +416,83 @@ authority on what compiles.
   test written to justify it turned out to pass with the change reverted — untestable speculative
   code, so it is out (Appendix E).
 
+## PR 5 — generics, FPC and Delphi (done)
+
+**173 tests green**; `verifyPlugin` **Compatible**. Two commits, so the risky half is isolated from
+the safe one.
+
+### Commit A — FPC `generic` / `specialize`
+
+Zero ambiguity: in objfpc every `<` that opens a type-argument list is preceded by a keyword. Every
+fixture was compiled with fpc 3.2.3 first, which settled four things:
+
+| Question | fpc 3.2.3 |
+|---|---|
+| separator between type parameters | `;` separates GROUPS, `,` separates names within a group — so in `<T: TBase, U>` the `U` is a second CONSTRAINT on T |
+| `<T: constructor>` | **rejected** ("Illegal expression"); `<T: class>` and `<T: record>` are fine |
+| `specialize` in ancestors / return types | required in objfpc, in every type position |
+| `>>` in nested specializations | two GT tokens; no lexer special case needed |
+
+**Two pins were renumbered** and the grammar says why inline: `typeDecl` 2 → 4 and `routineDecl`
+1 → 2. With `GENERIC?` at position 1, an unchanged pin would sit on an optional element — which
+always matches — committing the parser to that rule on sight of anything and turning every stray
+word into a cascade of errors. That failure is silent, which is what makes it dangerous.
+
+Substitution lives at the **single point where a member's type is computed** (`typeOfMemberIn`)
+rather than being threaded through the member API: a generic's members are one set of declarations
+shared by all specializations, so only the receiver's substitution separates `TBox<TPerson>.Item`
+from `TBox<TCar>.Item`. An arity mismatch binds what it can — half a substitution is still useful
+while the user is typing, and reporting an error there would be a false positive.
+
+### Commit B — Delphi `<T>`
+
+Here `<` is genuinely ambiguous, so the anti-regression suite **was** the acceptance criterion: 12
+comparison forms, all green before and after. The guard is a zero-width external rule with three
+layers, and each layer is justified by a test that fails without it:
+
+1. **balanced** `<`/`>` within 48 tokens — bounds the scan;
+2. **content**: only identifiers, dots, commas, `string`, `file`, `^`. A number or a string literal
+   rules the construct out. This is what saves `WriteLn(A < 5, C > (D))`, everyday code that the
+   follow-token rule alone cannot rescue;
+3. **follow token**, in expressions only: a type-argument list can be continued only by `.` or `(`.
+   This is what saves `WriteLn(A < B, C > D)` — a matching `>` really is there, so balance alone is
+   not enough.
+
+Type positions use layers 1–2 only: a type position cannot hold a comparison in practice, and
+requiring a `.`/`(` there would reject `L: TList<Integer>;`.
+
+**One residual ambiguity, documented and pinned by a test**: `Foo(A < B, C > (D))` — which fpc
+compiles as two comparisons — is structurally identical to the generic call `Max<Integer>(3, 7)`.
+Telling them apart requires knowing whether `Foo` is generic, i.e. semantic information a parser
+must not reach for. Rejecting `(` as a follow token would fix this shape and break every explicit
+generic call, a recognised Delphi idiom, so the trade-off goes the other way. The damage is
+contained: **no parse error**, so no red squiggle on valid code — only that one expression's
+structure is wrong.
+
+### Deviation from the plan, and why
+
+The plan called for detecting `{$mode delphi}` so the bracket syntax would only be enabled where it
+is lawful. **Not done.** Directive *evaluation* is §20.4 phase 2, and building it here would put a
+conditional-compilation subsystem inside the generics PR, against §0.9. The discriminator does not
+need it: it is driven by shape, not by dialect. The parser therefore stays permissive — the same
+stance already documented for helpers, with FPC remaining the authority on what compiles.
+
+### A defect this work uncovered
+
+**Chain completion was broken for every type**, not only generics: `O.Inner.<caret>` offered an empty
+popup while `I.<caret>` worked. The contributor passed the whole postfix expression, which during
+completion also contains the dummy identifier the platform inserts at the caret; member lookup then
+searched for that dummy name. It now passes the identifier leaf. Chained *resolve* already worked
+(PR 1), which is exactly why nobody noticed — and why the generics substitution tests failed at
+first for a reason that had nothing to do with generics.
+
+**The formatter would have broken generics**: `.around(LT).spaces(1)` rewrote `TList<Integer>` as
+`TList < Integer >`, which does not compile. Four `aroundInside` rules for the parameter and argument
+lists come first, since `SpacingBuilder` is first-match-wins, and a companion test asserts ordinary
+comparisons are still spaced.
+
 ## Next steps
 
-- **PR 5 — generics**: FPC `generic`/`specialize` first (pin renumbering in `typeDecl`/`routineDecl`,
-  and a formatter trap: a naive `.around(LT)` rule would rewrite `TList<Integer>` as
-  `TList < Integer >`), then Delphi `<T>` behind a balanced-lookahead external rule with a mandatory
-  anti-regression suite for the comparison operators.
 - **PR 6 — stub indices** (Milestone 4): `LanguageStubDefinition` + `StubRegistryExtension`; the
   obsolete `IStubFileElementType` is off limits even though the SDK docs still show it.
 - **Milestone 8 (FPC build/run)** — deferred by decision, not blocked.
