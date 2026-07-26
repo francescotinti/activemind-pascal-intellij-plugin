@@ -28,8 +28,14 @@ class PascalIdentifierReference(
 
     override fun resolve(): PsiElement? = PascalScopes.resolve(element, value)
 
-    override fun getVariants(): Array<Any> =
-        PascalScopes.completionCandidates(element).mapNotNull { it.name }.toTypedArray()
+    /**
+     * Intentionally empty: completion is served by `PascalCompletionContributor`.
+     *
+     * Returning variants here as well made every declaration appear twice in the lookup, because
+     * the platform merges reference variants with contributor results. The contributor is the
+     * current mechanism and the only one that also supplies keywords and type text.
+     */
+    override fun getVariants(): Array<Any> = emptyArray()
 
     /**
      * Updates the text of THIS reference when its target is renamed.

@@ -181,6 +181,35 @@ stubs with versioned serialization), member resolution through a receiver (`obj.
 inheritance and helper lookup, overload resolution, and cross-unit resolution of symbols
 (only unit FILES resolve today, not symbols imported from them).
 
+## Milestone 6 — completion and quick documentation (partial)
+
+Code completion and Quick Documentation work. **62 tests green**; `verifyPlugin` **Compatible**.
+
+Delivered:
+- `PascalCompletionContributor` — levels 1–3 of CLAUDE.md §13.1: contextual keywords, the lexical
+  scope (parameters, locals, nested routines) and the file's top-level declarations. Marked
+  `DumbAware`: everything comes from local PSI, so it keeps working during indexing.
+  Keywords are position-aware (statement keywords only inside a block, section keywords only
+  outside), parentheses are inserted only for routines that actually take arguments, and
+  completion is suppressed inside comments, directives and string literals.
+- `PascalDocumentationTargetProvider` on the current Documentation Target API, with rendering
+  split into `PascalDocumentationRenderer` so it can be tested directly. Shows signature, kind
+  and source file, and lifts the comment lines immediately above a declaration as its docs —
+  a blank line breaks the association and a compiler directive is never treated as documentation.
+
+Findings:
+1. **Reference `getVariants()` duplicated every suggestion.** The platform merges reference
+   variants with contributor results, so each declaration appeared twice. `getVariants()` now
+   returns nothing; the contributor is the single source (it also supplies keywords and type text).
+2. **A single match is auto-inserted and never opens the popup**, leaving
+   `lookupElementStrings` null — a test asserting only on the popup passed for the wrong reason
+   while the duplicate existed, and broke once it was fixed.
+3. **Comments live outside the declaration node.** `declaration` wraps it, so the doc comment is a
+   sibling of the wrapper; the renderer climbs wrappers before looking backwards.
+
+Not claimed here: member completion after `.`, type-aware (level 5) completion and Parameter Info
+— all three need the type system.
+
 ## Next steps
 
 - **Manual Milestone-0 smoke:** `./gradlew runIde` (sandbox loads without plugin exceptions) and

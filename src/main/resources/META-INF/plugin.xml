@@ -54,6 +54,13 @@
             language="Object Pascal"
             implementationClass="com.activemind.intellij.pascal.formatter.PascalFormattingModelBuilder"/>
 
+        <completion.contributor
+            language="Object Pascal"
+            implementationClass="com.activemind.intellij.pascal.completion.PascalCompletionContributor"/>
+
+        <psiDocumentationTargetProvider
+            implementation="com.activemind.intellij.pascal.documentation.PascalDocumentationTargetProvider"/>
+
         <lang.findUsagesProvider
             language="Object Pascal"
             implementationClass="com.activemind.intellij.pascal.refactoring.PascalFindUsagesProvider"/>

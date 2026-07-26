@@ -1,0 +1,133 @@
+package com.activemind.intellij.pascal.completion
+
+import com.activemind.intellij.pascal.psi.PascalConstDecl
+import com.activemind.intellij.pascal.psi.PascalFieldDecl
+import com.activemind.intellij.pascal.psi.PascalNamedElement
+import com.activemind.intellij.pascal.psi.PascalParameter
+import com.activemind.intellij.pascal.psi.PascalPropertyDecl
+import com.activemind.intellij.pascal.psi.PascalRoutineDecl
+import com.activemind.intellij.pascal.psi.PascalTypeDecl
+import com.activemind.intellij.pascal.psi.PascalTypes
+import com.activemind.intellij.pascal.psi.PascalVarDecl
+import com.activemind.intellij.pascal.resolve.PascalScopes
+import com.intellij.codeInsight.completion.CompletionContributor
+import com.intellij.codeInsight.completion.CompletionParameters
+import com.intellij.codeInsight.completion.CompletionProvider
+import com.intellij.codeInsight.completion.CompletionResultSet
+import com.intellij.codeInsight.completion.CompletionType
+import com.intellij.codeInsight.lookup.LookupElement
+import com.intellij.codeInsight.lookup.LookupElementBuilder
+import com.intellij.openapi.project.DumbAware
+import com.intellij.patterns.PlatformPatterns
+import com.intellij.psi.PsiElement
+import com.intellij.util.ProcessingContext
+
+/**
+ * Code completion.
+ *
+ * Level 1 offers contextual keywords, level 2 the lexical scope (parameters, locals, nested
+ * routines) and level 3 the file's top-level declarations — the ordering required by
+ * CLAUDE.md §13.1. Type-aware and member completion need the type system and are not claimed here.
+ *
+ * `DumbAware` on purpose: everything comes from the local PSI, so it keeps working while the
+ * project is being indexed (§13.2).
+ */
+class PascalCompletionContributor : CompletionContributor(), DumbAware {
+
+    init {
+        extend(
+            CompletionType.BASIC,
+            PlatformPatterns.psiElement().withLanguage(com.activemind.intellij.pascal.lang.PascalLanguage),
+            PascalCompletionProvider(),
+        )
+    }
+}
+
+private class PascalCompletionProvider : CompletionProvider<CompletionParameters>() {
+
+    override fun addCompletions(
+        parameters: CompletionParameters,
+        context: ProcessingContext,
+        result: CompletionResultSet,
+    ) {
+        val position = parameters.position
+
+        // Inside comments, directives and string literals completion would be noise.
+        if (position.isInsideNonCodeToken()) return
+
+        addScopeDeclarations(position, result)
+        addKeywords(position, result)
+    }
+
+    /** Locals first: they are what the author is most likely to mean (CLAUDE.md §13.2). */
+    private fun addScopeDeclarations(position: PsiElement, result: CompletionResultSet) {
+        PascalScopes.completionCandidates(position).forEach { declaration ->
+            val name = declaration.name ?: return@forEach
+            result.addElement(
+                LookupElementBuilder.create(name)
+                    .withTypeText(declaration.describeKind())
+                    .withInsertHandler { ctx, _ ->
+                        if (declaration is PascalRoutineDecl && declaration.takesArguments()) {
+                            // Only add parentheses when the routine actually has parameters:
+                            // Pascal calls a parameterless routine without them.
+                            ctx.document.insertString(ctx.tailOffset, "()")
+                            ctx.editor.caretModel.moveToOffset(ctx.tailOffset - 1)
+                        }
+                    }
+            )
+        }
+    }
+
+    private fun addKeywords(position: PsiElement, result: CompletionResultSet) {
+        keywordsFor(position).forEach { keyword ->
+            result.addElement(LookupElementBuilder.create(keyword).bold().withTypeText("keyword"))
+        }
+    }
+
+    /**
+     * Keywords that can legally start a construct at this position.
+     *
+     * Statement keywords are only offered inside a block; section keywords only outside one.
+     * Offering everything everywhere is worse than offering less.
+     */
+    private fun keywordsFor(position: PsiElement): List<String> {
+        val insideBlock = position.parents().any { it.node?.elementType == PascalTypes.BLOCK }
+        return if (insideBlock) STATEMENT_KEYWORDS else DECLARATION_KEYWORDS
+    }
+
+    private fun PsiElement.parents(): Sequence<PsiElement> = generateSequence(this) { it.parent }
+
+    private fun PsiElement.isInsideNonCodeToken(): Boolean {
+        val type = node?.elementType ?: return false
+        return type == PascalTypes.LINE_COMMENT || type == PascalTypes.BLOCK_COMMENT ||
+            type == PascalTypes.COMPILER_DIRECTIVE || type == PascalTypes.STRING_LITERAL
+    }
+
+    private fun PascalNamedElement.describeKind(): String = when (this) {
+        is PascalRoutineDecl -> "routine"
+        is PascalTypeDecl -> "type"
+        is PascalConstDecl -> "const"
+        is PascalVarDecl -> "var"
+        is PascalFieldDecl -> "field"
+        is PascalPropertyDecl -> "property"
+        is PascalParameter -> "parameter"
+        else -> ""
+    }
+
+    private fun PascalRoutineDecl.takesArguments(): Boolean =
+        routineHeading?.parameterList?.parameterList?.isNotEmpty() == true
+
+    private companion object {
+        val STATEMENT_KEYWORDS = listOf(
+            "begin", "end", "if", "then", "else", "case", "of", "for", "to", "downto",
+            "while", "do", "repeat", "until", "with", "try", "except", "finally",
+            "raise", "inherited", "nil", "not", "and", "or", "xor", "div", "mod",
+        )
+        val DECLARATION_KEYWORDS = listOf(
+            "unit", "program", "library", "interface", "implementation", "initialization",
+            "finalization", "uses", "const", "type", "var", "threadvar", "resourcestring",
+            "procedure", "function", "constructor", "destructor", "property", "class",
+            "record", "object", "array", "set", "packed", "begin", "end",
+        )
+    }
+}
