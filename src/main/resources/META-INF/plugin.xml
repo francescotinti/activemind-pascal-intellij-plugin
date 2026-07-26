@@ -1,5 +1,7 @@
 <idea-plugin>
-    <id>com.activemind.intellij.pascal</id>
+    <!-- Must not contain "intellij" (Plugin Verifier: TemplateWordInPluginId). Permanent
+         identity once published; kept in sync with `pluginId` in gradle.properties. -->
+    <id>com.activemind.pascal</id>
     <name>Object Pascal</name>
     <vendor>Active Mind</vendor>
 

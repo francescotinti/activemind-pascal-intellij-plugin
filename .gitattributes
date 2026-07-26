@@ -1,0 +1,20 @@
+# Normalize line endings so the Gradle wrapper stays runnable on every OS.
+* text=auto eol=lf
+
+# Windows batch scripts must keep CRLF, otherwise they break on Windows.
+*.bat text eol=crlf
+
+# The wrapper JAR is binary; never touch it.
+gradle/wrapper/gradle-wrapper.jar binary
+
+# Pascal sources are text; keep them normalized in the repo.
+*.pas text
+*.pp text
+*.inc text
+*.lpr text
+*.dpr text
+*.dpk text
+
+# Grammar sources.
+*.bnf text
+*.flex text

@@ -1,8 +1,33 @@
 # Project status
 
-**Phase:** pre-implementation ("sharpening the axe") — no product code yet.
+**Phase:** **Milestone 0 complete and validated locally.** No language features yet.
 **Last updated:** 2026-07-26.
-**Branch:** `claude/jetbrains-intellij-plugin-41mry2`.
+**Branch:** `main`.
+
+## Milestone 0 — acceptance results (local machine, 2026-07-26)
+
+Run with Gradle 9.5.0 on JVM 25.0.3 against IntelliJ IDEA 2026.2.0.1 (`IU-262.8665.337`):
+
+| Command | Result |
+|---|---|
+| `./gradlew --version` | ✅ Gradle 9.5.0, Launcher JVM 25.0.3 |
+| `buildPlugin` | ✅ `build/distributions/object-pascal-intellij-0.1.0-SNAPSHOT.zip` |
+| `verifyPluginProjectConfiguration` | ✅ passes |
+| `verifyPluginStructure` | ✅ passes |
+| `verifyPlugin` (Plugin Verifier) | ✅ **`com.activemind.pascal:0.1.0-SNAPSHOT against IU-262.8665.337: Compatible`** — also reported eligible for dynamic enable/disable without IDE restart |
+| Gradle wrapper | ✅ generated; `gradle-wrapper.jar` SHA-256 matches the verified `497c8c2a…a9c7` |
+| `runIde` sandbox | ✅ sandbox `IU-2026.2.0.1` starts; plugin **loads without exceptions** (0 ERROR in log; the "problems loading plugins" entries are bundled Ultimate-only plugins, unrelated). Deployed descriptor confirms `<id>com.activemind.pascal</id>`, `since-build="262"` |
+
+**One blocking defect found and fixed during validation:** the spec's plugin ID
+`com.activemind.intellij.pascal` made `verifyPlugin` fail — JetBrains forbids the word
+`intellij` in a plugin ID (`TemplateWordInPluginId`, since 2024-03-26). ID changed to
+**`com.activemind.pascal`** (see `CLAUDE.md` §0-bis item 7). This is exactly the class of
+defect only a real run can surface: the Plugin Verifier was not executable in the remote
+sandbox because `*.jetbrains.com` was blocked.
+
+**Milestone 0 is complete.** The only remaining optional check is installing the ZIP into a
+second, non-sandbox IDEA instance (`Install Plugin from Disk…`) — the sandbox run already proves
+the descriptor loads.
 
 ## Where we are
 
@@ -34,35 +59,29 @@ Design foundations for the highest-risk component (lexer/parser) are decided in
 - **I-Pascal reuse:** **not permitted** — I-Pascal ships with no license (verified). Clean
   implementation is mandatory (`docs/VERIFICATION.md` §6).
 - **Architecture:** native PSI plugin (ADR-0001).
+- **Plugin ID:** `com.activemind.pascal` (decided 2026-07-26). Must not contain `intellij`;
+  permanent once published. The Kotlin package `com.activemind.intellij.pascal` is unaffected.
 
-## Spec deltas to apply during Task 1 (from verification)
+## Spec deltas — applied to `CLAUDE.md` §0-bis
 
-1. §6.3.1: `pathToParser`/`pathToPsiRoot` are **current**, not legacy; the legacy props are
-   `targetOutputDir` (lexer) and `targetFile`.
-2. Pin bundled generator defaults: JFlex **1.10.17**, Grammar-Kit **2023.3.4**, `idea-flex.skeleton`.
-3. Threading section: add the 2026.1 deprecations — `ReadAction.compute/run`/`runReadAction()`
-   → `readAction {}`/`smartReadAction {}`/`ReadAction.nonBlocking()`; AWT handlers no longer under
-   write-intent lock; **`OSProcessHandler.waitFor()` on EDT/read-lock logs `LOG.error`** (hits the
-   Milestone-8 FPC run config).
-4. Note IDEA 2026 unification — `intellijIdea(...)` is the preferred dependency helper.
-5. `since-build=262` is correct (ignore the JetBrains docs table's `261` typo).
-6. FPC output parser must key on severities **Fatal / Error / Warning / Note / Hint**.
+All seven corrections are now recorded in the spec's "Errata verificata" section:
+`pathToParser`/`pathToPsiRoot` not legacy · bundled JFlex 1.10.17 / Grammar-Kit 2023.3.4 ·
+2026.1 threading deprecations (incl. `OSProcessHandler.waitFor`) · IDEA unification ·
+`since-build=262` (docs typo `261`) · FPC severities · **plugin ID must not contain `intellij`**.
 
-## Environment constraint (this remote session)
+## Environment note
 
-This session's egress proxy denies `*.jetbrains.com` (403 CONNECT). The IntelliJ Platform
-artifacts and JetBrains Runtime 25 are therefore **not fetchable here**, so
-`test`/`buildPlugin`/`verifyPlugin`/`runIde` cannot run in this sandbox. **Build and validation
-happen on the local machine** (IntelliJ IDEA 2026.2 already installed there). Authoring of
-sources, grammar and pure-JVM logic is unaffected. See `docs/VERIFICATION.md` §7.
+The remote authoring session cannot reach `*.jetbrains.com` (403 CONNECT), so platform-dependent
+Gradle tasks do not run there; they run on this local machine, which has IntelliJ IDEA 2026.2.
+See `docs/VERIFICATION.md` §7. Consequence learned in practice: defects that only the Plugin
+Verifier can surface (like the plugin-ID rule) must be caught by a local run before any release.
 
-## Not started (next: the local "coding hour")
+## Next steps
 
-- **Finalize the Gradle wrapper locally:** run the `gradle wrapper --gradle-version 9.5.0 …`
-  command (README) to materialize `gradlew`, `gradlew.bat`, `gradle-wrapper.jar`; verify the JAR
-  SHA-256 `497c8c2a…a9c7`. Then commit those four wrapper artifacts.
-- `CLAUDE.md` to be added to the repo (Task 1, step 2), with the six spec deltas above applied.
-- Milestone-0 acceptance commands (`clean test verifyPluginProjectConfiguration
-  verifyPluginStructure buildPlugin`, plus `runIde` + install-from-disk) — run locally.
-- A Milestone-0 smoke test (plugin descriptor loads) once the platform test framework resolves
-  locally.
+- **Manual Milestone-0 smoke:** `./gradlew runIde` (sandbox loads without plugin exceptions) and
+  install-from-ZIP into a second IDEA instance; then tick `CLAUDE.md` Appendix C.1.
+- **Task 3 — file type:** `PascalLanguage`, `PascalFileType`, icon, extension registration
+  (`pas;pp;p;lpr;dpr;dpk;inc`) + tests. First real language feature.
+- A Milestone-0 smoke test asserting the plugin descriptor loads (light platform test).
+- Note: there is no `src/test` code yet, so `test` currently has nothing to run — the first tests
+  arrive with Task 3.

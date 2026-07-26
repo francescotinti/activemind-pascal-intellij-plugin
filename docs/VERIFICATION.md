@@ -24,7 +24,7 @@ docs, and Free Pascal documentation. Date of verification: **2026-07-26**.
 | Kotlin Gradle Plugin `2.4.10` | ✅ | kotlinlang.org/docs/releases (2026-07-14) |
 | IntelliJ Platform Gradle Plugin `2.18.1` | ✅ | plugin CHANGELOG (2026-07-10), latest 2.x |
 | GrammarKit subplugin `2.18.1` | ✅ | integrated subplugin, rides the platform-plugin version (added in 2.12.0) |
-| FPC `3.2.2` baseline | ✅ | still the current stable in 2026 (3.2.4 = RC only, 3.3.x = dev) |
+| FPC baseline | ⚠️ **changed to `3.2.3`** | `3.2.2` is still the latest *stable* upstream (3.2.4 = RC, 3.3.x = dev). The dev machine carries `fpc-3.2.4~rc1` (Fedora), which self-reports `3.2.3`. Baseline realigned to 3.2.3 by decision on 2026-07-26; **3.2.2 remains the minimum supported version**. See `CLAUDE.md` §0-bis item 8 |
 | `JvmTarget.JVM_25` in KGP DSL | ✅ | KGP enum (introduced 2.3.0) |
 | foojay-resolver-convention `1.0.0` | ✅ | Gradle plugin portal |
 

@@ -6,7 +6,7 @@ final authority for compilation; the plugin provides the interactive IDE experie
 
 - **Target IDE:** IntelliJ IDEA 2026.2.0.1 (build 262.8665.337)
 - **Toolchain:** Java 25, Gradle 9.5.0, Kotlin 2.4.10, IntelliJ Platform Gradle Plugin 2.18.1
-- **Primary Pascal toolchain:** Free Pascal Compiler 3.2.2
+- **Primary Pascal toolchain:** Free Pascal Compiler 3.2.3 (minimum supported: 3.2.2)
 - **Status:** pre-implementation / bootstrap — see `docs/STATUS.md`
 - **License:** Artistic License 2.0 (see `LICENSE`)
 
