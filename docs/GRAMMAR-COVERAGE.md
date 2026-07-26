@@ -1,0 +1,81 @@
+# Grammar coverage matrix
+
+Living matrix tracking each Object Pascal construct through the pipeline. A construct is
+**supported** only when it satisfies every gate in "Definition of supported" below — not when it
+merely tokenizes. Update this table as coverage grows (CLAUDE.md §21).
+
+Legend: ✅ done · 🚧 in progress · ⬜ planned · — n/a
+
+## Definition of "supported" (all required)
+
+1. tokenizes; 2. parses valid code; 3. recovers on incomplete code; 4. yields useful PSI;
+5. has a positive **and** a negative test; 6. does not break the formatter; 7. is marked correctly here.
+
+## Tranche sequence (implementation order — CLAUDE.md §21.1)
+
+Foundational lexer/parser decisions for all tranches are fixed in `docs/GRAMMAR-DESIGN.md`
+(case-insensitivity, directives-vs-comments, includes, recovery skeleton, shared token model).
+
+### Tranche A — core skeleton (Milestones 1–2)
+
+| Construct | Lexer | Parser | PSI | Resolve | Completion | Tests | Status |
+|---|---|---|---|---|---|---|---|
+| program header | ⬜ | ⬜ | ⬜ | — | — | ⬜ | planned |
+| unit header + interface/implementation | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | planned |
+| library / package header | ⬜ | ⬜ | ⬜ | — | — | ⬜ | planned |
+| `uses` clause (+ `in 'path'`) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | planned |
+| const / type / var sections | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | planned |
+| global routine decl + heading | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | planned |
+| parameters (const/var/out/constref) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | planned |
+| begin/end compound statement | ⬜ | ⬜ | ⬜ | — | — | ⬜ | planned |
+| simple calls & references | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | planned |
+| comments `{ }` `(* *)` `//` | ⬜ | — | ⬜ | — | — | ⬜ | planned |
+| compiler directives `{$…}` (as tokens) | ⬜ | — | ⬜ | — | — | ⬜ | planned |
+| `{$I include}` navigation | ⬜ | — | ⬜ | ⬜ | — | ⬜ | planned |
+| string / number literals | ⬜ | — | ⬜ | — | — | ⬜ | planned |
+
+### Tranche B — types & members
+
+| Construct | Lexer | Parser | PSI | Resolve | Completion | Tests | Status |
+|---|---|---|---|---|---|---|---|
+| class / object / record | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | planned |
+| fields / methods / properties | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | planned |
+| visibility (strict private…published) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | planned |
+| inheritance / interface impl | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | planned |
+| enum / set / array / pointer types | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | planned |
+| aliases & distinct types | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | planned |
+
+### Tranche C — control flow
+
+| Construct | Lexer | Parser | PSI | Resolve | Completion | Tests | Status |
+|---|---|---|---|---|---|---|---|
+| if / case / for / while / repeat | ⬜ | ⬜ | ⬜ | — | — | ⬜ | planned |
+| with | ⬜ | ⬜ | ⬜ | ⬜ | — | ⬜ | planned |
+| try/except/finally, raise | ⬜ | ⬜ | ⬜ | — | — | ⬜ | planned |
+| nested routines | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | planned |
+| goto / label | ⬜ | ⬜ | ⬜ | ⬜ | — | ⬜ | planned |
+
+### Tranche D — advanced
+
+| Construct | Lexer | Parser | PSI | Resolve | Completion | Tests | Status |
+|---|---|---|---|---|---|---|---|
+| generics (`generic`/`specialize` + Delphi) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | planned |
+| class/record/type helpers | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | planned |
+| operator overloading | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | planned |
+| advanced compiler directives | ⬜ | — | ⬜ | — | — | ⬜ | planned |
+| conditional compilation eval | ⬜ | — | ⬜ | — | — | ⬜ | planned |
+
+### Tranche E — rare / dialect edges
+
+| Construct | Lexer | Parser | PSI | Resolve | Completion | Tests | Status |
+|---|---|---|---|---|---|---|---|
+| `asm … end` | ⬜ | ⬜ | ⬜ | — | — | ⬜ | planned |
+| packages / exports | ⬜ | ⬜ | ⬜ | ⬜ | — | ⬜ | planned |
+| dotted unit names | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | planned |
+| escaped identifiers (per dialect) | ⬜ | ⬜ | ⬜ | ⬜ | — | ⬜ | planned |
+
+## Dialect scope reminder (CLAUDE.md §3.1)
+
+Priority: FPC `{$mode objfpc}` → `{$mode delphi}` → common Object Pascal → widespread FPC
+extensions → Delphi source compatibility that needs no proprietary SDK/designer. Ambiguous
+semantics get a differential test against FPC before being marked supported (see `docs/TESTING.md`).

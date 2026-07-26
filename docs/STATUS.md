@@ -21,8 +21,11 @@ Design foundations for the highest-risk component (lexer/parser) are decided in
 |---|---|
 | `docs/VERIFICATION.md` | Fact-check of all versions/APIs/toolchain + legal + environment constraint, with sources |
 | `docs/GRAMMAR-DESIGN.md` | Five decided lexer/parser foundations (case-insensitivity, directives, includes, recovery, token model) |
+| `docs/GRAMMAR-COVERAGE.md` | Living coverage matrix seeded with tranches A–E |
+| `docs/TESTING.md` | Test pyramid, fixtures, FPC differential layer, corpus license discipline |
 | `docs/decisions/ADR-0001-native-psi-plugin.md` | Architecture decision: native PSI plugin |
 | `docs/STATUS.md` | This file |
+| Milestone-0 bootstrap | `settings.gradle.kts`, `build.gradle.kts`, `gradle.properties`, `plugin.xml`, `PascalBundle.{kt,properties}`, `.gitignore`, `.editorconfig`, `gradle-wrapper.properties`, `README.md` — **authored, validate locally** |
 
 ## Decisions recorded
 
@@ -55,9 +58,11 @@ sources, grammar and pure-JVM logic is unaffected. See `docs/VERIFICATION.md` §
 
 ## Not started (next: the local "coding hour")
 
-- Task 1 bootstrap files (`settings.gradle.kts`, `build.gradle.kts`, `gradle.properties`,
-  `plugin.xml`, wrapper, `.gitignore`) — to be authored then validated locally with the spec
-  deltas above applied.
-- `CLAUDE.md` to be added to the repo (Task 1, step 2).
+- **Finalize the Gradle wrapper locally:** run the `gradle wrapper --gradle-version 9.5.0 …`
+  command (README) to materialize `gradlew`, `gradlew.bat`, `gradle-wrapper.jar`; verify the JAR
+  SHA-256 `497c8c2a…a9c7`. Then commit those four wrapper artifacts.
+- `CLAUDE.md` to be added to the repo (Task 1, step 2), with the six spec deltas above applied.
 - Milestone-0 acceptance commands (`clean test verifyPluginProjectConfiguration
   verifyPluginStructure buildPlugin`, plus `runIde` + install-from-disk) — run locally.
+- A Milestone-0 smoke test (plugin descriptor loads) once the platform test framework resolves
+  locally.
