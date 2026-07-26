@@ -120,6 +120,31 @@ Three defects found by running the suite, each worth remembering:
 Not yet done in this area: golden AST dumps, `.inc` fragment tests, generics/helpers
 (tranche D), and semantic work (stubs, indices, resolution) — all still ahead.
 
+## Milestone 3 — editor experience (done)
+
+Commenter, brace matcher, folding, Structure View, formatter and code-style settings.
+**38 tests green**; `verifyPlugin` **Compatible with no deprecation warnings**.
+
+Scope decisions and findings:
+
+1. **Brace matcher covers only unambiguous pairs** — `()`, `[]`, `begin/end`, `repeat/until`.
+   `end` also closes `case`, `class`, `record`, `object`, `try` and `asm`; a token-level matcher
+   cannot distinguish them and would highlight the wrong opener, so those pairs are deliberately
+   left out until context-aware matching exists (CLAUDE.md §10.4 warns about exactly this).
+2. **Structure View had to skip a grammar-only node.** The BNF wraps every section in a
+   `declaration` rule, so the tree stopped at `interface`/`implementation` and showed nothing
+   inside. Sections and `declaration` are now traversed transparently.
+3. **`getDefaultCommonSettings()` is deprecated** and the Plugin Verifier flagged it; replaced
+   with `customizeDefaults(...)`. Verified: the warning is gone.
+4. **Formatter is conservative by construction**: it never reorders nodes, returns `null` spacing
+   next to comments and compiler directives, and leaves string contents alone. Idempotence
+   (`format(format(x)) == format(x)`) is asserted on programs, classes, control flow and
+   directive-laden code.
+
+Three of the initial failures were defects in the tests, not the code: reformatting must run in a
+`WriteCommandAction`, folding regions only exist after the highlighting pass, and toggling a line
+comment twice needs a selection because the action moves the caret.
+
 ## Next steps
 
 - **Manual Milestone-0 smoke:** `./gradlew runIde` (sandbox loads without plugin exceptions) and

@@ -33,6 +33,29 @@
 
         <colorSettingsPage
             implementation="com.activemind.intellij.pascal.editor.colors.PascalColorSettingsPage"/>
+
+        <lang.commenter
+            language="Object Pascal"
+            implementationClass="com.activemind.intellij.pascal.editor.PascalCommenter"/>
+
+        <lang.braceMatcher
+            language="Object Pascal"
+            implementationClass="com.activemind.intellij.pascal.editor.PascalBraceMatcher"/>
+
+        <lang.foldingBuilder
+            language="Object Pascal"
+            implementationClass="com.activemind.intellij.pascal.editor.PascalFoldingBuilder"/>
+
+        <lang.psiStructureViewFactory
+            language="Object Pascal"
+            implementationClass="com.activemind.intellij.pascal.navigation.PascalStructureViewFactory"/>
+
+        <lang.formatter
+            language="Object Pascal"
+            implementationClass="com.activemind.intellij.pascal.formatter.PascalFormattingModelBuilder"/>
+
+        <langCodeStyleSettingsProvider
+            implementation="com.activemind.intellij.pascal.formatter.PascalLanguageCodeStyleSettingsProvider"/>
     </extensions>
 
     <!--
