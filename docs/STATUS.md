@@ -76,6 +76,23 @@ Gradle tasks do not run there; they run on this local machine, which has Intelli
 See `docs/VERIFICATION.md` §7. Consequence learned in practice: defects that only the Plugin
 Verifier can surface (like the plugin-ID rule) must be caught by a local run before any release.
 
+## Task 3 — file type (done, TDD)
+
+`PascalLanguage`, `PascalFileType`, `PascalIcons` + light/dark SVGs, registered for
+`.pas .pp .p .lpr .dpr .dpk .inc`. 4 tests, all green; `verifyPlugin` still **Compatible**.
+
+Two findings worth keeping:
+
+1. **The spec's snippet `Language("Object Pascal", true)` does not compile** — `Language`'s
+   second parameter is `vararg mimeTypes: String`, not a case-sensitivity flag. Pascal's
+   case-insensitivity lives in the lexer and in name resolution
+   (`docs/GRAMMAR-DESIGN.md`), not in `Language`. Used `Language("Object Pascal")`.
+2. **A wrong icon path is not detectable by tests.** `IconLoader.getIcon()` silently returns a
+   valid-sized placeholder, so asserting on the icon object passes even with a bogus path
+   (confirmed by mutating the code). The test therefore asserts the SVG *resources* are on the
+   classpath — which does catch an unpackaged icon (confirmed by deleting one). A wrong path in
+   code remains a manual-sandbox check.
+
 ## Next steps
 
 - **Manual Milestone-0 smoke:** `./gradlew runIde` (sandbox loads without plugin exceptions) and

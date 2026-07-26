@@ -15,6 +15,15 @@
 
     <resource-bundle>messages.PascalBundle</resource-bundle>
 
+    <extensions defaultExtensionNs="com.intellij">
+        <fileType
+            name="Object Pascal"
+            language="Object Pascal"
+            implementationClass="com.activemind.intellij.pascal.lang.PascalFileType"
+            fieldName="INSTANCE"
+            extensions="pas;pp;p;lpr;dpr;dpk;inc"/>
+    </extensions>
+
     <!--
       Extensions are registered one milestone at a time, only when their class
       exists and is tested (CLAUDE.md Appendix A). No placeholder classes here.

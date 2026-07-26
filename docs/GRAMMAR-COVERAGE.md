@@ -20,6 +20,7 @@ Foundational lexer/parser decisions for all tranches are fixed in `docs/GRAMMAR-
 
 | Construct | Lexer | Parser | PSI | Resolve | Completion | Tests | Status |
 |---|---|---|---|---|---|---|---|
+| file type + language registration | — | — | — | — | — | ✅ | **done** (Task 3: `.pas .pp .p .lpr .dpr .dpk .inc`) |
 | program header | ⬜ | ⬜ | ⬜ | — | — | ⬜ | planned |
 | unit header + interface/implementation | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | planned |
 | library / package header | ⬜ | ⬜ | ⬜ | — | — | ⬜ | planned |
