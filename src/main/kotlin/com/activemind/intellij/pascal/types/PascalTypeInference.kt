@@ -9,7 +9,9 @@ import com.activemind.intellij.pascal.psi.PascalPropertyDecl
 import com.activemind.intellij.pascal.psi.PascalRecordType
 import com.activemind.intellij.pascal.psi.PascalRoutineDecl
 import com.activemind.intellij.pascal.psi.PascalSimpleType
+import com.activemind.intellij.pascal.psi.PascalSpecializedType
 import com.activemind.intellij.pascal.psi.PascalTypeDecl
+import com.activemind.intellij.pascal.psi.PascalTypeParam
 import com.activemind.intellij.pascal.psi.PascalTypeRef
 import com.activemind.intellij.pascal.psi.PascalTypes
 import com.activemind.intellij.pascal.psi.PascalVarDecl
@@ -51,6 +53,7 @@ object PascalTypeInference {
     }
 
     fun typeOfTypeRef(typeRef: PascalTypeRef): PascalType {
+        typeRef.specializedType?.let { return typeOfSpecialization(it) }
         typeRef.pointerType?.let { pointer ->
             return PascalType.Pointer(pointer.typeRef?.let(::typeOfTypeRef) ?: PascalType.Unknown)
         }
@@ -77,8 +80,31 @@ object PascalTypeInference {
 
         // A type mention carries a reference; following it gives the declaration.
         val target = simpleType.reference?.resolve()
+        if (target is PascalTypeParam) {
+            return PascalType.TypeParameter(target.name ?: text, target)
+        }
         val declaration = target as? PascalTypeDecl ?: return PascalType.UnresolvedNamed(text)
         return namedTypeOf(declaration)
+    }
+
+    /**
+     * `specialize TList<Integer>` — the generic's declaration plus the bound arguments.
+     *
+     * Falls back to the bare generic when the name does not resolve, so incomplete code still offers
+     * whatever is known instead of collapsing to Unknown.
+     */
+    fun typeOfSpecialization(specialized: PascalSpecializedType): PascalType {
+        val arguments = specialized.typeArguments?.typeRefList.orEmpty().map(::typeOfTypeRef)
+        val declaration = specialized.reference?.resolve() as? PascalTypeDecl
+            ?: return PascalType.UnresolvedNamed(specialized.qualifiedName?.text?.trim().orEmpty())
+
+        val generic = namedTypeOf(declaration) as? PascalType.Named
+            ?: return PascalType.UnresolvedNamed(declaration.name.orEmpty())
+        return PascalType.Specialized(
+            generic = generic,
+            substitution = PascalSubstitution.of(declaration, arguments),
+            arguments = arguments,
+        )
     }
 
     /** The [PascalType.Named] for a `typeDecl`, following aliases to the type that has members. */

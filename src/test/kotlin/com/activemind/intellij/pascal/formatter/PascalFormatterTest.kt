@@ -117,6 +117,66 @@ class PascalFormatterTest : BasePlatformTestCase() {
         """.trimIndent()
     )
 
+    /** Gate 6 for generics: the construct must survive formatting unchanged. */
+    fun testIdempotentOnGenerics() = assertIdempotent(
+        """
+        unit U;
+        interface
+        type
+          generic TList<T> = class
+            Item: T;
+            function Get: T;
+          end;
+          generic TPair<TKey, TValue> = record
+            Key: TKey;
+            Value: TValue;
+          end;
+          TDerived = class(specialize TList<Integer>)
+          end;
+        var
+          L: specialize TList<Integer>;
+          N: specialize TList<specialize TList<Integer>>;
+        implementation
+        end.
+        """.trimIndent()
+    )
+
+    /**
+     * `<` and `>` are spaced as operators, but inside a type-parameter or type-argument list they are
+     * brackets. Without this distinction the formatter rewrites `TList<Integer>` as
+     * `TList < Integer >`, which no longer compiles — the exact trap flagged before generics landed.
+     */
+    fun testGenericBracketsAreNotSpacedLikeOperators() {
+        val formatted = format(
+            """
+            program P;
+            type
+              generic TList<T> = class
+                Item: T;
+              end;
+              generic TPair<TKey, TValue> = record
+                Key: TKey;
+              end;
+            var
+              L: specialize TList<Integer>;
+            begin
+            end.
+            """.trimIndent()
+        )
+        assertTrue("type parameter list must keep its brackets tight:\n$formatted",
+            formatted.contains("TList<T>"))
+        assertTrue("two type parameters keep one space after the comma:\n$formatted",
+            formatted.contains("TPair<TKey, TValue>"))
+        assertTrue("type argument list must keep its brackets tight:\n$formatted",
+            formatted.contains("TList<Integer>"))
+    }
+
+    /** Comparisons must keep their spacing: the fix above must not disable operator spacing. */
+    fun testComparisonOperatorsAreStillSpaced() {
+        val formatted = format("program P;\nvar\n  A, B: Integer;\nbegin\n  if A<B then\n    A := A+1;\nend.")
+        assertTrue("`<` as an operator keeps its spaces:\n$formatted", formatted.contains("A < B"))
+    }
+
     fun testFormatterPreservesStringContents() {
         val source = "program P;\nbegin\n  WriteLn('a  ,  b := c');\nend."
         val formatted = format(source)

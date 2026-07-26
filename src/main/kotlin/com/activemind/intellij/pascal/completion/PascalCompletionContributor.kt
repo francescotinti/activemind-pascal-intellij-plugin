@@ -67,13 +67,21 @@ private class PascalCompletionProvider : CompletionProvider<CompletionParameters
         addKeywords(position, result)
     }
 
-    /** The expression before a `.` immediately left of the caret, if any. */
+    /**
+     * The expression before a `.` immediately left of the caret, if any.
+     *
+     * Returns the identifier LEAF, not its parent. A chain such as `O.Inner.` is one flat
+     * `postfixExpr`, so the parent would be the whole expression — including the dummy identifier the
+     * platform inserts at the caret during completion. Member lookup would then search for that
+     * dummy name and find nothing, leaving the popup empty for every chain longer than one link. The
+     * leaf says precisely which link the caret sits behind.
+     */
     private fun receiverBeforeDot(position: PsiElement): PsiElement? {
-        var previous = com.intellij.psi.util.PsiTreeUtil.prevVisibleLeaf(position)
-        if (previous?.node?.elementType != PascalTypes.DOT) return null
+        val dot = com.intellij.psi.util.PsiTreeUtil.prevVisibleLeaf(position)
+        if (dot?.node?.elementType != PascalTypes.DOT) return null
 
-        previous = com.intellij.psi.util.PsiTreeUtil.prevVisibleLeaf(previous)
-        return previous?.parent
+        val leaf = com.intellij.psi.util.PsiTreeUtil.prevVisibleLeaf(dot) ?: return null
+        return if (leaf.node?.elementType == PascalTypes.IDENTIFIER) leaf else leaf.parent
     }
 
     private fun addMembers(receiver: PsiElement, result: CompletionResultSet) {

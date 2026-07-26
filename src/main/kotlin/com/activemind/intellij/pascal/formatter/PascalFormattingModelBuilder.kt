@@ -40,6 +40,14 @@ class PascalFormattingModelBuilder : FormattingModelBuilder {
             .around(PascalTypes.ASSIGN).spaces(1)
             .around(PascalTypes.EQ).spaces(1)
             .around(PascalTypes.NEQ).spaces(1)
+            // Generic brackets FIRST: `SpacingBuilder` is first-match-wins, and in a type-parameter
+            // or type-argument list `<` and `>` are brackets, not comparison operators. Without
+            // these four rules the operator spacing below turns `TList<Integer>` into
+            // `TList < Integer >`, which does not compile.
+            .aroundInside(PascalTypes.LT, PascalTypes.TYPE_PARAM_LIST).none()
+            .aroundInside(PascalTypes.GT, PascalTypes.TYPE_PARAM_LIST).none()
+            .aroundInside(PascalTypes.LT, PascalTypes.TYPE_ARGUMENTS).none()
+            .aroundInside(PascalTypes.GT, PascalTypes.TYPE_ARGUMENTS).none()
             .around(PascalTypes.LT).spaces(1)
             .around(PascalTypes.GT).spaces(1)
             .around(PascalTypes.LE).spaces(1)

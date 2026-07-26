@@ -170,4 +170,39 @@ class PascalMemberResolveTest : BasePlatformTestCase() {
         assertTrue("expected Age among $items", items.contains("Age"))
         assertFalse("must not offer unrelated locals after a dot: $items", items.contains("Person"))
     }
+
+    /**
+     * Completion at the end of a CHAIN: `O.Inner.<caret>`.
+     *
+     * Chained *resolve* (`a.b.c`) already worked, but completion did not, because the contributor
+     * handed over the whole postfix expression — which during completion also contains the dummy
+     * identifier the platform inserts at the caret. Member lookup then searched for that dummy name
+     * and found nothing, so the popup was empty for every chain longer than one link.
+     */
+    fun testCompletionAtTheEndOfAChain() {
+        myFixture.configureByText(
+            "Test.pas",
+            """
+            program P;
+            type
+              TInner = class
+              public
+                Leaf: Integer;
+              end;
+              TOuter = class
+              public
+                Inner: TInner;
+              end;
+            var
+              O: TOuter;
+            begin
+              O.Inner.<caret>
+            end.
+            """.trimIndent()
+        )
+        myFixture.completeBasic()
+        val items = myFixture.lookupElementStrings.orEmpty()
+        assertTrue("member of the chain's last link, got $items", items.contains("Leaf"))
+        assertFalse("must not offer the intermediate member again: $items", items.contains("Inner"))
+    }
 }

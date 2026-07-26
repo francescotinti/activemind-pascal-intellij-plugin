@@ -8,6 +8,7 @@ import com.activemind.intellij.pascal.psi.PascalParameter
 import com.activemind.intellij.pascal.psi.PascalPropertyDecl
 import com.activemind.intellij.pascal.psi.PascalRoutineDecl
 import com.activemind.intellij.pascal.psi.PascalTypeDecl
+import com.activemind.intellij.pascal.psi.PascalTypeParam
 import com.activemind.intellij.pascal.psi.PascalTypes
 import com.activemind.intellij.pascal.psi.PascalVarDecl
 import com.activemind.intellij.pascal.psi.PascalWithStatement
@@ -78,6 +79,7 @@ object PascalScopes {
             when (child) {
                 is PascalConstDecl, is PascalTypeDecl, is PascalRoutineDecl,
                 is PascalPropertyDecl, is PascalEnumMember, is PascalParameter,
+                is PascalTypeParam,
                 -> found += child as PascalNamedElement
 
                 is PascalVarDecl, is PascalFieldDecl -> found += child as PascalNamedElement
@@ -107,7 +109,11 @@ object PascalScopes {
             type == PascalTypes.PARAMETER_LIST ||
             type == PascalTypes.ROUTINE_HEADING ||
             type == PascalTypes.CLASS_TYPE ||
-            type == PascalTypes.RECORD_TYPE
+            type == PascalTypes.RECORD_TYPE ||
+            // A generic's parameters belong to the scope of the type/routine that declares them,
+            // so both wrappers are see-through on the way out.
+            type == PascalTypes.TYPE_PARAM_LIST ||
+            type == PascalTypes.TYPE_PARAM_GROUP
     }
 
     /** Declarations a completion contributor can offer at [origin], de-duplicated by name. */

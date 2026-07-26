@@ -68,7 +68,7 @@ object PascalMemberResolution {
         precedingReceiverOf(identifier)?.let { outer ->
             val outerType = typeOfReceiver(outer, resolutionOrigin) ?: return null
             val member = PascalMembers.findMember(outerType, identifier.text, identifier) ?: return null
-            return PascalTypeInference.typeOfDeclaration(member as PsiElement)
+            return typeOfMemberIn(outerType, member as PsiElement)
                 .takeUnless { it is PascalType.Unknown || it is PascalType.Error }
         }
 
@@ -78,6 +78,21 @@ object PascalMemberResolution {
         val declaration = PascalScopes.resolve(resolutionOrigin, identifier.text) ?: return null
         val type = PascalTypeInference.typeOfDeclaration(declaration as PsiElement)
         return type.takeUnless { it is PascalType.Unknown || it is PascalType.Error }
+    }
+
+    /**
+     * The type of [member] as seen through [receiverType].
+     *
+     * The declaration is shared by every specialization of a generic — `Item: T` exists once — so the
+     * receiver's substitution is what makes `TBox<TPerson>.Item` a `TPerson` and
+     * `TBox<TCar>.Item` a `TCar`. Applied here, at the single point where a member's type is
+     * computed, rather than threaded through the whole member API.
+     */
+    fun typeOfMemberIn(receiverType: PascalType, member: PsiElement): PascalType {
+        val declared = PascalTypeInference.typeOfDeclaration(member)
+        val substitution = (receiverType as? PascalType.Specialized)?.substitution
+            ?: return declared
+        return substitution.apply(declared)
     }
 
     /**

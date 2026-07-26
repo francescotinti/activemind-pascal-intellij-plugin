@@ -34,6 +34,10 @@ object PascalMembers {
             type.body?.let { collectMembers(it, mutableSetOf(), context) }
                 ?: helperMembersOf(helpersOnDeclaration(type, context))
 
+        // A specialization shares the generic's member declarations; only their TYPES differ, and
+        // that difference is applied where a member's type is computed, not here.
+        is PascalType.Specialized -> membersOf(type.generic, context)
+
         // `p^.Field` — dereferencing a pointer exposes the target's members.
         is PascalType.Pointer -> membersOf(type.target, context)
 
@@ -52,7 +56,7 @@ object PascalMembers {
      * which is worse than offering nothing because it suggests code that will not compile.
      */
     fun accessibleMembersOf(type: PascalType, accessSite: PsiElement): List<PascalNamedElement> {
-        val declaringBody = (type as? PascalType.Named)?.body
+        val declaringBody = (type.erased() as? PascalType.Named)?.body
         val insideDeclaringType = declaringBody != null &&
             PsiTreeUtil.isAncestor(declaringBody, accessSite, false)
 
@@ -73,6 +77,9 @@ object PascalMembers {
         val key = name.toPascalKey()
         return accessibleMembersOf(type, accessSite).firstOrNull { it.name?.toPascalKey() == key }
     }
+
+    /** The underlying generic of a specialization, or the type itself. */
+    fun PascalType.erased(): PascalType = if (this is PascalType.Specialized) generic else this
 
     /** Members written directly in a class/record body, ignoring inheritance and helpers. */
     fun declaredMembersOf(body: PsiElement): List<PascalNamedElement> {

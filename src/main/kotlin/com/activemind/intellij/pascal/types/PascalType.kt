@@ -45,6 +45,26 @@ sealed interface PascalType {
         override val presentableName: String get() = name
     }
 
+    /** A generic's own parameter (`T`), before any substitution is applied. */
+    data class TypeParameter(val name: String, val declaration: PsiElement) : PascalType {
+        override val presentableName: String get() = name
+    }
+
+    /**
+     * A generic type with its arguments bound: `specialize TList<Integer>`.
+     *
+     * [generic] carries the shared declaration and member bodies; [substitution] is what makes two
+     * specializations of the same generic behave as different types.
+     */
+    data class Specialized(
+        val generic: Named,
+        val substitution: PascalSubstitution,
+        val arguments: List<PascalType>,
+    ) : PascalType {
+        override val presentableName: String
+            get() = generic.name + arguments.joinToString(", ", "<", ">") { it.presentableName }
+    }
+
     data class Pointer(val target: PascalType) : PascalType {
         override val presentableName: String get() = "^" + target.presentableName
     }

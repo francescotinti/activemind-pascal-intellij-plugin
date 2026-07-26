@@ -73,9 +73,9 @@
 
   // Declarations that introduce a name share one mixin, so rename/navigation behave identically
   // everywhere and no generated class is hand-edited (CLAUDE.md §9.4, §11.2).
-  implements("constDecl|typeDecl|varDecl|fieldDecl|propertyDecl|routineDecl|enumMember|parameter|unitHeader|programHeader|libraryHeader")
+  implements("constDecl|typeDecl|varDecl|fieldDecl|propertyDecl|routineDecl|enumMember|parameter|typeParam|unitHeader|programHeader|libraryHeader")
     ="com.activemind.intellij.pascal.psi.PascalNamedElement"
-  mixin("constDecl|typeDecl|varDecl|fieldDecl|propertyDecl|routineDecl|enumMember|parameter|unitHeader|programHeader|libraryHeader")
+  mixin("constDecl|typeDecl|varDecl|fieldDecl|propertyDecl|routineDecl|enumMember|parameter|typeParam|unitHeader|programHeader|libraryHeader")
     ="com.activemind.intellij.pascal.psi.impl.PascalNamedElementImpl"
 
   // Reference-bearing elements resolve through their own mixin.
@@ -83,6 +83,7 @@
   mixin("postfixExpr")="com.activemind.intellij.pascal.psi.impl.PascalPostfixExprMixin"
   mixin("ancestorRef")="com.activemind.intellij.pascal.psi.impl.PascalAncestorRefMixin"
   mixin("simpleType")="com.activemind.intellij.pascal.psi.impl.PascalSimpleTypeMixin"
+  mixin("specializedType")="com.activemind.intellij.pascal.psi.impl.PascalSpecializedTypeMixin"
   mixin("usesItem")="com.activemind.intellij.pascal.psi.impl.PascalUsesItemMixin"
 }
 
@@ -131,6 +132,7 @@ declaration ::= constSection | typeSection | varSection | threadVarSection
 
 private declarationStart ::= CONST | TYPE | VAR | THREADVAR | RESOURCESTRING | LABEL
                            | PROCEDURE | FUNCTION | CONSTRUCTOR | DESTRUCTOR | OPERATOR
+                           | GENERIC
 private declarationRecover ::= !(declarationStart | INTERFACE | IMPLEMENTATION
                               | INITIALIZATION | FINALIZATION | BEGIN | END | USES)
 
@@ -138,7 +140,11 @@ constSection ::= CONST constDecl* { pin=1 }
 constDecl ::= IDENTIFIER (':' typeRef)? '=' expr ';' { pin=1 recoverWhile=memberRecover }
 
 typeSection ::= TYPE typeDecl* { pin=1 }
-typeDecl ::= IDENTIFIER '=' typeRef ';' { pin=2 recoverWhile=memberRecover }
+// `generic TList<T> = class ... end;` (objfpc). The pin stays on '=' but its INDEX moves from 2
+// to 4, because two optional elements now precede it. Leaving pin=2 would pin on the optional
+// `typeParamList?`, which always succeeds, committing the parser to a typeDecl on any identifier —
+// a silent catastrophe that turns every stray word into a cascade of errors.
+typeDecl ::= GENERIC? IDENTIFIER typeParamList? '=' typeRef ';' { pin=4 recoverWhile=memberRecover }
 
 varSection ::= VAR varDecl* { pin=1 }
 threadVarSection ::= THREADVAR varDecl* { pin=1 }
@@ -159,9 +165,11 @@ private memberRecover ::= !(IDENTIFIER | declarationStart | BEGIN | END | INTERF
 // Routines
 // ----------------------------------------------------------------------------
 
-routineDecl ::= routineHeading ';' routineDirective* routineBody? { pin=1 }
+// pin=2, not 1: `GENERIC?` now occupies position 1 and an optional element always matches, so
+// pinning there would commit to a routine declaration on sight of anything.
+routineDecl ::= GENERIC? routineHeading ';' routineDirective* routineBody? { pin=2 }
 
-routineHeading ::= routineKind qualifiedName parameterList? (':' typeRef)?
+routineHeading ::= routineKind qualifiedName typeParamList? parameterList? (':' typeRef)?
 private routineKind ::= PROCEDURE | FUNCTION | CONSTRUCTOR | DESTRUCTOR | OPERATOR
 
 routineDirective ::= (FORWARD | INLINE | IDENTIFIER) ';'
@@ -176,8 +184,8 @@ private parameterModifier ::= CONST | VAR | OUT | CONSTREF
 // Types
 // ============================================================================
 
-typeRef ::= arrayType | setType | pointerType | recordType | classType | typeHelperType
-          | enumType | subrangeType | routineType | simpleType
+typeRef ::= specializedType | arrayType | setType | pointerType | recordType | classType
+          | typeHelperType | enumType | subrangeType | routineType | simpleType
 
 simpleType ::= qualifiedName | STRING | FILE
 pointerType ::= '^' typeRef { pin=1 }
@@ -210,7 +218,7 @@ typeHelperType ::= TYPE helperSuffix memberDecl* END { pin=2 }
 // Public and labelled so base class and implemented interfaces can be told apart. They share one
 // syntax, so the distinction is made semantically by PascalHeritageResolver, never by position.
 classHeritage ::= '(' ancestorRef (',' ancestorRef)* ')' { pin=1 }
-ancestorRef ::= qualifiedName
+ancestorRef ::= SPECIALIZE? qualifiedName typeArguments?
 
 // Order matters: fieldDecl is tried before visibilitySection, because a visibility marker
 // (private/public/...) is a CONTEXTUAL keyword, i.e. an ordinary IDENTIFIER to the lexer.
@@ -227,6 +235,25 @@ fieldDecl ::= identifierList ':' typeRef ';' { pin=2 }
 propertyDecl ::= PROPERTY IDENTIFIER propertyIndex? (':' typeRef)? propertyAccessor* ';' { pin=1 }
 private propertyIndex ::= '[' parameter (';' parameter)* ']'
 private propertyAccessor ::= IDENTIFIER (qualifiedName | INTEGER_LITERAL)?
+
+// ----------------------------------------------------------------------------
+// Generics (FPC `generic` / `specialize`)
+// ----------------------------------------------------------------------------
+
+// `;` separates parameter GROUPS and `,` separates names within one group, so in `<T: TBase, U>`
+// the `U` is a second CONSTRAINT on T rather than a second parameter. Verified with fpc 3.2.3.
+typeParamList ::= '<' typeParamGroup (';' typeParamGroup)* '>' { pin=1 }
+typeParamGroup ::= typeParam (',' typeParam)* (':' typeConstraint (',' typeConstraint)*)?
+typeParam ::= IDENTIFIER
+
+// `class` and `record` are valid constraints; `constructor` is NOT — fpc 3.2.3 rejects
+// `<T: constructor>` with "Illegal expression", so it is deliberately absent.
+typeConstraint ::= CLASS | RECORD | qualifiedName
+
+// Type arguments are only ever reached after `specialize` in this commit, so no `<` that could be a
+// comparison operator is affected. Delphi's bracket-only syntax is a separate, riskier change.
+typeArguments ::= '<' typeRef (',' typeRef)* '>' { pin=1 }
+specializedType ::= SPECIALIZE qualifiedName typeArguments { pin=1 }
 
 // ============================================================================
 // Statements
@@ -310,7 +337,6 @@ setConstructor ::= '[' (setElement (',' setElement)*)? ']' { pin=1 }
 private setElement ::= expr ('..' expr)?
 inheritedExpr ::= INHERITED qualifiedName?
 specializeExpr ::= SPECIALIZE qualifiedName typeArguments?
-private typeArguments ::= '<' typeRef (',' typeRef)* '>'
 referenceExpr ::= IDENTIFIER
 
 literal ::= INTEGER_LITERAL | REAL_LITERAL | STRING_LITERAL | CHAR_CODE_LITERAL | NIL
