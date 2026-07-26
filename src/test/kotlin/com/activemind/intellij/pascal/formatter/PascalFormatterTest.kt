@@ -96,6 +96,27 @@ class PascalFormatterTest : BasePlatformTestCase() {
         """.trimIndent()
     )
 
+    /** Gate 6 for helpers: the construct must survive formatting unchanged. */
+    fun testIdempotentOnHelpers() = assertIdempotent(
+        """
+        unit U;
+        interface
+        type
+          TBar = class
+          end;
+          TBarHelper = class helper for TBar
+            function Doubled: Integer;
+          end;
+          TDerivedHelper = class helper(TBarHelper) for TBar
+          end;
+          TStringHelper = type helper for AnsiString
+            function Shout: AnsiString;
+          end;
+        implementation
+        end.
+        """.trimIndent()
+    )
+
     fun testFormatterPreservesStringContents() {
         val source = "program P;\nbegin\n  WriteLn('a  ,  b := c');\nend."
         val formatted = format(source)

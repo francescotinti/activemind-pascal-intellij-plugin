@@ -1,0 +1,51 @@
+# Changelog
+
+All notable, user-visible changes to the Object Pascal plugin. Format based on
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+Engineering detail — decisions, verified facts and things deliberately left out — lives in
+`docs/STATUS.md`. This file records only what a user of the plugin would notice.
+
+## [Unreleased]
+
+Nothing released yet: `0.1.0-SNAPSHOT` is a development build, installable from
+`build/distributions` but not published.
+
+### Added
+
+- **Language and file type** — `.pas`, `.pp`, `.p`, `.lpr`, `.dpr`, `.dpk`, `.inc` are recognised as
+  Object Pascal, with a file icon and configurable syntax highlighting.
+- **Lexer and error-tolerant parser** for programs, units, libraries and include fragments:
+  declaration sections, routines, classes, records, interfaces, statements and expressions. An
+  incomplete declaration no longer discards the rest of the file.
+- **Editor features** — comment/uncomment, folding, Structure View, word selection, quote handling,
+  and brace matching that pairs `end` with the block that actually opened it (`begin`, `case`,
+  `class`, `record`, `object`, `try`) rather than with the nearest `begin`.
+- **Formatter** with Pascal code-style settings (two-space indent by default), verified idempotent
+  on the supported constructs and guaranteed not to alter string contents or move compiler
+  directives.
+- **Navigation and resolution** — Go to Declaration for units, types, routines, parameters, locals
+  and members, including across units and through inheritance; `with` statements inject the
+  receiver's members into scope; visibility is honoured, so private members are not offered outside
+  their type.
+- **Completion** for keywords, local scope, unit-level and imported symbols, and members after `.`.
+- **Quick Documentation** showing the signature, kind, file and any documentation comment above a
+  declaration.
+- **Parameter Info** for calls, including overload sets.
+- **Find Usages and Rename**, case-insensitive as Pascal requires, semantic rather than
+  search-and-replace, with comments and string literals left alone by default.
+- **Overload sets** are exposed as multiple targets when a call cannot be narrowed to one candidate,
+  instead of silently picking the first.
+- **Class, record and type helpers** — `class helper for T`, `record helper for T` and
+  `type helper for T` contribute their members to the extended type, with the precedence Free Pascal
+  applies: one active helper per type, and a helper hides a same-named member of the type it extends.
+- **Interface implementation markers** in the gutter, linking a member to the interface member it
+  implements.
+
+### Known gaps
+
+- Generics (`generic`/`specialize` and Delphi `<T>`) are not yet parsed.
+- `asm … end` blocks are tokenized but not parsed.
+- No stub indices yet, so symbol search and cross-unit resolution read PSI directly.
+- No Free Pascal build/run integration, Lazarus import, inspections or debugger yet.

@@ -22,7 +22,7 @@ object PascalMemberResolution {
         // Resolve to the member even when it is private, so Ctrl+Click still explains the code the
         // user is reading; visibility is what filters COMPLETION, where offering an inaccessible
         // member would suggest code that cannot compile.
-        return PascalMembers.findMember(type, memberName)
+        return PascalMembers.findMember(type, memberName, receiver)
     }
 
     fun membersOfReceiver(receiver: PsiElement): List<PascalNamedElement> {
@@ -67,7 +67,7 @@ object PascalMemberResolution {
         // to the scope chain when there is no preceding dot.
         precedingReceiverOf(identifier)?.let { outer ->
             val outerType = typeOfReceiver(outer, resolutionOrigin) ?: return null
-            val member = PascalMembers.findMember(outerType, identifier.text) ?: return null
+            val member = PascalMembers.findMember(outerType, identifier.text, identifier) ?: return null
             return PascalTypeInference.typeOfDeclaration(member as PsiElement)
                 .takeUnless { it is PascalType.Unknown || it is PascalType.Error }
         }

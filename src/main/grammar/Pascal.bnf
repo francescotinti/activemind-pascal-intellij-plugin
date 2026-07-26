@@ -1,6 +1,10 @@
 {
   parserClass="com.activemind.intellij.pascal.parser.PascalParser"
-  parserUtilClass="com.intellij.lang.parser.GeneratedParserUtilBase"
+
+  // Our own subclass of GeneratedParserUtilBase, so the grammar can call `<<contextualKeyword ...>>`
+  // for words that are keywords only in one position (`helper`). Changing this attribute
+  // regenerates the whole parser, hence it landed as a separate verified commit.
+  parserUtilClass="com.activemind.intellij.pascal.parser.PascalParserUtil"
 
   psiClassPrefix="Pascal"
   psiImplClassSuffix="Impl"
@@ -172,7 +176,7 @@ private parameterModifier ::= CONST | VAR | OUT | CONSTREF
 // Types
 // ============================================================================
 
-typeRef ::= arrayType | setType | pointerType | recordType | classType
+typeRef ::= arrayType | setType | pointerType | recordType | classType | typeHelperType
           | enumType | subrangeType | routineType | simpleType
 
 simpleType ::= qualifiedName | STRING | FILE
@@ -185,9 +189,23 @@ enumMember ::= IDENTIFIER ('=' expr)?
 subrangeType ::= expr '..' expr
 routineType ::= (PROCEDURE | FUNCTION) parameterList? (':' typeRef)? (OF OBJECT)?
 
-recordType ::= PACKED? RECORD memberDecl* END { pin=2 }
-classType ::= PACKED? classKind classHeritage? memberDecl* END { pin=2 }
+recordType ::= PACKED? RECORD helperSuffix? memberDecl* END { pin=2 }
+classType ::= PACKED? classKind helperSuffix? classHeritage? memberDecl* END { pin=2 }
 private classKind ::= CLASS | OBJECT | INTERFACE
+
+// `TFoo = class helper for TBar` — injects members into an already-declared type.
+//
+// `helper` is a CONTEXTUAL keyword, so `pin=3` is load-bearing: it pins on FOR, the first token
+// that can only mean a helper. Pinning earlier (on the marker) would commit the parser as soon as
+// it saw the word, turning an ordinary member called `helper` into an unrecoverable error. With the
+// pin on FOR the rule simply backtracks and `helper` is re-read as a field name.
+helperSuffix ::= <<contextualKeyword "helper">> classHeritage? FOR typeRef { pin=3 }
+
+// `TFoo = type helper for AnsiString` — the objfpc spelling, enabled by `{$modeswitch typehelpers}`
+// and the only way to extend a primitive in that mode; `record helper for <primitive>` is the Delphi
+// equivalent. `TYPE` here is the reserved keyword, so there is nothing to disambiguate, and pinning
+// on the suffix keeps a stray `= type` from being committed to this rule.
+typeHelperType ::= TYPE helperSuffix memberDecl* END { pin=2 }
 
 // Public and labelled so base class and implemented interfaces can be told apart. They share one
 // syntax, so the distinction is made semantically by PascalHeritageResolver, never by position.

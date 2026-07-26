@@ -356,12 +356,75 @@ overload set, which broke three existing shadowing tests. In Pascal **only routi
 a variable, constant or type with the same name is *shadowed* — the innermost wins and the outer
 ones are invisible. Treating shadowing as ambiguity turns correct code into a false multi-target.
 
+## PR 4 — class, record and type helpers (done)
+
+`TFoo = class helper for TBar` used to degrade silently: `helper` was swallowed as a field name and
+`TBar` became a second visibility section. **127 tests green**; `verifyPlugin` **Compatible**.
+
+Landed in three verified steps, so a regression could be attributed to one of them:
+
+1. **`PascalParserUtil`** (Java, under `src/main/java`) — our own subclass of
+   `GeneratedParserUtilBase`, wired through the `parserUtilClass` root attribute. Java rather than
+   Kotlin because the generated parser inherits that base class's statics through it. This
+   regenerates the *entire* parser, so it landed alone and was verified green before any rule
+   changed. `<<contextualKeyword "helper">>` generates
+   `contextualKeyword(builder_, level_ + 1, "helper")` — confirmed by reading the generated source,
+   not assumed.
+2. **Grammar** — `helperSuffix ::= <<contextualKeyword "helper">> classHeritage? FOR typeRef` with
+   **`pin=3`**. The pin sits on `FOR`, the first token that can only mean a helper. Pinning on the
+   marker instead would commit the parser the moment it saw the word, turning an ordinary member
+   called `helper` into an unrecoverable error; with the pin on `FOR` the rule backtracks and
+   `helper` is re-read as a field. There is a test for exactly that.
+3. **Semantics** — `PascalHelpers` (discovery, cached per file) plus a reordering of
+   `PascalMembers`: at each level of the hierarchy the active helper comes first, then the declared
+   members, then what is inherited. That is what makes a helper hide a same-named member of the type
+   it extends while a member of a derived class still beats a helper on its ancestor.
+
+Discovery never scans the project (§12.5): a helper only applies where its declaration is visible,
+so the candidate set is the current file plus the interface sections of the units in `uses` — which
+`PascalImportedSymbols` already provides. Matching is by declaration **identity**, falling back to
+the name only for primitives, which have no declaration.
+
+### What the compiler settled (differential tests, fpc 3.2.3)
+
+Four behaviours were verified by compiling instead of reasoning, and two of them contradicted the
+implementation as first written:
+
+| Program | fpc 3.2.3 |
+|---|---|
+| two helpers for the same class | **only the last is usable** — a call into the earlier one fails with *"identifier idents no member"* |
+| helper on an ancestor + helper on a descendant | both apply, independently |
+| derived helper extending an unrelated type | rejected: *"Derived class helper must extend a subclass of X or the class itself"* |
+| `record helper for Integer` in `objfpc` | rejected — it is Delphi syntax; `objfpc` needs `type helper for` with `{$modeswitch typehelpers}` |
+
+The first row forced a real change: the initial version merged the members of every matching helper,
+which would have offered code the compiler rejects. Only one helper is active per type.
+
+The last row exposed a genuine gap — `type helper for` is the *only* way to extend a primitive in
+`objfpc`, the dialect this plugin targets first (§3.1), so `typeHelperType` was added rather than
+leaving helpers unusable there. It also invalidated one of the fixtures written earlier: a
+`record helper for Integer` test that claimed to be `objfpc` now carries `{$mode delphi}`. The
+parser stays deliberately mode-agnostic — permissive is right for an IDE, and FPC remains the
+authority on what compiles.
+
+### Deliberately not done
+
+- **Helper heritage traversal.** `heritageOf` was extended to read the ancestor list inside a helper
+  suffix, then reverted: because a derived helper must extend a subclass of its base helper's type,
+  the existing per-level ancestor walk already contributes the base helper's members, and there is
+  no *legal* program that can observe the difference (a helper type cannot be instantiated). The
+  test written to justify it turned out to pass with the change reverted — untestable speculative
+  code, so it is out (Appendix E).
+
 ## Next steps
 
-- **Manual Milestone-0 smoke:** `./gradlew runIde` (sandbox loads without plugin exceptions) and
-  install-from-ZIP into a second IDEA instance; then tick `CLAUDE.md` Appendix C.1.
-- **Task 3 — file type:** `PascalLanguage`, `PascalFileType`, icon, extension registration
-  (`pas;pp;p;lpr;dpr;dpk;inc`) + tests. First real language feature.
-- A Milestone-0 smoke test asserting the plugin descriptor loads (light platform test).
-- Note: there is no `src/test` code yet, so `test` currently has nothing to run — the first tests
-  arrive with Task 3.
+- **PR 5 — generics**: FPC `generic`/`specialize` first (pin renumbering in `typeDecl`/`routineDecl`,
+  and a formatter trap: a naive `.around(LT)` rule would rewrite `TList<Integer>` as
+  `TList < Integer >`), then Delphi `<T>` behind a balanced-lookahead external rule with a mandatory
+  anti-regression suite for the comparison operators.
+- **PR 6 — stub indices** (Milestone 4): `LanguageStubDefinition` + `StubRegistryExtension`; the
+  obsolete `IStubFileElementType` is off limits even though the SDK docs still show it.
+- **Milestone 8 (FPC build/run)** — deferred by decision, not blocked.
+- **Latent dumb-mode bug still open**: `PascalCompletionContributor` is `DumbAware` but reaches
+  `FileTypeIndex`, so `IndexNotReadyException` is possible during indexing (§11.6). Scheduled as
+  stage 0 of PR 6.
