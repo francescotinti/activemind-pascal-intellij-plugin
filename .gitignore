@@ -1,0 +1,29 @@
+.gradle/
+.kotlin/
+build/
+out/
+.idea/
+!.idea/icon.svg
+*.iml
+
+sandbox/
+run/
+.intellijPlatform/
+
+# FPC/Lazarus output
+*.o
+*.ppu
+*.a
+*.so
+*.dll
+*.dylib
+*.exe
+*.compiled
+# NOTE: `lib/` and `units/` are intentionally NOT globally ignored here.
+# Add specific FPC output paths if/when a build introduces them, so source
+# fixtures under those names are never accidentally ignored (CLAUDE.md §6.7).
+
+# Local configuration
+local.properties
+.env
+.env.*

@@ -1,0 +1,20 @@
+<idea-plugin>
+    <id>com.activemind.intellij.pascal</id>
+    <name>Object Pascal</name>
+    <vendor>Active Mind</vendor>
+
+    <description><![CDATA[
+        Native Object Pascal and Free Pascal language support
+        for IntelliJ IDEA.
+    ]]></description>
+
+    <!-- Minimal dependency: general platform only, no Java plugin (verified current). -->
+    <depends>com.intellij.modules.platform</depends>
+
+    <resource-bundle>messages.PascalBundle</resource-bundle>
+
+    <!--
+      Extensions are registered one milestone at a time, only when their class
+      exists and is tested (CLAUDE.md Appendix A). No placeholder classes here.
+    -->
+</idea-plugin>
