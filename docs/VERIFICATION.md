@@ -128,3 +128,25 @@ reserved**. "Free" denotes the plugin being gratis, **not** reusable source.
 written permission or relicensing from the author. The project therefore **must** follow the
 clean-implementation path: observe public behavior and feature inventory only; do not copy
 creative expression. (This matches CLAUDE.md §7.3.)
+
+## 7. Build-environment constraint (this remote session)
+
+Probed 2026-07-26 via the session's egress proxy:
+
+| Host | Result | Needed for |
+|---|---|---|
+| `services.gradle.org` | ✅ reachable | Gradle distribution |
+| `repo1.maven.org` (Maven Central) | ✅ 200 | JUnit, transitive deps |
+| `plugins.gradle.org` (Plugin Portal) | ✅ 200 | Gradle plugins incl. IntelliJ Platform Gradle Plugin |
+| `*.jetbrains.com` (`www`, `cache-redirector`, `plugins`, `download`) | ❌ **403 CONNECT — policy denial** | **IntelliJ Platform artifacts + JetBrains Runtime 25** |
+
+**Impact.** With the current network policy, `./gradlew` cannot resolve
+`intellijPlatform { intellijIdea("2026.2.0.1") }` or the JBR, so **`test`, `buildPlugin`,
+`verifyPlugin`, `runIde` are not runnable in this sandbox.** The Milestone-0 acceptance
+criteria that depend on the platform must be validated either (a) after the environment's
+network policy is broadened to allow the `*.jetbrains.com` hosts above, or (b) on a local
+machine. This is an environment property, not a spec defect. The proxy denial is a gateway
+policy (403 CONNECT); it cannot and must not be worked around by disabling TLS/proxy.
+
+Source files, grammar and pure-JVM logic can still be authored here; only platform-dependent
+Gradle tasks are blocked.
