@@ -1,6 +1,6 @@
 unit ${NAME};
 
-{$mode objfpc}{$H+}
+#[[{$mode objfpc}{$H+}]]#
 
 interface
 

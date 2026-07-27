@@ -1,6 +1,8 @@
 package com.activemind.intellij.pascal.lang
 
 import com.intellij.ide.fileTemplates.FileTemplateManager
+import com.intellij.ide.fileTemplates.FileTemplateUtil
+import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiErrorElement
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
@@ -14,11 +16,25 @@ import java.util.Properties
  */
 class PascalFileTemplatesTest : BasePlatformTestCase() {
 
+    /**
+     * Renders through the path the IDE actually uses when someone picks File | New.
+     *
+     * Not `FileTemplate.getText()`: that leaves an undefined Velocity reference alone, while creating a
+     * file strips it. Every `{${'$'}mode …}` in these templates is such a reference, so the cheaper call
+     * reported skeletons that were correct and the IDE wrote `{ objfpc}{+}` into the file. The test has
+     * to travel the same road as the feature.
+     */
     private fun render(templateName: String, fileName: String): String {
         val template = FileTemplateManager.getInstance(project).getInternalTemplate(templateName)
+        val directory = myFixture.psiManager.findDirectory(myFixture.tempDirFixture.findOrCreateDir("t${counter++}"))!!
         val properties = Properties().apply { setProperty("NAME", fileName) }
-        return template.getText(properties)
+        val created = com.intellij.openapi.application.WriteAction.compute<PsiFile, Exception> {
+            FileTemplateUtil.createFromTemplate(template, fileName, properties, directory) as PsiFile
+        }
+        return created.text
     }
+
+    private var counter = 0
 
     private fun assertParsesCleanly(fileName: String, text: String) {
         val file = myFixture.configureByText(fileName, text)
@@ -53,7 +69,8 @@ class PascalFileTemplatesTest : BasePlatformTestCase() {
     /** The skeletons declare a mode, because objfpc and Delphi differ from the compiler's default. */
     fun testTheSkeletonsPinTheirDialect() {
         listOf("Pascal Unit", "Pascal Program").forEach {
-            assertTrue("$it must state its mode", render(it, "X").contains("{\$mode objfpc}"))
+            val rendered = render(it, "X")
+            assertTrue("$it must state its mode, got: $rendered", rendered.contains("{\$mode objfpc}"))
         }
     }
 }

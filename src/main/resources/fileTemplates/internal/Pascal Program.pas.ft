@@ -1,6 +1,6 @@
 program ${NAME};
 
-{$mode objfpc}{$H+}
+#[[{$mode objfpc}{$H+}]]#
 
 begin
 end.

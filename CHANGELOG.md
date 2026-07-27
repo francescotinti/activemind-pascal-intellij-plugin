@@ -7,6 +7,20 @@ All notable, user-visible changes to the Object Pascal plugin. Format based on
 Engineering detail — decisions, verified facts and things deliberately left out — lives in
 `docs/STATUS.md`. This file records only what a user of the plugin would notice.
 
+## [1.3.1] — 2026-07-27
+
+### Fixed
+
+- **New files from a template came out corrupted.** `File → New → Unit` wrote `{ objfpc}{+}` instead of
+  `{$mode objfpc}{$H+}`: the `$` opens a variable reference in the template engine, and the undefined
+  references were dropped when the file was created. The test that should have caught this rendered the
+  template a cheaper way than the IDE does, and that way keeps them.
+- **A program can now be run from its file.** Right-click a `.lpr`, `.dpr` or a `.pas` holding a
+  `program`, or use the gutter, and a *Free Pascal* configuration is created for it. Recognition is by
+  the `program` header rather than the extension, so a unit is never offered as something to run.
+- **A new project arrives with a run configuration**, so it can be run immediately instead of after a
+  detour through Edit Configurations.
+
 ## [1.3.0] — 2026-07-27
 
 ### Added

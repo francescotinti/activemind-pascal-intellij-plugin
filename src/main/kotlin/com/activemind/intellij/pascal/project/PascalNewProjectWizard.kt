@@ -3,7 +3,10 @@ package com.activemind.intellij.pascal.project
 import com.activemind.intellij.pascal.PascalBundle
 import com.activemind.intellij.pascal.lang.PascalIcons
 import com.activemind.intellij.pascal.toolchain.PascalExecutables
+import com.activemind.intellij.pascal.run.PascalRunConfiguration
+import com.activemind.intellij.pascal.run.PascalRunConfigurationType
 import com.activemind.intellij.pascal.toolchain.PascalToolchainSettings
+import com.intellij.execution.RunManager
 import com.intellij.ide.wizard.AbstractNewProjectWizardStep
 import com.intellij.ide.wizard.NewProjectWizardStep
 import com.intellij.ide.wizard.language.LanguageGeneratorNewProjectWizard
@@ -94,7 +97,26 @@ class PascalNewProjectWizard : LanguageGeneratorNewProjectWizard {
                 PascalExecutables.findOnPath("fpc")?.let { settings.fpcExecutablePath = it.toString() }
             }
 
+            main?.let { createRunConfiguration(project, it) }
             refreshAndOpen(project, root, main)
+        }
+
+        /**
+         * Leaves a run configuration ready, so a new project can be run without first learning where
+         * Edit Configurations is — which is what "create a project" ought to mean.
+         *
+         * Only when there is none: re-running the wizard over an existing project must not add a second.
+         */
+        private fun createRunConfiguration(project: Project, main: Path) {
+            val runManager = RunManager.getInstance(project)
+            val name = main.fileName.toString().substringBeforeLast('.')
+            if (runManager.allSettings.any { it.name == name }) return
+
+            val factory = PascalRunConfigurationType().configurationFactories.single()
+            val settings = runManager.createConfiguration(name, factory)
+            (settings.configuration as PascalRunConfiguration).mainSourcePath = main.toString()
+            runManager.addConfiguration(settings)
+            runManager.selectedConfiguration = settings
         }
 
         /**
