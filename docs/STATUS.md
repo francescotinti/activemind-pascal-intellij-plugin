@@ -905,6 +905,63 @@ Every cache goes through `CachedValuesManager` keyed on a `PsiFile` with
 is cached without invalidation, and every resolution object is stateless. The platform's own leak
 detection runs at teardown of all 285 tests, which is the standing check that nothing is retained.
 
+## Builtin symbols, unresolved-reference inspection, fpcIntegrationTest task
+
+**299 tests green** (6 skipped); `verifyPlugin` **Compatible**.
+
+### §12.7 — builtin symbol provider
+
+`PascalBuiltins`: predefined types, intrinsic routines, predefined constants, and the contextual `Result`
+and `Self`. **Every name was verified by compiling with it**, in a program with no `uses` clause at all,
+against fpc 3.2.3.
+
+That check paid for itself immediately: **`IntToStr` and `StrToInt` are not intrinsics** — they live in
+`SysUtils`. Listing them, as a from-memory list surely would have, would have made the plugin accept code
+the compiler rejects: the opposite failure to a false positive, and just as damaging. `New`/`Dispose` went
+the other way — their probe failed only because an untyped `Pointer` cannot be allocated that way, not
+because they are absent.
+
+The table carries a `VERSION` so anything derived from it can be invalidated, and is structured so a
+provider reading the RTL of the *configured* toolchain can replace it later, as §12.7 prefers.
+
+### §17.1 point 1 — unresolved reference
+
+The inspection §17.1 lists first, and the one held back longest: without the table above it would have
+underlined `WriteLn`, `Integer` and `Result` in every correct program. It stays silent wherever the
+evidence is incomplete — a builtin, a file with a parse error (the parser has already spoken, §17.2), a
+file using compiler directives (conditional compilation is not evaluated yet, §20.4, so a declaration may
+sit in a branch the plugin cannot see), or a qualified name, where the receiver's type drives resolution.
+
+### The defect it immediately found
+
+`function Add(A, B: Integer)` — and the inspection reported **`B`** as unresolved in a perfectly correct
+program.
+
+`A, B: Integer` is ONE PSI element declaring TWO names, and scope resolution compared the element's single
+`getName()`. So exactly one of the two ever resolved, and *which* one depended on how `getName()` happened
+to pick — which had itself changed when the AST and stub were aligned earlier. Member completion had the
+same gap: a record with `X, Y: Integer` offered only `X`.
+
+`PascalDeclaredNames` now answers "every name this declaration introduces", reading the stub where there is
+one, and resolution and completion both use it. Three tests cover it: a multi-name parameter, a multi-name
+variable, and a multi-name field in completion.
+
+This is the argument for building the inspection at all, in one example: it is a consistency check over the
+resolver, and it found a bug the resolver's own tests had never posed.
+
+### §22.4 — `fpcIntegrationTest`
+
+The task the specification names now exists. Two things about it are deliberate:
+
+- it takes the **classpath** from `test`, because the IntelliJ Platform plugin puts the platform jars and
+  the Kotlin stdlib there (this project bundles no stdlib of its own, §2.2) — a classpath assembled from
+  `sourceSets` dies with `NoClassDefFoundError: kotlin/Pair`;
+- it does **not** copy that task's system properties or JVM arguments. Those install the platform's own
+  class loader, which only works alongside the rest of the harness; taking half of it makes the JVM fail
+  to start outright. These tests are plain JUnit — platform *classes*, not the platform *runtime*.
+
+Verified both ways: 6 run and pass with `FPC_EXECUTABLE`, 6 skip without it.
+
 ## Next steps
 
 - **Milestone 4, remaining stages**: declaration and member stubs plus their indices, then

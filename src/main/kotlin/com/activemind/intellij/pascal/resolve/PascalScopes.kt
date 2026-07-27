@@ -66,8 +66,11 @@ object PascalScopes {
         }
 
     fun resolve(origin: PsiElement, name: String): PascalNamedElement? {
-        val key = name.toPascalKey()
-        visibleDeclarations(origin).firstOrNull { it.name?.toPascalKey() == key }?.let { return it }
+        // Matched against EVERY name the declaration introduces: `A, B: Integer` is one element declaring
+        // two names, and comparing its single `getName()` let only one of them resolve.
+        visibleDeclarations(origin)
+            .firstOrNull { PascalDeclaredNames.declares(it as PsiElement, name) }
+            ?.let { return it }
 
         // Nothing local matched: fall back to the public declarations of the units in `uses`.
         // This comes last so a local name always shadows an imported one (CLAUDE.md §12.3).
@@ -128,7 +131,11 @@ object PascalScopes {
     fun completionCandidates(origin: PsiElement): List<PascalNamedElement> {
         val seen = mutableSetOf<String>()
         return (visibleDeclarations(origin) + PascalImportedSymbols.importedDeclarations(origin))
-            .filter { element -> element.name?.let { seen.add(it.toPascalKey()) } == true }
+            .filter { element ->
+                // De-duplicate on the FIRST name only: a declaration list is one candidate, offered once.
+                // Every one of its names is still reachable, through `PascalDeclaredNames`.
+                element.name?.let { seen.add(it.toPascalKey()) } == true
+            }
             .toList()
     }
 }

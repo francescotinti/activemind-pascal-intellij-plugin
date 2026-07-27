@@ -1,0 +1,17 @@
+<html>
+<body>
+Reports a name that resolves to no declaration.
+<p>
+    Compiler builtins &mdash; <code>WriteLn</code>, <code>Integer</code>, <code>Result</code> and the rest
+    of the <code>System</code> unit &mdash; are known and never reported.
+</p>
+<p>
+    The inspection stays silent where it cannot be sure: in a file with a parse error, in a file using
+    compiler directives (conditional compilation is not evaluated yet, so a declaration may be hidden in
+    an inactive branch), and on qualified names, where resolution depends on the receiver's type.
+</p>
+<!-- tooltip end -->
+<p><small>A false positive here is worse than a missing warning, so the inspection prefers silence
+    whenever the evidence is incomplete.</small></p>
+</body>
+</html>

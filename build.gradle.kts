@@ -112,5 +112,41 @@ tasks {
 
     test {
         useJUnit()
+        // The fpc integration tests opt IN through this variable, so the ordinary suite never depends on
+        // a compiler being installed (CLAUDE.md §22.4).
+        System.getenv("FPC_EXECUTABLE")?.let { environment("FPC_EXECUTABLE", it) }
     }
+}
+
+/**
+ * Differential tests against a real Free Pascal compiler (CLAUDE.md §22.4).
+ *
+ * Named by the specification, and separate from `test` on purpose: `test` must stay runnable with no
+ * toolchain present. Without FPC_EXECUTABLE the tests it runs skip themselves, so the task is safe to
+ * invoke unconditionally.
+ *
+ *     FPC_EXECUTABLE="$(command -v fpc)" ./gradlew fpcIntegrationTest
+ */
+tasks.register<Test>("fpcIntegrationTest") {
+    group = "verification"
+    description = "Runs the Free Pascal differential tests (requires FPC_EXECUTABLE)."
+
+    // The CLASSPATH is taken from `test`, because the IntelliJ Platform plugin puts the platform jars and
+    // the Kotlin stdlib there (this project does not bundle its own, §2.2) — building one from
+    // `sourceSets` alone dies with NoClassDefFoundError on kotlin/Pair.
+    //
+    // Its system properties and JVM arguments are deliberately NOT copied. They install the platform's
+    // own class loader, which only works together with the rest of the test harness; taking half of it
+    // makes the JVM fail to start. These tests are plain JUnit — they use platform *classes* such as
+    // GeneralCommandLine, not the platform *runtime* — so a stock JVM is exactly right.
+    val configuredTest = tasks.test.get()
+    testClassesDirs = configuredTest.testClassesDirs
+    classpath = configuredTest.classpath
+    useJUnit()
+    filter { includeTestsMatching("*PascalFpcIntegrationTest*") }
+
+    System.getenv("FPC_EXECUTABLE")?.let { environment("FPC_EXECUTABLE", it) }
+
+    // Always re-run: the result depends on which compiler is installed, which Gradle cannot see.
+    outputs.upToDateWhen { false }
 }

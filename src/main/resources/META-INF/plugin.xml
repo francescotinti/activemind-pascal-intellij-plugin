@@ -34,6 +34,17 @@
 
         <localInspection
             language="Object Pascal"
+            shortName="PascalUnresolvedReference"
+            bundle="messages.PascalBundle"
+            key="inspection.unresolved.name"
+            groupBundle="messages.PascalBundle"
+            groupKey="inspection.group"
+            enabledByDefault="true"
+            level="ERROR"
+            implementationClass="com.activemind.intellij.pascal.inspections.PascalUnresolvedReferenceInspection"/>
+
+        <localInspection
+            language="Object Pascal"
             shortName="PascalDuplicateUses"
             bundle="messages.PascalBundle"
             key="inspection.duplicateUses.name"

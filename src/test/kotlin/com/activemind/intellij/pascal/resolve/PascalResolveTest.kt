@@ -155,4 +155,70 @@ class PascalResolveTest : BasePlatformTestCase() {
         assertNotNull("uses item must resolve to the unit file", target)
         assertEquals("mathutils.pas", (target as? com.intellij.psi.PsiFile)?.name)
     }
+
+    /**
+     * Every name of a multi-name declaration must resolve, not only the first.
+     *
+     * `A, B: Integer` declares two names through one PSI element, and scope resolution compared the
+     * element's single `getName()` — so exactly one of the two resolved, and which one depended on how
+     * `getName()` happened to pick. Surfaced by the unresolved-reference inspection, which reported `B`
+     * in a perfectly correct program.
+     */
+    fun testEveryNameOfAMultiNameParameterResolves() {
+        myFixture.configureByText(
+            "Test.pas",
+            """
+            program P;
+            function Add(A, B: Integer): Integer;
+            begin
+              Result := A + <caret>B;
+            end;
+            begin
+            end.
+            """.trimIndent()
+        )
+        val target = myFixture.file.findReferenceAt(myFixture.caretOffset)?.resolve()
+        assertNotNull("the second parameter of `A, B: Integer` must resolve", target)
+    }
+
+    fun testEveryNameOfAMultiNameVariableResolves() {
+        myFixture.configureByText(
+            "Test.pas",
+            """
+            program P;
+            var
+              First, Second, Third: Integer;
+            begin
+              Second := 1;
+              <caret>Third := 2;
+            end.
+            """.trimIndent()
+        )
+        assertNotNull(
+            "the third name of a declaration list must resolve",
+            myFixture.file.findReferenceAt(myFixture.caretOffset)?.resolve(),
+        )
+    }
+
+    fun testEveryNameOfAMultiNameFieldIsOffered() {
+        myFixture.configureByText(
+            "Test.pas",
+            """
+            program P;
+            type
+              TPoint = class
+              public
+                X, Y: Integer;
+              end;
+            var
+              Point: TPoint;
+            begin
+              Point.<caret>
+            end.
+            """.trimIndent()
+        )
+        myFixture.completeBasic()
+        val items = myFixture.lookupElementStrings.orEmpty()
+        assertTrue("both field names must be offered, got $items", items.containsAll(listOf("X", "Y")))
+    }
 }

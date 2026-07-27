@@ -44,7 +44,8 @@ Nothing released yet: `0.1.0-SNAPSHOT` is a development build, installable from
 - **Class, record and type helpers** — `class helper for T`, `record helper for T` and
   `type helper for T` contribute their members to the extended type, with the precedence Free Pascal
   applies: one active helper per type, and a helper hides a same-named member of the type it extends.
-- **Inspections**: a unit listed twice in the same `uses` clause, and a `unit` declaration whose name
+- **Inspections**: an unresolved name (compiler builtins such as `WriteLn` and `Integer` are known and
+  never flagged), a unit listed twice in the same `uses` clause, and a `unit` declaration whose name
   does not match its file — each with a quick fix.
 - **Interface implementation markers** in the gutter, linking a member to the interface member it
   implements.
@@ -63,6 +64,9 @@ Nothing released yet: `0.1.0-SNAPSHOT` is a development build, installable from
 
 ### Fixed
 
+- Only one name of a multi-name declaration resolved: in `function Add(A, B: Integer)` the second
+  parameter was reported as unknown, and a record declaring `X, Y: Integer` offered only `X` in
+  completion.
 - Resolving a name that was not declared locally parsed **every Pascal file in the same directory**,
   on every highlighting pass. Units, types, routines, constants and variables now resolve through
   indexes instead.
@@ -81,5 +85,3 @@ Nothing released yet: `0.1.0-SNAPSHOT` is a development build, installable from
 - Completing after a `.` on a type from another unit still parses that unit: listing *all* members of a
   type cannot be answered by a name-keyed index. Looking a single member up does not.
 - No Lazarus project import or debugger yet.
-- No "unresolved reference" inspection: the resolver has no built-in symbol table yet, so it does not
-  know `WriteLn` or `Integer`, and such an inspection would underline correct code.

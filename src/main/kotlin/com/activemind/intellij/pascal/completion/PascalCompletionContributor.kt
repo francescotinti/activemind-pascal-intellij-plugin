@@ -88,17 +88,20 @@ private class PascalCompletionProvider : CompletionProvider<CompletionParameters
         com.activemind.intellij.pascal.resolve.PascalMemberResolution
             .membersOfReceiver(receiver)
             .forEach { member ->
-                val name = member.name ?: return@forEach
-                result.addElement(
-                    LookupElementBuilder.create(name).withTypeText(member.describeKind())
-                )
+                // One element, possibly several names: `X, Y: Integer` must offer both, or half the
+                // fields of an ordinary record are invisible.
+                com.activemind.intellij.pascal.resolve.PascalDeclaredNames.of(member).forEach { name ->
+                    result.addElement(
+                        LookupElementBuilder.create(name).withTypeText(member.describeKind())
+                    )
+                }
             }
     }
 
     /** Locals first: they are what the author is most likely to mean (CLAUDE.md §13.2). */
     private fun addScopeDeclarations(position: PsiElement, result: CompletionResultSet) {
         PascalScopes.completionCandidates(position).forEach { declaration ->
-            val name = declaration.name ?: return@forEach
+            com.activemind.intellij.pascal.resolve.PascalDeclaredNames.of(declaration).forEach { name ->
             result.addElement(
                 LookupElementBuilder.create(name)
                     .withTypeText(declaration.describeKind())
@@ -111,6 +114,7 @@ private class PascalCompletionProvider : CompletionProvider<CompletionParameters
                         }
                     }
             )
+            }
         }
     }
 
