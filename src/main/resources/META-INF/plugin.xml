@@ -32,6 +32,28 @@
         <stubIndex implementation="com.activemind.intellij.pascal.index.PascalMemberIndex"/>
         <stubIndex implementation="com.activemind.intellij.pascal.index.PascalHelperIndex"/>
 
+        <localInspection
+            language="Object Pascal"
+            shortName="PascalDuplicateUses"
+            bundle="messages.PascalBundle"
+            key="inspection.duplicateUses.name"
+            groupBundle="messages.PascalBundle"
+            groupKey="inspection.group"
+            enabledByDefault="true"
+            level="WARNING"
+            implementationClass="com.activemind.intellij.pascal.inspections.PascalDuplicateUsesInspection"/>
+
+        <localInspection
+            language="Object Pascal"
+            shortName="PascalUnitNameMismatch"
+            bundle="messages.PascalBundle"
+            key="inspection.unitNameMismatch.name"
+            groupBundle="messages.PascalBundle"
+            groupKey="inspection.group"
+            enabledByDefault="true"
+            level="WARNING"
+            implementationClass="com.activemind.intellij.pascal.inspections.PascalUnitNameMismatchInspection"/>
+
         <projectConfigurable
             id="com.activemind.intellij.pascal.toolchain"
             displayName="Free Pascal"

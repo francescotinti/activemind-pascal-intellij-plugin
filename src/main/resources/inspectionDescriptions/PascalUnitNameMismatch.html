@@ -1,0 +1,16 @@
+<html>
+<body>
+Reports a <code>unit</code> declaration whose name does not match the name of its file.
+<p>
+    Free Pascal requires the two to agree; a mismatch is a compile error rather than a style choice.
+</p>
+<p>
+    A namespaced unit such as <code>unit Models.Person;</code> may be stored either as
+    <code>models.person.pas</code> or as <code>person.pas</code>, and both are accepted.
+</p>
+<!-- tooltip end -->
+<p><small>The quick fix renames the declaration to match the file. Renaming the file instead would
+    affect every <code>uses</code> clause that refers to it, so it is offered as a refactoring rather
+    than as a quick fix.</small></p>
+</body>
+</html>

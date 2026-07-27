@@ -1,0 +1,15 @@
+<html>
+<body>
+Reports a unit listed more than once in the same <code>uses</code> clause.
+<p>
+    A repeated import has no effect, and usually means one of the two was meant to be a different unit.
+    The comparison is case-insensitive, as Pascal identifiers are.
+</p>
+<p>
+    A unit appearing in both the <code>interface</code> and the <code>implementation</code>
+    <code>uses</code> clause is <em>not</em> reported: that is legal and sometimes deliberate.
+</p>
+<!-- tooltip end -->
+<p><small>The quick fix removes the duplicate together with its separating comma.</small></p>
+</body>
+</html>

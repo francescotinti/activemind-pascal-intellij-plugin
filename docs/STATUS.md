@@ -798,6 +798,46 @@ Lazarus `lazbuild` (Milestone 9), the debugger (Milestone 12), and a build-view 
 filter already makes diagnostics clickable, which is what §15.11 asks for; a second presentation of the
 same data can wait for a reason to exist.
 
+## Milestone 10 — inspections (first tranche)
+
+**281 tests green**; `verifyPlugin` **Compatible**. Two inspections, each with a quick fix, a description
+page and both a positive and a negative test.
+
+- **Duplicate unit in a `uses` clause** + *Remove duplicate unit*. Needs no resolution, only the text of
+  the clause, so it cannot produce a false positive from an incomplete symbol table. Case-insensitive, as
+  Pascal is. The fix removes the separating comma too — deleting the item alone would leave `uses A, , B;`,
+  and a quick fix that emits broken syntax is worse than the warning it resolved.
+- **Unit name does not match file name** + *Rename unit to match the file*. FPC requires the two to agree,
+  so a mismatch is a compile error rather than a matter of taste. A namespaced unit may be stored under its
+  full name or its last segment, and both are accepted. The fix renames the *declaration* only: renaming
+  the file would touch every `uses` clause referring to it, which is a refactoring needing a preview (§17.3
+  lists it separately).
+
+### The spec's first inspection is deliberately NOT implemented
+
+§17.1 puts **unresolved reference** at the top of the list. Building it now would be a mistake: §12.7's
+builtin symbol provider does not exist, so the resolver knows nothing about `WriteLn`, `Integer`, `Result`
+or anything else from `System`. The inspection would underline most of a correct program.
+
+§17.2 makes a low false-positive rate the primary requirement, and §34 records "falsi positivi semantici →
+perdita fiducia" as a top risk. An inspection that fires on correct code is worse than one that does not
+exist, so this one waits for the builtin provider. That is the prerequisite, not more inspection work.
+
+Three others from §17.1 are held back for the same kind of reason, each with a specific cause rather than a
+general one:
+
+| Inspection | Why not yet |
+|---|---|
+| unused imported unit | a unit may be needed only for its `initialization` section, an operator overload or a helper — none of which look like a reference |
+| `forward` without implementation | the implementation may arrive through an `{$I}` include, which is not composed into the unit yet (§20.5) |
+| unused local variable | a variable used only inside `asm … end` would be flagged, and `asm` is tokenized but not parsed |
+
+### Quick-fix discipline
+
+Both fixes edit one declaration, locally and reversibly, and neither can break another file. That is the
+§17.3 boundary: anything whose blast radius crosses a file belongs to refactoring, with a preview, not to a
+quick fix.
+
 ## Next steps
 
 - **Milestone 4, remaining stages**: declaration and member stubs plus their indices, then

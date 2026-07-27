@@ -44,6 +44,8 @@ Nothing released yet: `0.1.0-SNAPSHOT` is a development build, installable from
 - **Class, record and type helpers** — `class helper for T`, `record helper for T` and
   `type helper for T` contribute their members to the extended type, with the precedence Free Pascal
   applies: one active helper per type, and a helper hides a same-named member of the type it extends.
+- **Inspections**: a unit listed twice in the same `uses` clause, and a `unit` declaration whose name
+  does not match its file — each with a quick fix.
 - **Interface implementation markers** in the gutter, linking a member to the interface member it
   implements.
 - **Free Pascal build and run**: point the plugin at an `fpc` executable in
@@ -78,4 +80,6 @@ Nothing released yet: `0.1.0-SNAPSHOT` is a development build, installable from
 - `asm … end` blocks are tokenized but not parsed.
 - Completing after a `.` on a type from another unit still parses that unit: listing *all* members of a
   type cannot be answered by a name-keyed index. Looking a single member up does not.
-- No Lazarus project import, inspections or debugger yet.
+- No Lazarus project import or debugger yet.
+- No "unresolved reference" inspection: the resolver has no built-in symbol table yet, so it does not
+  know `WriteLn` or `Integer`, and such an inspection would underline correct code.
