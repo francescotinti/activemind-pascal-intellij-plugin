@@ -96,6 +96,9 @@
         <configurationType
             implementation="com.activemind.intellij.pascal.run.PascalRunConfigurationType"/>
 
+        <configurationType
+            implementation="com.activemind.intellij.pascal.lazarus.LazbuildRunConfigurationType"/>
+
         <psi.referenceContributor
             language="Object Pascal"
             implementation="com.activemind.intellij.pascal.directives.PascalIncludeReferenceContributor"/>
@@ -127,6 +130,13 @@
             implementationClass="com.activemind.intellij.pascal.lang.PascalFileType"
             fieldName="INSTANCE"
             extensions="pas;pp;p;lpr;dpr;dpk;inc"/>
+
+        <!--
+            Lazarus project and package files are XML, and the IDE already shows XML well. Naming an
+            existing file type without an implementation class adds these extensions to it (§16.2).
+            The plugin never writes them (§16.7); this only stops them opening as unknown files.
+        -->
+        <fileType name="XML" extensions="lpi;lpk"/>
 
         <lang.parserDefinition
             language="Object Pascal"
@@ -182,7 +192,22 @@
 
         <langCodeStyleSettingsProvider
             implementation="com.activemind.intellij.pascal.formatter.PascalLanguageCodeStyleSettingsProvider"/>
+        <notificationGroup
+            id="Object Pascal"
+            displayType="BALLOON"
+            bundle="messages.PascalBundle"
+            key="notification.group.name"/>
     </extensions>
+
+    <actions>
+        <!-- Importing a Lazarus project is a user action, never automatic (CLAUDE.md §27.4). -->
+        <action
+            id="Pascal.ImportLazarusProject"
+            class="com.activemind.intellij.pascal.lazarus.LazarusImportAction"
+            icon="/icons/pascal.svg">
+            <add-to-group group-id="ToolsMenu" anchor="last"/>
+        </action>
+    </actions>
 
     <!--
       Extensions are registered one milestone at a time, only when their class
