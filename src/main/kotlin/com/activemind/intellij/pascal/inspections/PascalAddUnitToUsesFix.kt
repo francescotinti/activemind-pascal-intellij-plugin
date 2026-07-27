@@ -69,11 +69,14 @@ object PascalUnitProvider {
      * Taken from the header rather than the file name: they may legitimately differ for a namespaced unit,
      * and it is the header that a `uses` clause must name.
      */
-    private fun declaringUnitName(declaration: PsiElement): String? {
+    fun declaringUnitName(declaration: PsiElement): String? {
         val file = declaration.containingFile as? PascalFile ?: return null
-        // Prefer the stub, so identifying the unit does not parse it.
-        val header = PsiTreeUtil.findChildOfType(file, PascalUnitHeader::class.java) ?: return null
-        return header.name
+        PsiTreeUtil.findChildOfType(file, PascalUnitHeader::class.java)?.let { return it.name }
+
+        // No header: an include fragment. Which unit exports it is decided by whoever includes it —
+        // most of the RTL's public interface is written this way (§20.5).
+        val unit = com.activemind.intellij.pascal.resolve.PascalIncludes.declaringUnit(file) ?: return null
+        return PsiTreeUtil.findChildOfType(unit, PascalUnitHeader::class.java)?.name
     }
 
     private fun importedUnitKeys(file: PascalFile): Set<String> =
@@ -97,6 +100,35 @@ class PascalAddUnitToUsesFix(private val unitName: String) : LocalQuickFix {
 
     override fun applyFix(project: Project, descriptor: ProblemDescriptor) {
         val file = descriptor.psiElement?.containingFile as? PascalFile ?: return
+        PascalUsesInsertion.addUnit(file, unitName)
+    }
+}
+
+/**
+ * Writing a unit into a `uses` clause (CLAUDE.md §17.3).
+ *
+ * Shared by the quick fix and by completion, which offers standard-library names that are not imported
+ * yet and must import them when one is chosen. One implementation because there is one correct answer
+ * to where the clause goes, and two copies of it would drift.
+ */
+object PascalUsesInsertion {
+
+    /** Whether [file] already imports [unitName], under any casing. */
+    fun alreadyImports(file: PascalFile, unitName: String): Boolean =
+        PsiTreeUtil.findChildrenOfType(file, PascalUsesClause::class.java)
+            .flatMap { PsiTreeUtil.findChildrenOfType(it, com.activemind.intellij.pascal.psi.PascalUsesItem::class.java) }
+            .any { it.text.trim().substringBefore(' ').toPascalKey() == unitName.toPascalKey() }
+
+    /**
+     * Adds [unitName] to the file's `uses`, creating the clause when there is none.
+     *
+     * Writes into the **interface** clause when the file has one, because a name used in the interface
+     * section cannot be satisfied by an implementation import.
+     */
+    fun addUnit(file: PascalFile, unitName: String) {
+        if (alreadyImports(file, unitName)) return
+
+        val project = file.project
         val existing = PsiTreeUtil.findChildrenOfType(file, PascalUsesClause::class.java)
             .firstOrNull { clause ->
                 PsiTreeUtil.getParentOfType(clause, PascalInterfaceSection::class.java) != null
@@ -104,13 +136,13 @@ class PascalAddUnitToUsesFix(private val unitName: String) : LocalQuickFix {
             ?: PsiTreeUtil.findChildOfType(file, PascalUsesClause::class.java)
 
         if (existing != null) {
-            appendTo(existing, project)
+            appendTo(existing, project, unitName)
         } else {
-            insertNewClause(file, project)
+            insertNewClause(file, project, unitName)
         }
     }
 
-    private fun appendTo(clause: PascalUsesClause, project: Project) {
+    private fun appendTo(clause: PascalUsesClause, project: Project, unitName: String) {
         val updated = clause.text.trimEnd().removeSuffix(";") + ", $unitName;"
         val replacement = parseFragment(project, "unit Dummy;\ninterface\n$updated\nimplementation\nend.")
             ?.let { PsiTreeUtil.findChildOfType(it, PascalUsesClause::class.java) } ?: return
@@ -124,7 +156,7 @@ class PascalAddUnitToUsesFix(private val unitName: String) : LocalQuickFix {
      * looking only for the latter meant the fix silently did nothing on exactly the files most likely to
      * have no `uses` clause yet.
      */
-    private fun insertNewClause(file: PascalFile, project: Project) {
+    private fun insertNewClause(file: PascalFile, project: Project, unitName: String) {
         val anchor = PsiTreeUtil.findChildOfType(file, PascalInterfaceSection::class.java)
             ?: PsiTreeUtil.findChildOfType(file, PascalUnitHeader::class.java)
             ?: PsiTreeUtil.findChildOfType(file, com.activemind.intellij.pascal.psi.PascalProgramHeader::class.java)

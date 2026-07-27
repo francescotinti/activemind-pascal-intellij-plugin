@@ -83,19 +83,37 @@ object PascalImportedSymbols {
      * Every public declaration of every used unit.
      *
      * Enumeration, not lookup: completion needs the whole set, and a name-keyed index cannot produce it
-     * without reading every key. So this remains a PSI walk — but cached per file, because it used to
-     * re-walk the full PSI of every used unit on **every miss**. Invalidation is the project-wide
-     * modification count, since editing any used unit changes the answer.
+     * without reading every key. So this remains a PSI walk — but each used unit is walked behind its
+     * own cache (see [publicDeclarationsCached]), and only the short list of which units are used is
+     * re-derived when the file being edited changes.
      */
     fun importedDeclarations(context: PsiElement): Sequence<PascalNamedElement> {
         val file = context.containingFile as? PascalFile ?: return emptySequence()
         return CachedValuesManager.getCachedValue(file) {
             CachedValueProvider.Result.create(
-                usedUnitFiles(file).flatMap(::publicDeclarationsOf),
+                usedUnitFiles(file).flatMap(::publicDeclarationsCached),
                 PsiModificationTracker.MODIFICATION_COUNT,
             )
         }.asSequence()
     }
+
+    /**
+     * A used unit's public declarations, cached **on that unit** rather than on the importer.
+     *
+     * The distinction decides whether the standard library is usable. The enclosing cache is keyed on
+     * the project-wide modification count, so every keystroke in the file being edited invalidates it;
+     * with `uses SysUtils, Classes` that meant re-walking the whole interface of the RTL — and, now that
+     * includes are composed, of the fragments beneath it — between one character and the next. Keyed on
+     * the unit itself, `SysUtils` is walked once and stays walked until `SysUtils` changes, which for a
+     * file inside a read-only library is never.
+     */
+    private fun publicDeclarationsCached(unit: PascalFile): List<PascalNamedElement> =
+        CachedValuesManager.getCachedValue(unit) {
+            val included = PascalIncludes.transitiveIncludes(unit)
+            // Depend on the fragments too: editing one must be reflected in the unit that includes it.
+            val dependencies = (listOf<Any>(unit) + included).toTypedArray()
+            CachedValueProvider.Result.create(publicDeclarationsOf(unit, included), *dependencies)
+        }
 
     /** Virtual files of the used units, for callers that need to scope an index query. */
     fun usedUnitFilesFor(file: PascalFile): Collection<VirtualFile> = usedUnitVirtualFiles(file)
@@ -118,16 +136,32 @@ object PascalImportedSymbols {
         PsiTreeUtil.findChildrenOfType(file, PascalUsesClause::class.java)
             .flatMap { PsiTreeUtil.findChildrenOfType(it, PascalUsesItem::class.java) }
 
-    /** Declarations exported by a unit: its interface section only. */
-    private fun publicDeclarationsOf(unit: PascalFile): List<PascalNamedElement> {
+    /**
+     * Declarations exported by a unit: its interface section, plus what that section includes.
+     *
+     * The include half is not an embellishment. `SysUtils` writes four routines of its own and reaches
+     * the rest of its interface through `{$i}`; without composing them, importing it would offer almost
+     * nothing (CLAUDE.md §20.5).
+     */
+    private fun publicDeclarationsOf(
+        unit: PascalFile,
+        included: List<com.intellij.psi.PsiFile>,
+    ): List<PascalNamedElement> {
         val interfaceSection = PsiTreeUtil.findChildOfType(unit, PascalInterfaceSection::class.java)
-            ?: return emptyList()
-        return PsiTreeUtil.findChildrenOfType(interfaceSection, PascalNamedElement::class.java)
-            .filterNot { declaration ->
+        val own = interfaceSection
+            ?.let { PsiTreeUtil.findChildrenOfType(it, PascalNamedElement::class.java) }
+            ?.filterNot { declaration ->
                 // Guard against a malformed tree where implementation nests under interface.
                 PsiTreeUtil.getParentOfType(declaration, PascalImplementationSection::class.java) != null
             }
-            .toList()
+            .orEmpty()
+
+        val fromIncludes = included.flatMap { fragment ->
+            PsiTreeUtil.findChildrenOfType(fragment, PascalNamedElement::class.java)
+                .filter { PascalDeclarationVisibility.isInterfaceVisible(it) }
+        }
+
+        return own + fromIncludes
     }
 
     /**

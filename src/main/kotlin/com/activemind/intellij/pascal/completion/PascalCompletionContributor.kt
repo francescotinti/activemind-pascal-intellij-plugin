@@ -74,6 +74,8 @@ private class PascalCompletionProvider : CompletionProvider<CompletionParameters
         addScopeDeclarations(position, result)
         addBuiltins(result)
         addKeywords(position, result)
+        // Last, and ranked last: what the file does not import yet, chiefly the standard library.
+        PascalLibraryCompletion.addTo(position, result)
     }
 
     private fun isInsideUsesClause(position: PsiElement): Boolean =
@@ -99,7 +101,9 @@ private class PascalCompletionProvider : CompletionProvider<CompletionParameters
             ?.toPascalKey()
 
         com.activemind.intellij.pascal.resolve.PascalUnitResolver
-            .availableUnitNames(file.project, com.intellij.psi.search.GlobalSearchScope.projectScope(file.project))
+            // allScope, not projectScope: the standard library is a library, and offering everything
+            // except the units the user most wants to import would be a strange kind of help.
+            .availableUnitNames(file.project, com.intellij.psi.search.GlobalSearchScope.allScope(file.project))
             .filter { it.toPascalKey() != own }
             // De-duplicated by key: two files may legitimately be indexed under one unit name while a
             // rename is half-finished, and the same name twice in a popup reads as a bug.

@@ -25,6 +25,14 @@
         <stubElementRegistryExtension
             implementation="com.activemind.intellij.pascal.stubs.PascalStubRegistryExtension"/>
 
+        <!-- The Free Pascal sources, indexed as a read-only library so the RTL resolves and completes
+             without becoming part of the project (CLAUDE.md §12.7). -->
+        <additionalLibraryRootsProvider
+            implementation="com.activemind.intellij.pascal.project.PascalLibraryRootsProvider"/>
+
+        <!-- Include edges, so a declaration written in a fragment can name the unit that exports it. -->
+        <fileBasedIndex implementation="com.activemind.intellij.pascal.index.PascalIncludeIndex"/>
+
         <stubIndex implementation="com.activemind.intellij.pascal.index.PascalUnitIndex"/>
         <stubIndex implementation="com.activemind.intellij.pascal.index.PascalTypeIndex"/>
         <stubIndex implementation="com.activemind.intellij.pascal.index.PascalRoutineIndex"/>

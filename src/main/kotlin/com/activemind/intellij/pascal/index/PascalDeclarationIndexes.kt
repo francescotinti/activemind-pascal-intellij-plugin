@@ -5,7 +5,11 @@ import com.activemind.intellij.pascal.psi.PascalRoutineDecl
 import com.activemind.intellij.pascal.psi.PascalTypeDecl
 import com.activemind.intellij.pascal.psi.PascalVarDecl
 import com.activemind.intellij.pascal.stubs.PascalDeclarationStub
+import com.activemind.intellij.pascal.psi.PascalImplementationSection
 import com.activemind.intellij.pascal.psi.PascalInterfaceSection
+import com.activemind.intellij.pascal.psi.PascalLibraryHeader
+import com.activemind.intellij.pascal.psi.PascalProgramHeader
+import com.activemind.intellij.pascal.psi.PascalUnitHeader
 import com.intellij.psi.PsiElement
 import com.intellij.psi.StubBasedPsiElement
 import com.intellij.psi.stubs.StringStubIndexExtension
@@ -15,7 +19,8 @@ import com.intellij.psi.util.PsiTreeUtil
 /** Top-level type declarations, by normalised name (CLAUDE.md §11.5). */
 class PascalTypeIndex : StringStubIndexExtension<PascalTypeDecl>() {
     override fun getKey(): StubIndexKey<String, PascalTypeDecl> = KEY
-    override fun getVersion(): Int = 1
+    // 2: include fragments now contribute public declarations (see PascalDeclarationVisibility).
+    override fun getVersion(): Int = 2
 
     companion object {
         val KEY: StubIndexKey<String, PascalTypeDecl> = StubIndexKey.createIndexKey("pascal.type.name")
@@ -25,7 +30,7 @@ class PascalTypeIndex : StringStubIndexExtension<PascalTypeDecl>() {
 /** Top-level routines, by normalised name. Overloads share a key, which is correct: they share a name. */
 class PascalRoutineIndex : StringStubIndexExtension<PascalRoutineDecl>() {
     override fun getKey(): StubIndexKey<String, PascalRoutineDecl> = KEY
-    override fun getVersion(): Int = 1
+    override fun getVersion(): Int = 2
 
     companion object {
         val KEY: StubIndexKey<String, PascalRoutineDecl> =
@@ -43,7 +48,7 @@ class PascalRoutineIndex : StringStubIndexExtension<PascalRoutineDecl>() {
  */
 class PascalConstantIndex : StringStubIndexExtension<PsiElement>() {
     override fun getKey(): StubIndexKey<String, PsiElement> = KEY
-    override fun getVersion(): Int = 1
+    override fun getVersion(): Int = 2
 
     companion object {
         val KEY: StubIndexKey<String, PsiElement> = StubIndexKey.createIndexKey("pascal.constant.name")
@@ -65,9 +70,36 @@ object PascalDeclarationVisibility {
         return computeFromPsi(declaration)
     }
 
-    /** Also used at stub-building time, when there is no stub yet by definition. */
-    fun computeFromPsi(declaration: PsiElement): Boolean =
-        PsiTreeUtil.getParentOfType(declaration, PascalInterfaceSection::class.java) != null
+    /**
+     * Also used at stub-building time, when there is no stub yet by definition.
+     *
+     * A declaration in an include fragment counts as public. It has no interface section to sit in —
+     * a `.inc` has no sections at all — yet most of the RTL's public interface is written in one:
+     * `IntToStr` lives in `sysstrh.inc`, which `SysUtils` reaches through two levels of `{$i}`.
+     * Requiring an interface ancestor made every one of those declarations private and invisible.
+     *
+     * The trade-off is deliberate and one-sided. A fragment included *only* from an implementation
+     * section is now treated as public, so a name may be offered that the compiler would reject. The
+     * opposite error — hiding the entire public interface of the standard library — costs far more, and
+     * §17.2's demand for few false positives applies to what is *reported*, while this decides what is
+     * *offered*.
+     */
+    fun computeFromPsi(declaration: PsiElement): Boolean {
+        if (PsiTreeUtil.getParentOfType(declaration, PascalInterfaceSection::class.java) != null) return true
+        if (PsiTreeUtil.getParentOfType(declaration, PascalImplementationSection::class.java) != null) return false
+        return isFragment(declaration.containingFile)
+    }
+
+    /** A file with no header of its own: an include fragment, never a unit, program or library. */
+    private fun isFragment(file: PsiElement?): Boolean {
+        if (file == null) return false
+        return PsiTreeUtil.findChildOfAnyType(
+            file,
+            PascalUnitHeader::class.java,
+            PascalProgramHeader::class.java,
+            PascalLibraryHeader::class.java,
+        ) == null
+    }
 }
 
 /** Every index key a declaration of the given kind contributes to. */

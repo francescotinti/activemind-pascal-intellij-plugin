@@ -33,6 +33,7 @@ class PascalToolchainConfigurable(private val project: Project) :
     private val fontSettings = PascalEditorFontSettings.getInstance()
 
     private var executablePath: String = settings.fpcExecutablePath
+    private var sourceDirectory: String = settings.fpcSourceDirectory
     private var mode: PascalMode = settings.mode
     private var useFixedFont: Boolean = fontSettings.useFixedFont
     private var fontFamily: String = fontSettings.fontFamily
@@ -60,6 +61,13 @@ class PascalToolchainConfigurable(private val project: Project) :
                 { mode = it ?: PascalMode.OBJFPC },
             )
         }
+        row(PascalBundle.message("settings.toolchain.sources")) {
+            textFieldWithBrowseButton(
+                FileChooserDescriptorFactory.createSingleFolderDescriptor()
+                    .withTitle(PascalBundle.message("settings.toolchain.sources")),
+            ).bindText(::sourceDirectory).align(AlignX.FILL)
+        }.comment(sourcesComment())
+
         row {
             button(PascalBundle.message("settings.toolchain.test")) { probeInBackground() }
         }
@@ -83,16 +91,39 @@ class PascalToolchainConfigurable(private val project: Project) :
         }
     }
 
+    /**
+     * Tells the user what detection found, so an empty field is informative rather than mysterious.
+     *
+     * Computed once when the panel is built: this reads the filesystem, and doing it on every repaint
+     * would put I/O on the EDT for a line of explanatory text.
+     */
+    private fun sourcesComment(): String {
+        val detected = com.activemind.intellij.pascal.project.PascalLibraryRoots
+            .getInstance(project)
+            .sourceDirectory()
+        val state = if (detected != null) {
+            PascalBundle.message("settings.toolchain.sources.detected", detected.toString())
+        } else {
+            PascalBundle.message("settings.toolchain.sources.missing")
+        }
+        return PascalBundle.message("settings.toolchain.sources.comment") + " " + state
+    }
+
     override fun apply() {
         super.apply()
         settings.fpcExecutablePath = executablePath
+        settings.fpcSourceDirectory = sourceDirectory
         settings.mode = mode
+        // The sources decide what is indexed, so a change to them has to reach the platform now rather
+        // than at the next project open.
+        com.activemind.intellij.pascal.project.PascalLibraryRoots.getInstance(project).refresh()
         fontSettings.useFixedFont = useFixedFont
         fontSettings.fontFamily = fontFamily.trim()
     }
 
     override fun reset() {
         executablePath = settings.fpcExecutablePath
+        sourceDirectory = settings.fpcSourceDirectory
         mode = settings.mode
         useFixedFont = fontSettings.useFixedFont
         fontFamily = fontSettings.fontFamily

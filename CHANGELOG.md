@@ -7,6 +7,32 @@ All notable, user-visible changes to the Object Pascal plugin. Format based on
 Engineering detail — decisions, verified facts and things deliberately left out — lives in
 `docs/STATUS.md`. This file records only what a user of the plugin would notice.
 
+## [1.5.0] — 2026-07-28
+
+### Added
+
+- **Completion knows the standard library.** The Free Pascal sources are indexed as a read-only library,
+  so `SysUtils`, `Classes`, `Math`, `StrUtils`, `contnrs`, `fpjson` and the rest of the RTL and the
+  `fcl-*` packages behave like any other unit: their routines, types and constants are completed, Ctrl+Click
+  opens the declaration, and Quick Documentation works. Only the parts that apply to your target are
+  indexed — `fpcsrc/rtl` contains a full RTL for twenty platforms, and indexing them all would let an
+  Atari `SysUtils` answer a question about Linux.
+- **A name you have not imported is still offered, and importing it is automatic.** Type `IntToSt` in a
+  program with no `uses SysUtils` and `IntToStr` appears, marked with the unit it comes from; accepting it
+  writes the `uses` clause. These entries rank below everything already in scope and appear only once you
+  have typed a prefix, so they never bury a local variable.
+- **Declarations that reach a unit through `{$i}` are part of its interface.** This is what makes the
+  standard library usable at all: `SysUtils` declares four routines of its own and reaches `IntToStr`,
+  `Format` and `FileExists` through two levels of include. Symbols are composed, never text — each file
+  keeps its own meaning.
+- The Free Pascal source directory is detected automatically and can be set in
+  **Settings | Tools | Free Pascal**. If nothing is found, install your distribution's FPC source package
+  (`fpc-src` on Fedora, `fpc-source` on Debian and Ubuntu).
+
+### Changed
+
+- Completing a `uses` clause now offers library units, not only the project's own.
+
 ## [1.4.2] — 2026-07-28
 
 ### Fixed

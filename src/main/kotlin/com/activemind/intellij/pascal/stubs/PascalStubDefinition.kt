@@ -63,7 +63,7 @@ class PascalStubDefinition : LanguageStubDefinition {
      * Increment on ANY change to what is serialized or indexed — the field set, the key set, the
      * order. A stale index that is silently accepted resolves names to the wrong files.
      */
-    override val stubVersion: Int get() = 5
+    override val stubVersion: Int get() = 6
 
     override val builder: StubBuilder get() = PascalStubBuilder()
 }

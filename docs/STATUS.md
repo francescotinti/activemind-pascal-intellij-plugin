@@ -1587,6 +1587,73 @@ And `PascalToolchainState.mainSourcePath` is written by the new project wizard a
 run configuration keeps its own. Neither is a defect in the build; both are loose ends in the settings
 model, and each deserves its own change rather than being folded into a bug fix.
 
+## The standard library in completion (1.5.0)
+
+Asked for as "completion for the standard library and the units imported by the current file". Half of
+that already worked: `PascalScopes.completionCandidates` has included `PascalImportedSymbols` since
+Milestone 6, so a project unit named in `uses` was already completed. What did not exist was any way for
+the IDE to know the RTL at all — nothing registered an `AdditionalLibraryRootsProvider`, so `SysUtils` was
+a unit that, as far as the indices were concerned, did not exist.
+
+**Three decisions, taken with the project owner before any code was written.** Index the real FPC sources
+rather than ship a hand-written list of names, per §12.7's preference for toolchain-derived data. Offer
+names from units that are not imported yet and write the `uses` clause on acceptance. Index the RTL for
+the target plus the `fcl-*` packages, and not the hundred and forty bindings to C libraries that almost
+no Pascal program touches.
+
+**A measurement changed the plan.** `fpcsrc/rtl` ships a `sysutils.pp` for twenty platforms; filtering to
+`rtl/{inc,objpas,<os>,<family>,<cpu>}` leaves exactly one. And of 560 units with an interface, 481 declare
+their routines directly — but `System`, `SysUtils` and `Classes`, the three anyone reaches for first, do
+not. `SysUtils` declares four routines and reaches `IntToStr` through `{$i sysutilh.inc}` and then
+`{$i sysstrh.inc}`. So §20.5's later phase — composing an include's declarations into the unit that
+includes it — became part of the work rather than a follow-up: without it the feature would have shipped
+and failed the first thing anyone tried.
+
+Composition is of symbols, never of text, which §20.5 requires: each file keeps its own PSI. A fragment
+has no unit header, so which unit exports its declarations is answered by walking include edges backwards
+through a new file-based index — two hops for the RTL. Fragments are lexed for their directives rather
+than pattern-matched, so a `{$i}` written inside a comment or a string is not mistaken for an edge
+(Appendix E).
+
+**One deliberate loosening.** A top-level declaration in a fragment now counts as interface-visible.
+It cannot sit in an interface section, because a `.inc` has no sections; requiring one made the whole
+public interface of the standard library private. A fragment included only from an implementation section
+is now treated as public in return, so a name may be offered that the compiler would reject. Stub and
+index versions were bumped accordingly.
+
+**Performance work the feature forced.** `importedDeclarations` cached its enumeration on the *importing*
+file, keyed on the project-wide modification count — so every keystroke re-walked the interface of every
+used unit. Harmless for a project unit, ruinous for `uses SysUtils, Classes` with includes composed
+underneath. Each used unit is now cached on itself and walked once.
+
+**Two defects the tests found, both real.** Index keys are normalised to lower case, so matching a prefix
+case-sensitively meant `Shorte` never matched `shorten` and the whole stage silently produced nothing —
+Pascal is case-insensitive and so is the matcher now. And changing the source directory in settings did
+not reach the platform, so the setting appeared to do nothing until the project was reopened; applying it
+now fires an additional-library-roots change.
+
+**Verified against the real RTL.** `PascalRtlIntegrationTest` copies the actual `sysutils.pp` and its
+fragments out of the installed FPC sources and asserts that `IntToStr` and `FileExists` reach completion
+through two levels of include. Opt-in, silent without `FPC_SOURCE_DIR`, so the suite still runs on a
+machine with no FPC source package.
+
+**Not covered by an automated test, and worth saying plainly:** that the synthetic library ends up in the
+project's search scope in a running IDE. A light test fixture will not put one there — the roots are
+computed correctly and the library is built, as `PascalLibraryRootsProviderTest` asserts, but
+`GlobalSearchScope.allScope` in the fixture does not contain its files, so the last link of the chain is
+proved only by the parts on either side of it. It needs the sandbox check in Appendix C.3.
+
+**A third defect, caught by the Plugin Verifier rather than by a test.**
+`AdditionalLibraryRootsListener.fireAdditionalLibraryChanged` is the call that says precisely "these
+library roots changed" and is the obvious way to refresh them — and it is marked `@ApiStatus.Experimental`,
+which §0.6 forbids. The verifier reported `Compatible. 2 usages of experimental API`, which is a pass and
+would have been easy to read as one. Replaced with a roots change through `ProjectRootManagerEx`; the
+verifier now reports `Compatible` with nothing after it.
+
+Gates: 550 tests green (548 plus the two opt-in RTL tests when `FPC_SOURCE_DIR` is set);
+`fpcIntegrationTest` against fpc 3.2.3 green; `verifyPlugin`
+`com.activemind.pascal:1.5.0 against IU-262.8665.337: Compatible`.
+
 ## Next steps
 
 - **Milestone 4, remaining stages**: declaration and member stubs plus their indices, then

@@ -29,6 +29,9 @@ enum class PascalMode(val flag: String, val displayName: String) {
  */
 class PascalToolchainState {
     var fpcExecutablePath: String = ""
+
+    /** Empty means "find it": see [PascalLibrarySources.detect]. Stored so a user can override it. */
+    var fpcSourceDirectory: String = ""
     var mode: String = PascalMode.OBJFPC.name
     var mainSourcePath: String = ""
     var outputUnitDirectory: String = ""
@@ -71,6 +74,10 @@ class PascalToolchainSettings : PersistentStateComponent<PascalToolchainState> {
     var mainSourcePath: String
         get() = state.mainSourcePath
         set(value) { state.mainSourcePath = value.trim() }
+
+    var fpcSourceDirectory: String
+        get() = state.fpcSourceDirectory
+        set(value) { state.fpcSourceDirectory = value.trim() }
 
     companion object {
         fun getInstance(project: Project): PascalToolchainSettings = project.service()
