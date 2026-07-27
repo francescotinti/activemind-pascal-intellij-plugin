@@ -203,7 +203,18 @@ private memberRecover ::= !(IDENTIFIER | declarationStart | BEGIN | END | INTERF
 
 // pin=2, not 1: `GENERIC?` now occupies position 1 and an optional element always matches, so
 // pinning there would commit to a routine declaration on sight of anything.
-routineDecl ::= GENERIC? routineHeading ';' routineDirective* routineBody? { pin=2 }
+routineDecl ::= GENERIC? routineHeading ';' routineTail { pin=2 }
+
+// `external` and `forward` say the body lives elsewhere, so no body may follow. Without this the
+// body guard sees the `begin` that starts the enclosing program or library and hands it to the
+// routine, leaving the program with no main block at all.
+private routineTail ::= importedRoutine | definedRoutine
+private importedRoutine ::= ordinaryDirective* importDirective routineDirective*
+private definedRoutine ::= routineDirective* routineBody?
+// Ordinary directives must not swallow the import marker, or the alternative above never matches.
+private ordinaryDirective ::= !importDirectiveStart routineDirective
+private importDirective ::= FORWARD ';' | <<contextualKeyword "external">> directiveArgument* ';'
+private importDirectiveStart ::= FORWARD | <<contextualKeyword "external">>
 
 // The trailing `('.' IDENTIFIER)*` exists for Delphi's `function TList<T>.Get: T;`, where the
 // parameter list interrupts the qualified name. It is a no-op for every other heading.
@@ -216,7 +227,16 @@ private routineName ::= operatorSymbol | qualifiedName typeParamList? ('.' IDENT
 private operatorSymbol ::= '+' | '-' | '*' | '/' | '=' | '<>' | '<' | '>' | '<=' | '>=' | ':='
 private routineKind ::= PROCEDURE | FUNCTION | CONSTRUCTOR | DESTRUCTOR | OPERATOR
 
-routineDirective ::= (FORWARD | INLINE | IDENTIFIER) ';'
+// A directive may carry arguments: `external 'gdi32' name 'AccessCheck'`, `external 'user32' index 7`.
+// Verified with fpc 3.2.3 — the probes that "failed" did so at link time and on a mismatched calling
+// convention, both semantic, with the syntax accepted.
+//
+// Most directive words (`stdcall`, `cdecl`, `register`, `safecall`, `external`, `varargs`, …) are
+// CONTEXTUAL keywords: ordinary identifiers everywhere else, so they must not enter the lexer's keyword
+// table. Found in the Win32 header conversions, where this one shape accounted for ~3,500 error elements
+// across a single family of files.
+routineDirective ::= (FORWARD | INLINE | IDENTIFIER) directiveArgument* ';'
+private directiveArgument ::= STRING_LITERAL | INTEGER_LITERAL | IDENTIFIER
 
 private routineBody ::= <<routineHasBody>> declaration* block ';'?
 

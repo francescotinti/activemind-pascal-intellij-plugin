@@ -1313,9 +1313,12 @@ The run that could not finish now takes **35 seconds**.
 | Files | 1 636 (3 skipped, over 20 000 lines) |
 | Lines | 738 697 |
 | **Exceptions or hangs** | **0** — the one hard guarantee (§8.4, §9.10) |
-| Clean parses | 533 (**32.6%**) |
-| Error elements | **19 572** |
-| Slowest file | `nwserv.pp`, 14.4 s |
+| Clean parses | 653 (**39.9%**) |
+| Error elements | **5 769** |
+| Runtime | 25 s |
+
+Cumulative across the triage rounds so far: **135 081 → 5 769 error elements (−95.7%)**, clean parses
+32.0% → 39.9%, and the run that once could not finish at all now takes 25 seconds. Floor now 0.38.
 
 ### First triage round: nested record aggregates
 
@@ -1335,9 +1338,35 @@ the compiler refuses, which is the mirror image of a false positive and no bette
 
 Total error elements fell from 135 081 to **19 572**. The floor is now 0.31.
 
-The next queue is dominated by Win32/WinCE header conversions (`wininc/func.inc`, 1 010 errors;
-`coredll.inc`, 840; `winprocsh.inc`, 695), which are a single family and likely a single construct —
-calling conventions or `external` clauses on hundreds of declarations.
+### Second triage round: routine directives with arguments
+
+The Win32/WinCE family — `func.inc` (1 010 errors), `coredll.inc` (840), `winprocsh.inc` (695) and
+siblings — was indeed one construct:
+
+```pascal
+function AccessCheck(…): WINBOOL; external 'advapi32' name 'AccessCheck';
+function GetRandomRgn(…): WINT; stdcall; external 'gdi32';
+```
+
+`routineDirective` accepted only a bare word before its semicolon, so every argument broke the
+declaration. Directives now take arguments. These words — `external`, `stdcall`, `register`, `safecall`,
+`varargs` — are **contextual keywords**: ordinary identifiers everywhere else, so they stay out of the
+lexer's keyword table.
+
+Fixing that exposed a flaw in the body guard from the previous round. `external` and `forward` say the
+body lives elsewhere, so a routine carrying either must not take one — but the guard saw the `begin` that
+starts the enclosing **program or library** and handed the main block to the routine, leaving the program
+with no body at all. `routineTail` now has two alternatives and an import marker that ordinary directives
+cannot swallow.
+
+Worth noting how it surfaced: the first fixture written for the fix used `procedure F; register;` with no
+body, which fpc rejects — so the initial failure was a bad fixture. Correcting the fixture to valid code
+made the *real* defect visible underneath it. A test that fails is not yet evidence of where the fault is.
+
+Errors fell 19 572 → **5 769**, clean parses 32.6% → **39.9%**, runtime 37 s → 25 s.
+
+The next queue is Amiga/MorphOS library bindings (`doslibf.inc`, `execf.inc`, 262 and 195 errors) and
+embedded ARM register maps — two smaller families, ~1 100 errors between them.
 
 `CLEAN_SHARE_FLOOR` is set to 0.28, just under the observed figure. Two triage queues are written for
 every run — worst by error count, and slowest — because *slow* and *wrong* need different fixes.

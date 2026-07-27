@@ -337,4 +337,31 @@ class PascalRemainingConstructsTest : BasePlatformTestCase() {
         end.
         """.trimIndent()
     )
+
+    /**
+     * Routine directives that carry arguments — `external 'lib' name 'symbol'`, `index N`.
+     *
+     * Verified with fpc 3.2.3: the probes that appeared to fail did so at link time and on a mismatched
+     * calling convention, both semantic, with the syntax accepted.
+     *
+     * These words are CONTEXTUAL keywords — `external`, `stdcall`, `register` and the rest are ordinary
+     * identifiers everywhere else — so they stay out of the lexer's keyword table and are recognised by
+     * position. Found in the Win32 header conversions, where this one shape produced roughly 3,500 error
+     * elements across a single family of files.
+     */
+    fun testRoutineDirectivesWithArguments() = assertParses(
+        """
+        library Ext;
+        function A(X: LongInt): LongInt; stdcall; external 'gdi32';
+        function B(X: LongInt): LongInt; external 'kernel32' name 'RealB';
+        function C(X: LongInt): LongInt; external 'user32' index 7;
+        procedure D; cdecl; external 'libc';
+        procedure E; varargs; cdecl; external 'libc' name 'printf';
+        procedure F; register;
+        begin
+        end;
+        begin
+        end.
+        """.trimIndent()
+    )
 }
