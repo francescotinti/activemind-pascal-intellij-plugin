@@ -56,7 +56,7 @@ class PascalParameterInfoHandler : ParameterInfoHandler<PascalArgumentList, Pasc
             return
         }
 
-        val rendered = parameters.map(::renderParameter)
+        val rendered = parameters.map(PascalSignatures::render)
         val current = context.currentParameterIndex
         val text = rendered.joinToString(", ")
 
@@ -67,19 +67,6 @@ class PascalParameterInfoHandler : ParameterInfoHandler<PascalArgumentList, Pasc
         val end = if (start >= 0) start + rendered[current].length else -1
 
         context.setupUIComponentPresentation(text, start, end, false, false, false, context.defaultParameterColor)
-    }
-
-    private fun renderParameter(parameter: PascalParameter): String = buildString {
-        parameter.node.getChildren(null)
-            .firstOrNull {
-                it.elementType == PascalTypes.CONST || it.elementType == PascalTypes.VAR ||
-                    it.elementType == PascalTypes.OUT || it.elementType == PascalTypes.CONSTREF
-            }
-            ?.let { append(it.text).append(' ') }
-
-        append(parameter.identifierList?.text ?: parameter.name ?: "?")
-        parameter.typeRef?.let { append(": ").append(it.text.trim()) }
-        parameter.expr?.let { append(" = ").append(it.text.trim()) }
     }
 
     private fun argumentListAt(element: PsiElement?): PascalArgumentList? =

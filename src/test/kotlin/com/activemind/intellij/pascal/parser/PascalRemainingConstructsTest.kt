@@ -471,4 +471,53 @@ class PascalRemainingConstructsTest : BasePlatformTestCase() {
         end.
         """.trimIndent()
     )
+
+    /**
+     * `try … except <statements> end` — an except part with no `on` handler at all.
+     *
+     * The commonest form there is, and it did not parse: the handler alternative accepted zero handlers,
+     * so it matched by consuming `except` alone and left the statements after it stranded outside the
+     * try. Found by a formatter test, which is a roundabout way to discover a parser bug and the reason
+     * this one is pinned down here.
+     */
+    fun testExceptWithoutHandlers() = assertParses(
+        """
+        program E;
+        begin
+          try
+            WriteLn('a');
+          except
+            WriteLn('b');
+          end;
+        end.
+        """.trimIndent()
+    )
+
+    fun testExceptWithHandlersStillParses() = assertParses(
+        """
+        program E;
+        begin
+          try
+            WriteLn('a');
+          except
+            on E: Exception do
+              WriteLn('b');
+          else
+            WriteLn('c');
+          end;
+        end.
+        """.trimIndent()
+    )
+
+    fun testExceptWithNothingAtAll() = assertParses(
+        """
+        program E;
+        begin
+          try
+            WriteLn('a');
+          except
+          end;
+        end.
+        """.trimIndent()
+    )
 }

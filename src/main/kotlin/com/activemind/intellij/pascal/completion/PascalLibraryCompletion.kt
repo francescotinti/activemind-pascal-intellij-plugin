@@ -104,16 +104,17 @@ object PascalLibraryCompletion {
         PrioritizedLookupElement.withPriority(
             LookupElementBuilder.create(name)
                 .withTypeText(unit)
-                .withTailText(" (${kindOf(declaration)})", true)
+                .withTailText(tailFor(declaration), true)
                 .withCaseSensitivity(false)
                 .withInsertHandler { context, _ -> importAndCall(context, unit, declaration) },
             -100.0,
         )
 
-    private fun kindOf(declaration: PascalNamedElement): String = when (declaration) {
-        is PascalRoutineDecl -> "routine"
-        is PascalTypeDecl -> "type"
-        else -> "const"
+    /** A routine shows its signature; anything else says what kind of thing it is. */
+    private fun tailFor(declaration: PascalNamedElement): String = when (declaration) {
+        is PascalRoutineDecl -> PascalSignatures.signature(declaration)
+        is PascalTypeDecl -> " (type)"
+        else -> " (const)"
     }
 
     /**

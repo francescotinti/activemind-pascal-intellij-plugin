@@ -95,27 +95,15 @@ class PascalBlock(
         val parentType = myNode.treeParent?.elementType
         val type = myNode.elementType
 
-        // Section and block keywords sit at their parent's level; their contents indent once.
-        if (type == PascalTypes.BEGIN || type == PascalTypes.END ||
-            type == PascalTypes.INTERFACE || type == PascalTypes.IMPLEMENTATION ||
-            type == PascalTypes.CONST || type == PascalTypes.TYPE || type == PascalTypes.VAR ||
-            type == PascalTypes.RECORD || type == PascalTypes.CLASS
-        ) {
-            return Indent.getNoneIndent()
-        }
+        // The keywords that frame a construct sit at the construct's own level; what they enclose
+        // indents once. Listing them is what keeps `finally` and `until` from drifting right along with
+        // the statements they close.
+        if (FRAMING_KEYWORDS.contains(type)) return Indent.getNoneIndent()
 
-        return when (parentType) {
-            PascalTypes.BLOCK,
-            PascalTypes.CONST_SECTION,
-            PascalTypes.TYPE_SECTION,
-            PascalTypes.VAR_SECTION,
-            PascalTypes.RECORD_TYPE,
-            PascalTypes.CLASS_TYPE,
-            PascalTypes.INTERFACE_SECTION,
-            PascalTypes.IMPLEMENTATION_SECTION,
-            -> Indent.getNormalIndent()
-
-            else -> Indent.getNoneIndent()
+        return if (parentType != null && INDENTING_PARENTS.contains(parentType)) {
+            Indent.getNormalIndent()
+        } else {
+            Indent.getNoneIndent()
         }
     }
 
@@ -131,4 +119,61 @@ class PascalBlock(
     }
 
     override fun isLeaf(): Boolean = myNode.firstChildNode == null
+
+    private companion object {
+
+        /**
+         * Keywords that belong to the level of the construct they open, close or divide.
+         *
+         * `else`, `finally`, `except` and `until` are the ones that matter: each is a child of the
+         * statement whose body indents, so without this they would be pushed in alongside the body and
+         * a reformat would produce something no Pascal programmer writes.
+         */
+        val FRAMING_KEYWORDS = com.intellij.psi.tree.TokenSet.create(
+            PascalTypes.BEGIN, PascalTypes.END,
+            PascalTypes.INTERFACE, PascalTypes.IMPLEMENTATION,
+            PascalTypes.INITIALIZATION, PascalTypes.FINALIZATION,
+            PascalTypes.CONST, PascalTypes.TYPE, PascalTypes.VAR,
+            PascalTypes.THREADVAR, PascalTypes.RESOURCESTRING, PascalTypes.LABEL,
+            PascalTypes.RECORD, PascalTypes.CLASS, PascalTypes.OBJECT,
+            PascalTypes.USES,
+            PascalTypes.TRY, PascalTypes.EXCEPT, PascalTypes.FINALLY,
+            PascalTypes.REPEAT, PascalTypes.UNTIL,
+            PascalTypes.CASE, PascalTypes.OF,
+            PascalTypes.IF, PascalTypes.THEN, PascalTypes.ELSE,
+            PascalTypes.WHILE, PascalTypes.FOR, PascalTypes.WITH, PascalTypes.DO,
+            PascalTypes.ON,
+        )
+
+        /**
+         * Constructs whose children indent one level.
+         *
+         * The statement forms are the addition that matters. Before them the formatter indented
+         * `begin`/`end` and the declaration sections and nothing else, so a statement inside a `try`,
+         * a `case`, a `repeat` or an unbraced `if` kept whatever indentation it happened to arrive
+         * with — which is to say, reformatting a real program left most of it untouched.
+         */
+        val INDENTING_PARENTS = com.intellij.psi.tree.TokenSet.create(
+            PascalTypes.BLOCK,
+            PascalTypes.CONST_SECTION,
+            PascalTypes.TYPE_SECTION,
+            PascalTypes.VAR_SECTION,
+            PascalTypes.RECORD_TYPE,
+            PascalTypes.CLASS_TYPE,
+            PascalTypes.INTERFACE_SECTION,
+            PascalTypes.IMPLEMENTATION_SECTION,
+            PascalTypes.USES_CLAUSE,
+            PascalTypes.TRY_STATEMENT,
+            PascalTypes.CASE_STATEMENT,
+            PascalTypes.REPEAT_STATEMENT,
+            PascalTypes.IF_STATEMENT,
+            PascalTypes.WHILE_STATEMENT,
+            PascalTypes.FOR_STATEMENT,
+            PascalTypes.WITH_STATEMENT,
+            // CASE_ITEM is deliberately absent: a branch's statement almost always sits on the same
+            // line as its label, and indenting the item's children put the label itself two levels in.
+            PascalTypes.EXCEPT_HANDLER,
+        )
+    }
 }
+

@@ -132,6 +132,10 @@
             language="Object Pascal"
             implementationClass="com.activemind.intellij.pascal.directives.PascalInactiveBranchAnnotator"/>
 
+        <annotator
+            language="Object Pascal"
+            implementationClass="com.activemind.intellij.pascal.editor.highlighting.PascalContextualKeywordAnnotator"/>
+
         <gotoSymbolContributor
             implementation="com.activemind.intellij.pascal.navigation.PascalGotoSymbolContributor"/>
 

@@ -1654,6 +1654,46 @@ Gates: 550 tests green (548 plus the two opt-in RTL tests when `FPC_SOURCE_DIR` 
 `fpcIntegrationTest` against fpc 3.2.3 green; `verifyPlugin`
 `com.activemind.pascal:1.5.0 against IU-262.8665.337: Compatible`.
 
+## Signatures, indentation and contextual keywords (1.6.0)
+
+Three reports from using 1.5.0, and each turned out to be a different kind of defect.
+
+**The popup said "routine".** Completion showed the kind of a declaration where it could have shown its
+signature, which answers a question nobody asks in place of the one everyone does. Parameters, passing
+modes and default values now appear as tail text and a function's result type as the type text, for
+declarations in scope, for members reached through a dot, and for names offered for import. The renderer
+was extracted from `PascalParameterInfoHandler` rather than written twice: the two answer the same
+question at different moments, and two copies would have drifted over something as visible as whether
+`const` is shown.
+
+**The formatter indented almost nothing.** Shown a real program — the reporter's own `.lpr` — Reformat
+Code left the `uses` list against the left margin and the body of a `try` level with the `try`. The
+cause was plain once looked at: `getIndent` knew about compound blocks and declaration sections and
+nothing else, so any statement not inside `begin`/`end` kept whatever indentation it arrived with. The
+construct list is now explicit on both sides — which parents indent their children, and which keywords
+stay at the level of the construct they frame. `finally`, `except`, `until` and `else` are in the second
+list for a reason: each is a child of the statement whose body indents, so without them a reformat would
+push them in alongside the statements they close.
+
+`CASE_ITEM` is deliberately not an indenting parent: a branch's statement almost always shares the line
+with its label, and indenting the item's children put the label itself two levels in.
+
+**A formatter test found a parser bug.** `try … except WriteLn('x'); end` — an except part with no `on`
+handler, which is the commonest form there is — did not parse. The handler alternative took
+`exceptHandler*`, so it matched by consuming `except` and nothing else, leaving the statements after it
+stranded outside the try; everything below was then mis-parsed, which is why the indentation looked
+wrong. Now `exceptHandler+`, with the plain statement list as a sibling alternative. Pinned by three
+parser tests, and verified by mutation. The corpus is unchanged at 7 595 files, 42.62% clean, 19 011
+error elements, 0 exceptions — the RTL writes `except on E: … do`, which always parsed.
+
+**Visibility markers could not be keywords.** `private` and `public` are contextual: Free Pascal accepts
+them as ordinary identifiers, so the lexer is right to emit them as such and the syntax highlighter,
+which sees tokens and no structure, is right not to colour them. An annotator can decide, because it
+sees the tree — a word is coloured only where the parser concluded it opens a visibility section, so a
+field genuinely named `Public` stays a name. That negative case is a test, not a hope.
+
+Gates: 569 tests green; corpus unchanged; `verifyPlugin` `Compatible`.
+
 ## Next steps
 
 - **Milestone 4, remaining stages**: declaration and member stubs plus their indices, then

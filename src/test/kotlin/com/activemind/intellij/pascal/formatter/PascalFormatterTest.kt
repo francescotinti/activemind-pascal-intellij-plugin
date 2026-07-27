@@ -193,4 +193,147 @@ class PascalFormatterTest : BasePlatformTestCase() {
         val formatted = format("program P;\nvar A,B: Integer;\nbegin\nend.")
         assertTrue("expected a space after the comma, got: $formatted", formatted.contains("A, B"))
     }
+
+    /**
+     * Reformatting a real program (CLAUDE.md §10.7).
+     *
+     * These shapes come from a user's file that Reformat Code left untouched: a `uses` list flush
+     * against the left margin and the body of a `try` at the same level as the `try` itself. The
+     * formatter indented compound blocks and declaration sections and nothing else, so a statement that
+     * lived inside anything other than `begin`/`end` kept whatever indentation it arrived with.
+     */
+    fun testUsesItemsAreIndented() {
+        val formatted = format(
+            """
+            program P;
+            uses
+            SysUtils,
+            Classes;
+            begin
+            end.
+            """.trimIndent()
+        )
+
+        assertTrue("uses items must sit under the keyword:\n$formatted",
+            formatted.contains("uses\n  SysUtils,\n  Classes;"))
+    }
+
+    fun testTheBodyOfATryIsIndented() {
+        val formatted = format(
+            """
+            program P;
+            begin
+              try
+              WriteLn('a');
+              finally
+              WriteLn('b');
+              end;
+            end.
+            """.trimIndent()
+        )
+
+        assertTrue("the guarded statements must be indented under try:\n$formatted",
+            formatted.contains("  try\n    WriteLn('a');"))
+        assertTrue("finally must sit at the level of try:\n$formatted",
+            formatted.contains("\n  finally\n    WriteLn('b');"))
+        assertTrue("end must close at the level of try:\n$formatted",
+            formatted.contains("\n  end;"))
+    }
+
+    fun testTheBodyOfAnExceptIsIndented() {
+        val formatted = format(
+            """
+            program P;
+            begin
+              try
+              WriteLn('a');
+              except
+              WriteLn('b');
+              end;
+            end.
+            """.trimIndent()
+        )
+
+        assertTrue("except handlers must be indented:\n$formatted",
+            formatted.contains("\n  except\n    WriteLn('b');"))
+    }
+
+    fun testTheBodyOfARepeatIsIndented() {
+        val formatted = format(
+            """
+            program P;
+            begin
+              repeat
+              WriteLn('a');
+              until True;
+            end.
+            """.trimIndent()
+        )
+
+        assertTrue("the loop body must be indented:\n$formatted",
+            formatted.contains("  repeat\n    WriteLn('a');\n  until"))
+    }
+
+    fun testCaseBranchesAreIndented() {
+        val formatted = format(
+            """
+            program P;
+            var I: Integer;
+            begin
+              case I of
+              1: WriteLn('a');
+              2: WriteLn('b');
+              end;
+            end.
+            """.trimIndent()
+        )
+
+        assertTrue("branches must be indented under case:\n$formatted",
+            formatted.contains("  case I of\n    1: WriteLn('a');"))
+    }
+
+    /** A statement governed by `if`, `while` or `for` without a `begin` still belongs to it. */
+    fun testAGovernedStatementIsIndented() {
+        val formatted = format(
+            """
+            program P;
+            var I: Integer;
+            begin
+              if I > 0 then
+              WriteLn('a')
+              else
+              WriteLn('b');
+              while I > 0 do
+              Dec(I);
+            end.
+            """.trimIndent()
+        )
+
+        assertTrue("the then branch must be indented:\n$formatted",
+            formatted.contains("  if I > 0 then\n    WriteLn('a')"))
+        assertTrue("else must sit at the level of if:\n$formatted",
+            formatted.contains("\n  else\n    WriteLn('b');"))
+        assertTrue("the loop body must be indented:\n$formatted",
+            formatted.contains("  while I > 0 do\n    Dec(I);"))
+    }
+
+    /** Nothing above is worth having if a second pass moves the code again. */
+    fun testIdempotentOnTheseShapes() = assertIdempotent(
+        """
+        program P;
+        uses
+        SysUtils;
+        var I: Integer;
+        begin
+          try
+          for I := 0 to 10 do
+          begin
+          WriteLn(I);
+          end;
+          finally
+          WriteLn('done');
+          end;
+        end.
+        """.trimIndent()
+    )
 }

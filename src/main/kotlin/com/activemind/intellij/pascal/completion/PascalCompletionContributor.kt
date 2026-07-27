@@ -136,7 +136,9 @@ private class PascalCompletionProvider : CompletionProvider<CompletionParameters
                 // fields of an ordinary record are invisible.
                 com.activemind.intellij.pascal.resolve.PascalDeclaredNames.of(member).forEach { name ->
                     result.addElement(
-                        LookupElementBuilder.create(name).withTypeText(member.describeKind())
+                        LookupElementBuilder.create(name)
+                            .withTailText(member.signatureOrEmpty(), true)
+                            .withTypeText(member.typeTextForCompletion())
                     )
                 }
             }
@@ -153,7 +155,8 @@ private class PascalCompletionProvider : CompletionProvider<CompletionParameters
         PascalScopes.completionCandidates(position).forEach { declaration ->
             com.activemind.intellij.pascal.resolve.PascalDeclaredNames.of(declaration).forEach { name ->
             val element = LookupElementBuilder.create(name)
-                    .withTypeText(declaration.describeKind())
+                    .withTailText(declaration.signatureOrEmpty(), true)
+                    .withTypeText(declaration.typeTextForCompletion())
                     .withInsertHandler { ctx, _ ->
                         if (declaration is PascalRoutineDecl && declaration.takesArguments()) {
                             // Only add parentheses when the routine actually has parameters:
@@ -229,6 +232,25 @@ private class PascalCompletionProvider : CompletionProvider<CompletionParameters
         return type == PascalTypes.LINE_COMMENT || type == PascalTypes.BLOCK_COMMENT ||
             type == PascalTypes.COMPILER_DIRECTIVE || type == PascalTypes.STRING_LITERAL
     }
+
+    /**
+     * What the routine takes, shown next to its name (CLAUDE.md §13.2).
+     *
+     * The popup used to say only "routine", which answers a question nobody was asking: the reason to
+     * look at a list of routines is to find out what each one wants. Non-routines have no signature and
+     * contribute nothing here.
+     */
+    private fun PascalNamedElement.signatureOrEmpty(): String =
+        if (this is PascalRoutineDecl) PascalSignatures.parameters(this) else ""
+
+    /**
+     * A function shows what it returns; everything else shows what it is.
+     *
+     * The return type is the more useful of the two for a function — that it is a function is already
+     * plain from the parentheses beside it.
+     */
+    private fun PascalNamedElement.typeTextForCompletion(): String =
+        (this as? PascalRoutineDecl)?.let(PascalSignatures::returnType) ?: describeKind()
 
     private fun PascalNamedElement.describeKind(): String = when (this) {
         is PascalRoutineDecl -> "routine"

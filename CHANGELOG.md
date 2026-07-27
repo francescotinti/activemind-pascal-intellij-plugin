@@ -7,6 +7,29 @@ All notable, user-visible changes to the Object Pascal plugin. Format based on
 Engineering detail — decisions, verified facts and things deliberately left out — lives in
 `docs/STATUS.md`. This file records only what a user of the plugin would notice.
 
+## [1.6.0] — 2026-07-28
+
+### Added
+
+- **Completion shows what a routine takes and returns.** `Shorten` now reads
+  `Shorten(const Value: AnsiString; Limit: Integer)` with `AnsiString` in the type column, instead of
+  saying only "routine". The passing mode is part of it — `var` and `out` decide whether your own
+  variable is written to, which is exactly what you need to know before choosing between two routines.
+  Methods reached through a dot and names offered for import get the same treatment.
+- **`private`, `protected`, `public`, `published`, `automated` and `strict` read as keywords.** They
+  cannot be keywords to the lexer, because Free Pascal allows them as ordinary identifiers, so a field
+  genuinely called `Public` still reads as a name.
+
+### Fixed
+
+- **Reformatting now indents what it should.** `uses` items sat against the left margin, and the body of
+  a `try`, a `case`, a `repeat` or an `if` without a `begin` kept whatever indentation it arrived with —
+  the formatter indented compound blocks and declaration sections and nothing else. `finally`, `except`,
+  `until` and `else` stay level with the statement they belong to.
+- **`try … except … end` without an `on` handler parses.** The commonest form of exception handling
+  there is: the parser matched the `except` and left the statements after it outside the try, so
+  everything below was mis-parsed and mis-indented.
+
 ## [1.5.0] — 2026-07-28
 
 ### Added

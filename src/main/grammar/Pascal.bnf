@@ -389,7 +389,11 @@ whileStatement ::= WHILE expr DO statement? { pin=1 }
 repeatStatement ::= REPEAT statementList? UNTIL expr { pin=1 }
 withStatement ::= WITH expr (',' expr)* DO statement? { pin=1 }
 tryStatement ::= TRY statementList? (exceptPart | finallyPart) END { pin=1 }
-private exceptPart ::= EXCEPT exceptHandler* (ELSE statementList?)? | EXCEPT statementList?
+// The handler alternative takes `exceptHandler+`, not `*`. With `*` the first alternative matched by
+// consuming EXCEPT and nothing else, so `except WriteLn('x'); end` — an except part with no `on` at
+// all, which is the commonest form there is — left its statements outside the try, and the tree ended
+// wherever recovery put it.
+private exceptPart ::= EXCEPT (exceptHandler+ (ELSE statementList?)? | statementList?)
 exceptHandler ::= ON IDENTIFIER (':' typeRef)? DO statement? ';'? { pin=1 }
 private finallyPart ::= FINALLY statementList?
 raiseStatement ::= RAISE expr? { pin=1 }
