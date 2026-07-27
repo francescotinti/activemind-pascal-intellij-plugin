@@ -34,11 +34,13 @@ class PascalImplementRoutineFix : LocalQuickFix {
         val heading = PsiTreeUtil.findChildOfType(declaration, PascalRoutineHeading::class.java)?.text?.trim()
             ?: return
 
-        val documentManager = PsiDocumentManager.getInstance(project)
-        val document = documentManager.getDocument(file) ?: return
+        // `file.fileDocument`, not `PsiDocumentManager.getDocument(file)`: the latter returns null for the
+        // non-physical copy the platform builds to render the intention preview, so the fix used to run
+        // perfectly when invoked and show nothing when previewed (§17.2 requires the preview).
+        val document = file.fileDocument
 
         document.insertString(insertionOffset(implementation), "\n\n$heading;\nbegin\nend;\n")
-        documentManager.commitDocument(document)
+        PsiDocumentManager.getInstance(project).commitDocument(document)
     }
 
     /**
