@@ -46,6 +46,10 @@ Nothing released yet: `0.1.0-SNAPSHOT` is a development build, installable from
   applies: one active helper per type, and a helper hides a same-named member of the type it extends.
 - **Interface implementation markers** in the gutter, linking a member to the interface member it
   implements.
+- **Free Pascal build and run**: point the plugin at an `fpc` executable in
+  *Settings | Tools | Free Pascal*, test it with one click, then create a Free Pascal run
+  configuration to compile a program and execute it in the IDE console. Compiler errors, warnings,
+  notes and hints are parsed, and the ones carrying a position are clickable.
 - **Go to Symbol** for units, types, routines, constants and variables, served from indexes so typing
   in the popup does not parse the project.
 
@@ -74,4 +78,4 @@ Nothing released yet: `0.1.0-SNAPSHOT` is a development build, installable from
 - `asm … end` blocks are tokenized but not parsed.
 - Class and record *members* are not indexed yet, so completing after a `.` on a type from another
   unit still parses that unit.
-- No Free Pascal build/run integration, Lazarus import, inspections or debugger yet.
+- No Lazarus project import, inspections or debugger yet.

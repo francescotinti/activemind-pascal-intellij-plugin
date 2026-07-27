@@ -30,6 +30,15 @@
         <stubIndex implementation="com.activemind.intellij.pascal.index.PascalRoutineIndex"/>
         <stubIndex implementation="com.activemind.intellij.pascal.index.PascalConstantIndex"/>
 
+        <projectConfigurable
+            id="com.activemind.intellij.pascal.toolchain"
+            displayName="Free Pascal"
+            parentId="tools"
+            provider="com.activemind.intellij.pascal.toolchain.PascalToolchainConfigurableProvider"/>
+
+        <configurationType
+            implementation="com.activemind.intellij.pascal.run.PascalRunConfigurationType"/>
+
         <gotoSymbolContributor
             implementation="com.activemind.intellij.pascal.navigation.PascalGotoSymbolContributor"/>
 

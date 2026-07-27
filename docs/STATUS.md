@@ -630,8 +630,95 @@ Member-level stubs (`classType`/`recordType`/`fieldDecl`/`propertyDecl`/`enumMem
 declaring unit. `names: List<String>` is already the stub shape, so multi-name declarations will not
 force a version bump when that lands.
 
+## Milestone 8 — Free Pascal toolchain, build and run (done)
+
+**258 tests green** (6 skipped: the opt-in fpc integration suite); `verifyPlugin` **Compatible**, no
+deprecation warnings.
+
+Toolchain settings, detection, command building, diagnostics parsing, clickable errors in the console,
+and a run configuration that compiles then executes.
+
+### Everything about fpc was measured, not assumed
+
+The compiler is the authority on its own behaviour (§35), so every flag and every output shape was
+captured from fpc 3.2.3 before a line of parsing was written.
+
+**The diagnostics have THREE shapes, not one.** The specification sketch in §15.8 shows only
+`file(line,col) Severity: text`. Real output also contains:
+
+```
+errs.pas(7,11) Error: Identifier not found "Somma"     <- position with column
+errs.pas(10) Fatal: There were 1 errors compiling ...  <- line, NO column
+Fatal: Compilation aborted                             <- no position at all
+Error: /usr/bin/ppcx64 returned an error exitcode      <- no position at all
+```
+
+A pattern demanding a column silently drops the two lines that tell the user the build stopped. Both
+shapes are covered, and mutation-checked: tightening the pattern to require a column kills two tests.
+
+**`Target OS: Linux for x86-64` has the exact shape of a diagnostic.** So does every banner line. The
+parser therefore requires the prefix to be a *known* severity rather than any `Word:` — mutation:
+accepting any word breaks three tests. The severity set is the five fpc actually emits (Fatal, Error,
+Warning, Note, Hint); the `INFO`/`UNKNOWN` from the original sketch are gone, because nothing produces
+them and an unreachable branch invites code that pretends to handle it.
+
+**Flags verified by compiling with them**: `-Mobjfpc`, `-Mdelphi`, `-d<NAME>` (confirmed to reach
+`{$IFDEF}`), `-Fu`, `-Fi`, `-Fl`, `-FU`, `-FE` (confirmed to place the executable), `-T<os>`, `-P<cpu>`,
+and the probes `-iV`, `-iTP`, `-iTO`.
+
+### Threading, deliberately
+
+§0-bis point 3 flagged that `OSProcessHandler.waitFor()` now logs an error on the EDT or under a read
+lock, and warned it would hit this milestone. It does not, because nothing calls it: probing and
+compiling both go through `ExecUtil.execAndGetOutput` with an explicit timeout, and the compile runs
+inside `startProcess`, which the platform already calls off the EDT. Avoiding the API entirely means a
+later refactoring cannot reintroduce the violation. The toolchain probe additionally asserts it is not on
+the EDT.
+
+"Test toolchain" runs in a background task with a progress indicator and reports into a label — §15.4
+asks for non-modal messages and asynchronous validation for external processes.
+
+### Security posture (§27.1)
+
+Arguments are built as a **list** and handed to `GeneralCommandLine`; no shell is ever involved. A path
+with spaces therefore needs no quoting, and extra arguments are split on whitespace but never
+interpreted — `-O2 ; rm -rf /tmp/x` arrives as inert arguments that fpc rejects. There is a test for
+exactly that, and one asserting no argument carries quotes.
+
+### Choices worth recording
+
+- **Extra arguments come last, before the source**, so a user can deliberately override any flag the
+  builder emitted. That is the only thing that makes a free-text field worth having, and there is a test
+  pinning the ordering.
+- **The target is never guessed.** With no OS/CPU configured, no `-T`/`-P` is emitted and fpc uses its own
+  default — inventing one would break cross-compilation setups silently.
+- **Version comparison is numeric and range-based** (§0-bis point 8): `3.2.10` must outrank `3.2.9`, and
+  the minimum supported release stays 3.2.2 while the development baseline is 3.2.3.
+- **Detected values are never persisted.** Version, CPU and OS are probed on demand; storing them would
+  leave stale data in `.idea/pascal.xml` after a compiler upgrade (§15.2).
+- **`ConfigurableProvider`, not `instance=`**, because the settings page needs the project and
+  `BoundConfigurable` has no no-arg constructor for the platform to call.
+- **The DSL's own browse field**, because the listener-based `TextFieldWithBrowseButton` API is deprecated
+  and §0.6 rules deprecated APIs out. The first version used it and produced a warning.
+
+### The fpc suite is opt-in, and verified to be
+
+`PascalFpcIntegrationTest` skips entirely without `FPC_EXECUTABLE`, as §22.4 requires — checked both ways:
+6 skipped without it, 6 run and pass with it, covering hello-world, a program with two units through a
+unit path **containing a space**, output directories, defines reaching conditional compilation, both mode
+flags, and that the parser matches what this compiler really prints.
+
+```
+FPC_EXECUTABLE="$(command -v fpc)" ./gradlew test --tests '*PascalFpcIntegrationTest*'
+```
+
+### Not done, and deliberately
+
+Lazarus `lazbuild` (Milestone 9), the debugger (Milestone 12), and a build-view integration — the console
+filter already makes diagnostics clickable, which is what §15.11 asks for; a second presentation of the
+same data can wait for a reason to exist.
+
 ## Next steps
 
 - **Milestone 4, remaining stages**: declaration and member stubs plus their indices, then
   `PascalImportedSymbols` — still the hot path, walking the full PSI of every used unit on every miss.
-- **Milestone 8 (FPC build/run)** — deferred by decision, not blocked.
