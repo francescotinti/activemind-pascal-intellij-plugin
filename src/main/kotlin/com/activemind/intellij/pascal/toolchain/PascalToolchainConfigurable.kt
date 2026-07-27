@@ -1,6 +1,8 @@
 package com.activemind.intellij.pascal.toolchain
 
 import com.activemind.intellij.pascal.PascalBundle
+import com.activemind.intellij.pascal.editor.PascalEditorFont
+import com.activemind.intellij.pascal.editor.PascalEditorFontSettings
 import com.intellij.openapi.fileChooser.FileChooserDescriptorFactory
 import com.intellij.openapi.ui.TextFieldWithBrowseButton
 import com.intellij.openapi.options.BoundConfigurable
@@ -9,6 +11,7 @@ import com.intellij.openapi.progress.Task
 import com.intellij.openapi.project.Project
 import com.intellij.ui.dsl.builder.AlignX
 import com.intellij.ui.dsl.builder.bindItem
+import com.intellij.ui.dsl.builder.bindSelected
 import com.intellij.ui.dsl.builder.bindText
 import com.intellij.ui.dsl.builder.panel
 import java.nio.file.Path
@@ -27,8 +30,12 @@ class PascalToolchainConfigurable(private val project: Project) :
     private val settings = PascalToolchainSettings.getInstance(project)
     private val status = JLabel(" ")
 
+    private val fontSettings = PascalEditorFontSettings.getInstance()
+
     private var executablePath: String = settings.fpcExecutablePath
     private var mode: PascalMode = settings.mode
+    private var useFixedFont: Boolean = fontSettings.useFixedFont
+    private var fontFamily: String = fontSettings.fontFamily
 
     /**
      * The field itself, because "Test toolchain" must test what the user is looking at.
@@ -57,17 +64,38 @@ class PascalToolchainConfigurable(private val project: Project) :
             button(PascalBundle.message("settings.toolchain.test")) { probeInBackground() }
         }
         row { cell(status).align(AlignX.FILL) }
+
+        // The platform has no per-language font, so this is the plugin's own override rather than an
+        // editor setting; it lives here so everything Pascal-specific is on one page.
+        group(PascalBundle.message("settings.editor.group")) {
+            row {
+                checkBox(PascalBundle.message("settings.editor.useFixedFont"))
+                    .bindSelected(::useFixedFont)
+            }
+            row(PascalBundle.message("settings.editor.fontFamily")) {
+                textField().bindText(::fontFamily).align(AlignX.FILL)
+            }.comment(
+                PascalBundle.message(
+                    "settings.editor.fontComment",
+                    PascalEditorFont.PREFERRED.take(3).joinToString(", "),
+                )
+            )
+        }
     }
 
     override fun apply() {
         super.apply()
         settings.fpcExecutablePath = executablePath
         settings.mode = mode
+        fontSettings.useFixedFont = useFixedFont
+        fontSettings.fontFamily = fontFamily.trim()
     }
 
     override fun reset() {
         executablePath = settings.fpcExecutablePath
         mode = settings.mode
+        useFixedFont = fontSettings.useFixedFont
+        fontFamily = fontSettings.fontFamily
         super.reset()
     }
 

@@ -197,6 +197,15 @@
             not created per project; each is parsed by a test, because a skeleton that does not compile
             is worse than no skeleton.
         -->
+        <!--
+            Pascal files are shown in a fixed font (Courier New, or the closest installed substitute).
+            The platform has no per-language font, so the editor gets a bound delegate of the current
+            scheme: every colour and size is inherited and only the family is overridden, leaving the
+            user's scheme untouched. Off with one checkbox.
+        -->
+        <postStartupActivity
+            implementation="com.activemind.intellij.pascal.editor.PascalEditorFontApplier"/>
+
         <newProjectWizard.languageGenerator
             implementation="com.activemind.intellij.pascal.project.PascalNewProjectWizard"/>
 

@@ -7,6 +7,20 @@ All notable, user-visible changes to the Object Pascal plugin. Format based on
 Engineering detail — decisions, verified facts and things deliberately left out — lives in
 `docs/STATUS.md`. This file records only what a user of the plugin would notice.
 
+## [1.2.0] — 2026-07-27
+
+### Added
+
+- **Object Pascal files are shown in a fixed font** — Courier New, or the closest installed substitute:
+  Lucida Console, then Liberation Mono (which is metric-compatible with Courier New by design), then
+  DejaVu Sans Mono, Menlo, Consolas. If none is installed nothing is overridden, rather than naming a
+  font that would silently fall back to something arbitrary.
+
+  The platform has no per-language font, so only the editors of Pascal files are affected: each is given
+  a bound delegate of the current colour scheme that inherits every colour and size and overrides the
+  family alone. Your colour scheme is never modified. Turn it off, or name a different font, under
+  **Settings → Tools → Free Pascal → Editor**.
+
 ## [1.1.0] — 2026-07-27
 
 ### Added
