@@ -146,6 +146,14 @@
             language="Object Pascal"
             implementationClass="com.activemind.intellij.pascal.editor.highlighting.PascalSyntaxHighlighterFactory"/>
 
+        <!--
+            Keywords in bold, as every Pascal editor since Turbo Pascal has shown them. The file states
+            the font type only: the colour keeps coming from the scheme, through a second attribute key
+            the highlighter merges with this one (§8.6 forbids hard-coded colours).
+        -->
+        <additionalTextAttributes scheme="Default" file="colorSchemes/PascalDefault.xml"/>
+        <additionalTextAttributes scheme="Darcula" file="colorSchemes/PascalDarcula.xml"/>
+
         <colorSettingsPage
             implementation="com.activemind.intellij.pascal.editor.colors.PascalColorSettingsPage"/>
 
@@ -205,6 +213,9 @@
         -->
         <postStartupActivity
             implementation="com.activemind.intellij.pascal.editor.PascalEditorFontApplier"/>
+
+        <postStartupActivity
+            implementation="com.activemind.intellij.pascal.project.PascalGeneratedFileOpener"/>
 
         <newProjectWizard.languageGenerator
             implementation="com.activemind.intellij.pascal.project.PascalNewProjectWizard"/>

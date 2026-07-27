@@ -9,7 +9,6 @@ import com.intellij.ide.wizard.NewProjectWizardStep
 import com.intellij.ide.wizard.language.LanguageGeneratorNewProjectWizard
 import com.intellij.openapi.application.WriteAction
 import com.intellij.openapi.diagnostic.logger
-import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VfsUtil
@@ -98,14 +97,21 @@ class PascalNewProjectWizard : LanguageGeneratorNewProjectWizard {
             refreshAndOpen(project, root, main)
         }
 
+        /**
+         * Makes the new files visible and hands the entry point to [PascalGeneratedFileOpener].
+         *
+         * `setupProject` runs while the project is still being created: its window, and therefore its
+         * editor manager, does not exist yet, and asking to open a file there fails with "lateinit
+         * property mainSplitters has not been initialized". Refreshing the VFS is fine at this point;
+         * showing something to the user is not, so that part waits for the project to be open.
+         */
         private fun refreshAndOpen(project: Project, root: Path, main: Path?) {
             WriteAction.runAndWait<RuntimeException> {
                 LocalFileSystem.getInstance().refreshAndFindFileByNioFile(root)?.let {
                     VfsUtil.markDirtyAndRefresh(false, true, true, it)
                 }
             }
-            val file = main?.let { LocalFileSystem.getInstance().refreshAndFindFileByNioFile(it) } ?: return
-            FileEditorManager.getInstance(project).openFile(file, true)
+            PascalPendingFile.getInstance(project).path = main
         }
     }
 }

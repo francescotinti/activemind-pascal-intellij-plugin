@@ -36,6 +36,20 @@ class PascalSyntaxHighlighter : SyntaxHighlighterBase() {
     companion object {
         val KEYWORD: TextAttributesKey =
             TextAttributesKey.createTextAttributesKey("PASCAL_KEYWORD", DefaultLanguageHighlighterColors.KEYWORD)
+
+        /**
+         * The **style** of a keyword, kept apart from its colour so the two can come from different
+         * places (§8.6 forbids hard-coded colours).
+         *
+         * A key contributed through `additionalTextAttributes` *replaces* what it inherits rather than
+         * adding to it: stating a font type alone left keywords bold and colourless. The platform merges
+         * the keys a token maps to, so a second key carrying nothing but the font type adds bold on top
+         * of whatever colour the current scheme gives keywords — including one the user chose.
+         *
+         * It has no fallback on purpose: with one, it would contribute that fallback's colour too.
+         */
+        val KEYWORD_STYLE: TextAttributesKey =
+            TextAttributesKey.createTextAttributesKey("PASCAL_KEYWORD_STYLE")
         val IDENTIFIER: TextAttributesKey =
             TextAttributesKey.createTextAttributesKey("PASCAL_IDENTIFIER", DefaultLanguageHighlighterColors.IDENTIFIER)
         val NUMBER: TextAttributesKey =
@@ -55,7 +69,10 @@ class PascalSyntaxHighlighter : SyntaxHighlighterBase() {
         val BAD_CHARACTER: TextAttributesKey =
             TextAttributesKey.createTextAttributesKey("PASCAL_BAD_CHARACTER", HighlighterColors.BAD_CHARACTER)
 
-        private val KEYWORD_KEYS = arrayOf(KEYWORD)
+        // Both keys apply to a keyword and the platform merges them. They carry disjoint attributes —
+        // one a colour, the other a font type — so they cannot compete and the order is not
+        // load-bearing; swapping them changes nothing, which was checked rather than assumed.
+        private val KEYWORD_KEYS = arrayOf(KEYWORD, KEYWORD_STYLE)
         private val IDENTIFIER_KEYS = arrayOf(IDENTIFIER)
         private val NUMBER_KEYS = arrayOf(NUMBER)
         private val STRING_KEYS = arrayOf(STRING)

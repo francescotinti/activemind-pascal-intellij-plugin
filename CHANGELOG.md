@@ -7,6 +7,20 @@ All notable, user-visible changes to the Object Pascal plugin. Format based on
 Engineering detail — decisions, verified facts and things deliberately left out — lives in
 `docs/STATUS.md`. This file records only what a user of the plugin would notice.
 
+## [1.3.0] — 2026-07-27
+
+### Added
+
+- **Keywords are shown in bold**, as every Pascal editor since Turbo Pascal has. Only the style is
+  contributed: the colour still comes from your colour scheme, including one you edited yourself.
+
+### Fixed
+
+- **Creating a new Object Pascal project reported an unhandled exception** (`lateinit property
+  mainSplitters has not been initialized`). The wizard tried to open the generated program while the
+  project window did not yet exist. The project was still created correctly; the file now opens once
+  the window is up.
+
 ## [1.2.0] — 2026-07-27
 
 ### Added

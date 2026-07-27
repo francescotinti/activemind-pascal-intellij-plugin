@@ -1,0 +1,16 @@
+<!--
+  Keywords in bold, as every Pascal editor since Turbo Pascal has shown them.
+
+  Only the font type is stated. The colour is deliberately absent so it keeps coming from the scheme
+  itself (CLAUDE.md §8.6 forbids hard-coded colours), and a test asserts that it really does survive —
+  a scheme file that names a key can just as easily replace what that key inherited.
+-->
+<scheme name="Darcula" version="142" parent_scheme="Darcula">
+  <attributes>
+    <option name="PASCAL_KEYWORD_STYLE">
+      <value>
+        <option name="FONT_TYPE" value="1"/>
+      </value>
+    </option>
+  </attributes>
+</scheme>
