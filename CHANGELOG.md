@@ -29,7 +29,8 @@ Nothing released yet: `0.1.0-SNAPSHOT` is a development build, installable from
   and members, including across units and through inheritance; `with` statements inject the
   receiver's members into scope; visibility is honoured, so private members are not offered outside
   their type.
-- **Completion** for keywords, local scope, unit-level and imported symbols, and members after `.`.
+- **Completion** for keywords, compiler builtins (`WriteLn`, `Integer`, `Length`, …), local scope,
+  unit-level and imported symbols, and members after `.`.
 - **Quick Documentation** showing the signature, kind, file and any documentation comment above a
   declaration.
 - **Parameter Info** for calls, including overload sets.
@@ -44,6 +45,8 @@ Nothing released yet: `0.1.0-SNAPSHOT` is a development build, installable from
 - **Class, record and type helpers** — `class helper for T`, `record helper for T` and
   `type helper for T` contribute their members to the extended type, with the precedence Free Pascal
   applies: one active helper per type, and a helper hides a same-named member of the type it extends.
+- **Add unit to `uses`**: a quick fix on an unresolved name that offers the units actually declaring it,
+  and writes the import into the right section.
 - **Inspections**: an unresolved name (compiler builtins such as `WriteLn` and `Integer` are known and
   never flagged), a unit listed twice in the same `uses` clause, and a `unit` declaration whose name
   does not match its file — each with a quick fix.

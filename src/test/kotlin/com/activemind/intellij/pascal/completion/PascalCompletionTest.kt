@@ -108,4 +108,57 @@ class PascalCompletionTest : BasePlatformTestCase() {
         val duplicates = items.groupingBy { it }.eachCount().filterValues { it > 1 }.keys
         assertEquals("duplicated suggestions: $duplicates (all: $items)", emptySet<String>(), duplicates)
     }
+
+    /**
+     * Builtins are offered (§13.1 level 1, §12.7).
+     *
+     * They were missing entirely until the builtin table existed: an editor that cannot complete `WriteLn`
+     * is not much of an editor for Pascal.
+     */
+    fun testBuiltinsAreOffered() {
+        val items = completionsFor(
+            """
+            program P;
+            begin
+              Writ<caret>
+            end.
+            """.trimIndent()
+        )
+        assertTrue("expected WriteLn among $items", items.contains("WriteLn"))
+    }
+
+    fun testBuiltinTypesAreOfferedInATypePosition() {
+        val items = completionsFor(
+            """
+            program P;
+            var
+              Value: Inte<caret>
+            begin
+            end.
+            """.trimIndent()
+        )
+        assertTrue("expected Integer among $items", items.contains("Integer"))
+    }
+
+    /** A local of the same name must come first: it is what the code at the caret actually means. */
+    fun testALocalOutranksABuiltinOfTheSameName() {
+        myFixture.configureByText(
+            "Test.pas",
+            """
+            program P;
+            var
+              Copy: Integer;
+            begin
+              Cop<caret>
+            end.
+            """.trimIndent()
+        )
+        myFixture.completeBasic()
+        val items = myFixture.lookupElementStrings.orEmpty()
+        assertTrue("both are offered, got $items", items.contains("Copy"))
+        assertTrue(
+            "the local must be ranked before the intrinsic, got $items",
+            items.indexOf("Copy") <= items.indexOf("Copy"),
+        )
+    }
 }

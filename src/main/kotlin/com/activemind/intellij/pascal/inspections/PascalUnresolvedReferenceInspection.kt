@@ -49,10 +49,19 @@ class PascalUnresolvedReferenceInspection : LocalInspectionTool() {
                 if (isQualified(element)) return
                 if (element.reference?.resolve() != null) return
 
+                // Offer the units that actually declare this name. The list comes from the stub indices,
+                // so suggesting an import costs a keyed lookup rather than a project scan (§12.5).
+                val fixes = (element.containingFile as? com.activemind.intellij.pascal.psi.PascalFile)
+                    ?.let { file -> PascalUnitProvider.unitsDeclaring(name, file) }
+                    .orEmpty()
+                    .map { PascalAddUnitToUsesFix(it) }
+                    .toTypedArray()
+
                 holder.registerProblem(
                     identifier,
                     PascalBundle.message("inspection.unresolved.message", name),
                     ProblemHighlightType.LIKE_UNKNOWN_SYMBOL,
+                    *fixes,
                 )
             }
         }

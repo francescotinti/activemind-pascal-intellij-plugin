@@ -64,6 +64,7 @@ private class PascalCompletionProvider : CompletionProvider<CompletionParameters
         }
 
         addScopeDeclarations(position, result)
+        addBuiltins(result)
         addKeywords(position, result)
     }
 
@@ -115,6 +116,25 @@ private class PascalCompletionProvider : CompletionProvider<CompletionParameters
                     }
             )
             }
+        }
+    }
+
+    /**
+     * Names the compiler provides without any `uses` clause (§12.7, §13.1 level 1).
+     *
+     * Offered after the scope declarations, never before: a local called `Copy` must outrank the intrinsic
+     * of the same name, because the local is what the code at the caret actually means.
+     *
+     * Presented in the canonical Pascal casing rather than the normalised key — `WriteLn`, not `writeln` —
+     * since the key exists for lookup, not for reading.
+     */
+    private fun addBuiltins(result: CompletionResultSet) {
+        com.activemind.intellij.pascal.resolve.PascalBuiltins.presentableNames().forEach { name ->
+            result.addElement(
+                LookupElementBuilder.create(name)
+                    .withTypeText("builtin")
+                    .withCaseSensitivity(false),
+            )
         }
     }
 

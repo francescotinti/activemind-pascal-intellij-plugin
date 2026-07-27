@@ -81,6 +81,38 @@ object PascalBuiltins {
     /** Whether [name] is provided by the compiler itself. Case-insensitive, as Pascal is. */
     fun isBuiltin(name: String): Boolean = name.toPascalKey() in ALL
 
-    /** Every builtin name, for completion. Lower-cased keys; presentation casing is the caller's business. */
+    /** Every builtin name, normalised. */
     fun allNames(): Set<String> = ALL
+
+    /**
+     * The same names in the casing Free Pascal's own documentation uses.
+     *
+     * The sets are stored normalised because that is what lookup needs, but `writeln` in a completion popup
+     * looks like a mistake. Only the names whose conventional casing is not simply lower-case are listed
+     * here; everything else is presented as-is.
+     */
+    fun presentableNames(): List<String> = ALL.map { PRESENTATION[it] ?: it }.sorted()
+
+    private val PRESENTATION: Map<String, String> = mapOf(
+        "writeln" to "WriteLn", "readln" to "ReadLn", "setlength" to "SetLength",
+        "sizeof" to "SizeOf", "upcase" to "UpCase", "lowercase" to "LowerCase",
+        "fillchar" to "FillChar", "getmem" to "GetMem", "freemem" to "FreeMem",
+        "reallocmem" to "ReAllocMem", "filepos" to "FilePos", "filesize" to "FileSize",
+        "blockread" to "BlockRead", "blockwrite" to "BlockWrite",
+        "maxint" to "MaxInt", "maxlongint" to "MaxLongint",
+        "true" to "True", "false" to "False", "result" to "Result", "self" to "Self",
+        "integer" to "Integer", "boolean" to "Boolean", "char" to "Char", "byte" to "Byte",
+        "word" to "Word", "cardinal" to "Cardinal", "longint" to "LongInt", "longword" to "LongWord",
+        "int64" to "Int64", "qword" to "QWord", "shortint" to "ShortInt", "smallint" to "SmallInt",
+        "single" to "Single", "double" to "Double", "extended" to "Extended", "real" to "Real",
+        "currency" to "Currency", "pointer" to "Pointer", "variant" to "Variant",
+        "ansistring" to "AnsiString", "widestring" to "WideString", "unicodestring" to "UnicodeString",
+        "shortstring" to "ShortString", "rawbytestring" to "RawByteString",
+        "widechar" to "WideChar", "ansichar" to "AnsiChar", "tobject" to "TObject", "tclass" to "TClass",
+        "textfile" to "TextFile", "thandle" to "THandle", "sizeint" to "SizeInt",
+        "nativeint" to "NativeInt", "nativeuint" to "NativeUInt", "valreal" to "ValReal",
+        "ptrint" to "PtrInt", "ptruint" to "PtrUInt", "olevariant" to "OleVariant",
+        "bytebool" to "ByteBool", "wordbool" to "WordBool", "longbool" to "LongBool",
+        "pchar" to "PChar", "pansichar" to "PAnsiChar", "pwidechar" to "PWideChar",
+    )
 }

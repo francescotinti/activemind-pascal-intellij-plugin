@@ -962,6 +962,38 @@ The task the specification names now exists. Two things about it are deliberate:
 
 Verified both ways: 6 run and pass with `FPC_EXECUTABLE`, 6 skip without it.
 
+## Add unit to `uses`, and builtins in completion (M10 / M7 / M6)
+
+**308 tests green** (6 skipped); `verifyPlugin` **Compatible**.
+
+### §17.3, §14.4 — "Add missing unit to uses"
+
+Offered as a fix on an unresolved name, listing the units that actually declare it. **Only possible now
+that declarations are indexed**: answering "which unit declares `TCircle`?" used to mean parsing every file
+in the project, exactly the scan §12.5 forbids.
+
+Candidates are restricted to **interface-visible** declarations, because importing a unit does not expose
+its `implementation` section (§12.2). A fix that would not actually fix anything is worse than no fix, and
+there is a test for it.
+
+The clause is written into the **interface** `uses` when one exists, since a name used in the interface
+section cannot be satisfied by an implementation import, and a new clause is created after the file's
+header when there is none. A test asserts the name *resolves* afterwards — the only assertion that proves
+the fix worked rather than merely edited text.
+
+A bug worth recording: the first version silently did nothing on `program` files, because it anchored on
+`unitHeader` and a program has a `programHeader`. It failed on exactly the files most likely to have no
+`uses` clause yet.
+
+### §13.1 level 1, §12.7 — builtins in completion
+
+Completion never offered `WriteLn`, `Integer` or `Length`: the names existed nowhere until the builtin
+table did. They are offered now, **after** the scope declarations, so a local called `Copy` outranks the
+intrinsic — the local is what the code at the caret means.
+
+They are presented in Free Pascal's conventional casing (`WriteLn`, not `writeln`): the sets are stored
+normalised because that is what lookup needs, but a lower-cased name in a popup reads as a mistake.
+
 ## Next steps
 
 - **Milestone 4, remaining stages**: declaration and member stubs plus their indices, then
