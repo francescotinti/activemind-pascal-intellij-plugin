@@ -7,6 +7,16 @@ All notable, user-visible changes to the Object Pascal plugin. Format based on
 Engineering detail — decisions, verified facts and things deliberately left out — lives in
 `docs/STATUS.md`. This file records only what a user of the plugin would notice.
 
+## [1.0.1] — 2026-07-27
+
+### Fixed
+
+- **Settings → Tools → Free Pascal: *Test toolchain* tested the wrong path.** It read the path last
+  saved rather than the one in the field, so on a fresh install — the moment you first use it — it
+  probed an empty string and reported `Not a usable Free Pascal compiler:` with nothing after the
+  colon. It now tests what is in the field, and an empty field says what to enter instead of blaming
+  the compiler.
+
 ## [1.0.0] — 2026-07-27
 
 First release. Distributed as a ZIP for installation from disk; not published to the JetBrains
