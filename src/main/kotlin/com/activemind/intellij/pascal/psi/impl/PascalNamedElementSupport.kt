@@ -26,10 +26,24 @@ internal object PascalNamedElementSupport {
     fun nameIdentifierOf(node: ASTNode): PsiElement? {
         node.findChildByType(PascalTypes.IDENTIFIER)?.psi?.let { return it }
 
+        // A declaration list takes its FIRST name; a qualified name takes its LAST.
+        //
+        // The two rules differ because the parts mean different things: in `A, B: Integer` both names are
+        // declared and the first is simply the primary one, whereas in `TPerson.Describe` the earlier
+        // segments name an OWNER and only the last is declared here.
+        //
+        // First-for-lists also makes the AST agree with the stub, which stores names in document order.
+        // While they disagreed, a field's name depended on whether its file happened to be parsed — the
+        // hardest class of bug to reproduce.
+        node.findChildByType(PascalTypes.IDENTIFIER_LIST)?.let { list ->
+            return list.getChildren(null)
+                .firstOrNull { it.elementType == PascalTypes.IDENTIFIER }
+                ?.psi
+        }
+
         val qualified = node.findChildByType(PascalTypes.QUALIFIED_NAME)
             ?: node.findChildByType(PascalTypes.ROUTINE_HEADING)
                 ?.findChildByType(PascalTypes.QUALIFIED_NAME)
-            ?: node.findChildByType(PascalTypes.IDENTIFIER_LIST)
         return qualified?.getChildren(null)
             ?.lastOrNull { it.elementType == PascalTypes.IDENTIFIER }
             ?.psi

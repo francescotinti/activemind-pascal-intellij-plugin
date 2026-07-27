@@ -55,6 +55,15 @@ enum class PascalVisibility {
          * `member.parent` alone would never see a marker.
          */
         fun of(member: PsiElement): PascalVisibility {
+            // A stub-backed member carries its visibility, because the marker that decides it lives in
+            // the body — which is exactly what the stub exists to avoid loading. Without this the filter
+            // would default everything to PUBLIC and quietly offer private members to importers.
+            (member as? com.intellij.psi.StubBasedPsiElement<*>)?.stub?.let { stub ->
+                if (stub is com.activemind.intellij.pascal.stubs.PascalDeclarationStub<*>) {
+                    return stub.visibility
+                }
+            }
+
             val body = PsiTreeUtil.getParentOfType(
                 member,
                 com.activemind.intellij.pascal.psi.PascalClassType::class.java,

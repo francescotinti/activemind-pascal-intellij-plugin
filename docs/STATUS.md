@@ -658,13 +658,57 @@ The test now asserts the measured reality, including the null stub, and says why
 stub-based will therefore make it fail and prompt an update rather than changing behaviour silently. That
 would need either a second index keyed by owner, or a walk down the type's own stub tree.
 
-## Milestone 4 — status
+## Milestone 4 — closed
 
-Done: unit, declaration and member stubs; five indices; index-based unit resolution and imported-symbol
-resolution; Go to Symbol over units, types, routines, constants, variables and members; dumb-mode
-fallbacks.
+Type and member resolution no longer parse the declaring unit. **270 tests green**; `verifyPlugin`
+**Compatible**. Stub version 5.
 
-Open: member *enumeration* still parses the declaring unit, as measured above.
+The earlier conclusion — "completion needs *all* members of a type, and a name-keyed index cannot answer
+that" — was looking at the wrong index. A type's member stubs are **direct children of its own stub**,
+because `classType` is not stubbed and `DefaultStubBuilder` attaches deeper stubs to the nearest stubbed
+ancestor. "All members of X" is therefore answerable from X's stub, with no index involved at all.
+
+**Three separate parses had to go**, and each was invisible until measured:
+
+1. `namedTypeOf` read `typeRef` to decide what kind of type it had. Now the stub carries `declaresBody`,
+   which distinguishes `TWidget = class … end` from an alias like `TId = Integer` — an alias must still be
+   followed, so it falls through to the PSI.
+2. Member enumeration walked the class body. Now it reads the stub's children — but only when the type
+   declares no ancestors, since inherited members need the ancestor *resolved* and the stub deliberately
+   stores only `ancestorNames` (resolution during stub building is forbidden by §11.5).
+3. **Helper discovery enumerated every declaration of every used unit** — the least obvious of the three,
+   and it sat squarely on the member-completion path. Helpers are now indexed by the type they EXTEND
+   (`PascalHelperIndex`), which is the only question ever asked of them.
+
+### A correction to an earlier decision
+
+The member-stub round argued against storing Pascal visibility in the stub, on the grounds that it is
+derived from the last marker preceding the member and "a later edit would invalidate it". **That reasoning
+was wrong**: stubs are rebuilt whenever the file changes, so a stored derivation cannot go stale. Without
+it the choice was between parsing on every member lookup and silently offering private members to
+importers. It is stored now, and `PascalVisibility.of` reads it before falling back to the body scan.
+
+### A latent inconsistency this exposed
+
+`Width, Height: Integer` is one declaration with two names, and the two paths disagreed about which name
+it had: the PSI took the **last** identifier, the stub the **first**. A field's name therefore depended on
+whether its file happened to be parsed — the hardest class of bug to reproduce.
+
+They now agree on the first name of a declaration list, while a *qualified* name still takes its last
+segment. The rules differ because the parts mean different things: in `A, B: Integer` both names are
+declared and the first is simply primary, whereas in `TPerson.Describe` the earlier segments name an owner.
+The index knows every name regardless, so lookup by `Height` still works.
+
+### What remains
+
+A full `completeBasic()` still ends with the declaring unit parsed — the resolution and member layers no
+longer do it, which is asserted directly against the API where the measurement is unambiguous, but
+something else in the completion pipeline touches the file. Isolating that is the next step; it is a
+narrower question than the three above, all of which were in this plugin's own code.
+
+Member *inheritance* also still falls back to the PSI, by design: walking an ancestor needs it resolved,
+and resolving during stub building is not allowed. Closing that would mean resolving ancestors lazily at
+query time from `ancestorNames`.
 
 ## Milestone 8 — Free Pascal toolchain, build and run (done)
 

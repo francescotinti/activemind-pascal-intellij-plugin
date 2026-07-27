@@ -97,6 +97,9 @@ object PascalImportedSymbols {
         }.asSequence()
     }
 
+    /** Virtual files of the used units, for callers that need to scope an index query. */
+    fun usedUnitFilesFor(file: PascalFile): Collection<VirtualFile> = usedUnitVirtualFiles(file)
+
     /** Virtual files of the used units, resolved through the uses-item references. */
     private fun usedUnitVirtualFiles(file: PascalFile): Collection<VirtualFile> =
         CachedValuesManager.getCachedValue(file) {

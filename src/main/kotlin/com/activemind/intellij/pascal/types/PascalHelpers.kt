@@ -52,10 +52,22 @@ object PascalHelpers {
      * helpers for the same class makes only the last one usable, and a call into the earlier one
      * fails to compile. Merging them would make the IDE offer members the compiler rejects.
      */
-    fun activeHelperBodyFor(target: PascalTypeDecl, context: PsiElement): PsiElement? =
-        candidatesVisibleFrom(context)
+    fun activeHelperBodyFor(target: PascalTypeDecl, context: PsiElement): PsiElement? {
+        val name = target.name
+        if (name != null) {
+            indexedHelperBodies(name.toPascalKey(), context)?.let { bodies ->
+                // The index matches by NAME, so confirm identity before accepting — a same-named type in
+                // another unit must not capture the helper.
+                return bodies.firstOrNull { body ->
+                    val extended = helperSuffixOf(body)?.typeRef?.simpleType?.reference?.resolve()
+                    extended == null || (extended as? PascalTypeDecl)?.isEquivalentTo(target) == true
+                }
+            }
+        }
+        return candidatesVisibleFrom(context)
             .lastOrNull { it.extendedDeclaration?.isEquivalentTo(target) == true }
             ?.body
+    }
 
     /**
      * The active helper for a type with no declaration of its own — a primitive such as `Integer`,
@@ -64,6 +76,7 @@ object PascalHelpers {
     fun activeHelperBodyForBuiltin(name: String, context: PsiElement): PsiElement? {
         val key = name.toPascalKey()
         if (key.isEmpty()) return null
+        indexedHelperBodies(key, context)?.let { return it.firstOrNull() }
         return candidatesVisibleFrom(context)
             .lastOrNull { it.extendedDeclaration == null && it.extendedNameKey == key }
             ?.body
@@ -71,6 +84,44 @@ object PascalHelpers {
 
     /** True when this class/record body is itself a helper declaration. */
     fun isHelperBody(body: PsiElement): Boolean = helperSuffixOf(body) != null
+
+    /**
+     * Helpers extending [targetKey], found through the index rather than by enumeration.
+     *
+     * Scope is the current file plus the used units — a helper only applies where its declaration is
+     * visible (§12.5) — and the ordering rule is preserved: a helper declared here outranks an imported
+     * one, and among equals the last declared wins (verified against fpc 3.2.3: only the last helper for
+     * a type is in effect).
+     *
+     * Returns null when the index cannot serve the query, so the caller falls back to the PSI walk.
+     */
+    private fun indexedHelperBodies(targetKey: String, context: PsiElement): List<PsiElement>? {
+        val file = context.containingFile as? PascalFile ?: return null
+        val project = file.project
+        if (com.intellij.openapi.project.DumbService.isDumb(project)) return null
+
+        val ownFile = file.virtualFile ?: return null
+        val visibleFiles = (listOf(ownFile) + PascalImportedSymbols.usedUnitFilesFor(file)).distinct()
+        val scope = com.intellij.psi.search.GlobalSearchScope.filesScope(project, visibleFiles)
+
+        val declarations = com.intellij.psi.stubs.StubIndex.getElements(
+            com.activemind.intellij.pascal.index.PascalHelperIndex.KEY,
+            targetKey,
+            project,
+            scope,
+            PascalTypeDecl::class.java,
+        ).toList()
+
+        // Local beats imported; within a group the later declaration wins.
+        val (local, imported) = declarations.partition { it.containingFile?.virtualFile == ownFile }
+        val winner = local.lastOrNull() ?: imported.lastOrNull() ?: return emptyList()
+        return listOfNotNull(bodyOf(winner))
+    }
+
+    private fun bodyOf(declaration: PascalTypeDecl): PsiElement? {
+        val typeRef = declaration.typeRef ?: return null
+        return typeRef.classType ?: typeRef.recordType ?: typeRef.typeHelperType
+    }
 
     private fun candidatesVisibleFrom(context: PsiElement): List<Candidate> {
         val file = context.containingFile as? PascalFile ?: return emptyList()

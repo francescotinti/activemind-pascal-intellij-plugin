@@ -111,6 +111,12 @@ object PascalTypeInference {
     fun namedTypeOf(declaration: PascalTypeDecl, depth: Int = 0): PascalType {
         if (depth > MAX_ALIAS_DEPTH) return PascalType.Unknown // guards against cyclic aliases
 
+        // Answer from the stub when it can be trusted to be complete: the declaration carries its own
+        // body and inherits nothing, so its members are exactly the stub's children. Reading `typeRef`
+        // below would load the file's AST, which is the parse this whole layer exists to avoid.
+        // An alias must still be followed, and ancestors must still be walked, so both fall through.
+        namedTypeFromStub(declaration)?.let { return it }
+
         val typeRef = declaration.typeRef ?: return PascalType.Unknown
         val body = typeRef.classType ?: typeRef.recordType
         if (body != null) {
@@ -124,6 +130,13 @@ object PascalTypeInference {
             (simple.reference?.resolve() as? PascalTypeDecl)?.let { namedTypeOf(it, depth + 1) }
         }
         return aliased ?: PascalType.Named(declaration.name ?: "?", declaration, null)
+    }
+
+    private fun namedTypeFromStub(declaration: PascalTypeDecl): PascalType? {
+        val stub = (declaration as? com.intellij.psi.StubBasedPsiElement<*>)?.stub
+            as? com.activemind.intellij.pascal.stubs.PascalDeclarationStub<*> ?: return null
+        if (!stub.declaresBody || stub.ancestorNames.isNotEmpty()) return null
+        return PascalType.Named(stub.names.firstOrNull() ?: declaration.name ?: "?", declaration, null)
     }
 
     private const val MAX_ALIAS_DEPTH = 20

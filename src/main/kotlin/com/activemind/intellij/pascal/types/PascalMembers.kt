@@ -8,7 +8,9 @@ import com.activemind.intellij.pascal.psi.PascalRoutineDecl
 import com.activemind.intellij.pascal.psi.PascalTypeDecl
 import com.activemind.intellij.pascal.psi.PascalTypes
 import com.activemind.intellij.pascal.psi.impl.PascalAncestorRefMixin
+import com.activemind.intellij.pascal.stubs.PascalDeclarationStub
 import com.activemind.intellij.pascal.util.toPascalKey
+import com.intellij.psi.StubBasedPsiElement
 import com.intellij.psi.PsiElement
 import com.intellij.psi.util.PsiTreeUtil
 
@@ -31,7 +33,8 @@ object PascalMembers {
      */
     fun membersOf(type: PascalType, context: PsiElement): List<PascalNamedElement> = when (type) {
         is PascalType.Named ->
-            type.body?.let { collectMembers(it, mutableSetOf(), context) }
+            membersFromStub(type, context)
+                ?: type.body?.let { collectMembers(it, mutableSetOf(), context) }
                 ?: helperMembersOf(helpersOnDeclaration(type, context))
 
         // A specialization shares the generic's member declarations; only their TYPES differ, and
@@ -76,6 +79,32 @@ object PascalMembers {
     fun findAccessibleMember(type: PascalType, name: String, accessSite: PsiElement): PascalNamedElement? {
         val key = name.toPascalKey()
         return accessibleMembersOf(type, accessSite).firstOrNull { it.name?.toPascalKey() == key }
+    }
+
+    /**
+     * Members read straight from the type's stub, or null when that cannot answer.
+     *
+     * The enabling fact is that `classType` is not stubbed, so a type's field, property and method stubs
+     * are DIRECT children of its `typeDecl` stub — the whole member list is available without loading
+     * the body.
+     *
+     * Two conditions must hold, or this returns null and the PSI path takes over:
+     *  - the declaration is stub-backed, i.e. its file has not been parsed (an open file has no stub, and
+     *    walking its PSI costs nothing since the AST is already there);
+     *  - the type declares no ancestors. Inherited members need the ancestor resolved, which needs its
+     *    declaration, and the stub deliberately stores only names — resolving during stub building is
+     *    forbidden by §11.5.
+     *
+     * Helper members are still added on top: a helper can be declared in the current file, which is
+     * parsed anyway.
+     */
+    private fun membersFromStub(type: PascalType.Named, context: PsiElement): List<PascalNamedElement>? {
+        val declaration = type.declaration as? PascalTypeDecl ?: return null
+        val stub = (declaration as? StubBasedPsiElement<*>)?.stub as? PascalDeclarationStub<*> ?: return null
+        if (stub.ancestorNames.isNotEmpty()) return null
+
+        val declared = stub.childrenStubs.mapNotNull { it.psi as? PascalNamedElement }
+        return helperMembersOf(helpersOnDeclaration(type, context)) + declared
     }
 
     /** The underlying generic of a specialization, or the type itself. */

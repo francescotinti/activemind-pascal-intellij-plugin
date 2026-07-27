@@ -104,3 +104,20 @@ class PascalMemberIndex : StringStubIndexExtension<PsiElement>() {
         val KEY: StubIndexKey<String, PsiElement> = StubIndexKey.createIndexKey("pascal.member.name")
     }
 }
+
+/**
+ * Helpers, keyed on the normalised name of the type they EXTEND — not on their own name.
+ *
+ * "Which helper applies to TBar?" is the only question ever asked of helpers, and answering it by
+ * enumerating every declaration of every used unit was a full PSI walk sitting on the member-completion
+ * path. Keying the index by target turns it into a lookup.
+ */
+class PascalHelperIndex : StringStubIndexExtension<PascalTypeDecl>() {
+    override fun getKey(): StubIndexKey<String, PascalTypeDecl> = KEY
+    override fun getVersion(): Int = 1
+
+    companion object {
+        val KEY: StubIndexKey<String, PascalTypeDecl> =
+            StubIndexKey.createIndexKey("pascal.helper.target")
+    }
+}

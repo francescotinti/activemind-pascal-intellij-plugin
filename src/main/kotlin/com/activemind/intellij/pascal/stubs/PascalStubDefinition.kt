@@ -1,6 +1,7 @@
 package com.activemind.intellij.pascal.stubs
 
 import com.activemind.intellij.pascal.index.PascalConstantIndex
+import com.activemind.intellij.pascal.index.PascalHelperIndex
 import com.activemind.intellij.pascal.index.PascalMemberIndex
 import com.activemind.intellij.pascal.index.PascalDeclarationVisibility
 import com.activemind.intellij.pascal.index.PascalRoutineIndex
@@ -62,7 +63,7 @@ class PascalStubDefinition : LanguageStubDefinition {
      * Increment on ANY change to what is serialized or indexed — the field set, the key set, the
      * order. A stale index that is silently accepted resolves names to the wrong files.
      */
-    override val stubVersion: Int get() = 3
+    override val stubVersion: Int get() = 5
 
     override val builder: StubBuilder get() = PascalStubBuilder()
 }
@@ -153,6 +154,40 @@ class PascalStubBuilder : DefaultStubBuilder() {
 }
 
 /**
+ * Ancestor names written in a type's heritage clause, or empty.
+ *
+ * Only the NAMES: resolving them would mean resolution during stub building, which §11.5 forbids. They
+ * exist so member enumeration can distinguish "this type inherits nothing, so its stub children are all
+ * of it" from "ancestors must be walked", which still needs the PSI.
+ */
+private fun ancestorNamesOf(psi: com.intellij.psi.PsiElement): List<String> {
+    val typeDecl = psi as? com.activemind.intellij.pascal.psi.PascalTypeDecl ?: return emptyList()
+    val classType = typeDecl.typeRef?.classType ?: return emptyList()
+    val heritage = classType.classHeritage ?: classType.helperSuffix?.classHeritage ?: return emptyList()
+    return heritage.ancestorRefList.map { it.text.trim() }
+}
+
+/** The type a helper extends (`class helper for TBar` -> "TBar"), or null when this is not a helper. */
+private fun helperTargetNameOf(psi: com.intellij.psi.PsiElement): String? {
+    val typeRef = (psi as? com.activemind.intellij.pascal.psi.PascalTypeDecl)?.typeRef ?: return null
+    val body: com.intellij.psi.PsiElement =
+        typeRef.classType ?: typeRef.recordType ?: typeRef.typeHelperType ?: return null
+    val suffix = when (body) {
+        is com.activemind.intellij.pascal.psi.PascalClassType -> body.helperSuffix
+        is com.activemind.intellij.pascal.psi.PascalRecordType -> body.helperSuffix
+        is com.activemind.intellij.pascal.psi.PascalTypeHelperType -> body.helperSuffix
+        else -> null
+    } ?: return null
+    return suffix.typeRef?.text?.trim()?.substringAfterLast('.')
+}
+
+/** True when the declaration is `X = class/record/… end` rather than an alias to another type. */
+private fun declaresBodyOf(psi: com.intellij.psi.PsiElement): Boolean {
+    val typeRef = (psi as? com.activemind.intellij.pascal.psi.PascalTypeDecl)?.typeRef ?: return false
+    return typeRef.classType != null || typeRef.recordType != null || typeRef.typeHelperType != null
+}
+
+/**
  * Shared serialization for top-level declaration stubs.
  *
  * They differ only in PSI type, element type, external id and target index, so the format lives in one
@@ -167,26 +202,62 @@ abstract class PascalDeclarationStubFactory<S : PascalDeclarationStub<P>, P : co
     private val elementType: IElementType,
 ) : StubSerializingElementFactory<S, P> {
 
-    protected abstract fun create(parent: StubElement<*>?, names: List<String>, visible: Boolean): S
+    protected abstract fun create(
+        parent: StubElement<*>?,
+        names: List<String>,
+        visible: Boolean,
+        visibility: com.activemind.intellij.pascal.types.PascalVisibility,
+        ancestorNames: List<String>,
+        declaresBody: Boolean,
+        helperTargetName: String?,
+    ): S
 
     protected abstract fun indexKeys(): List<StubIndexKey<String, out com.intellij.psi.PsiElement>>
 
     override fun getExternalId(): String = externalId
 
-    override fun createStub(psi: P, parentStub: StubElement<*>?): S =
-        create(parentStub, namesOf(psi), PascalDeclarationVisibility.computeFromPsi(psi))
+    override fun createStub(psi: P, parentStub: StubElement<*>?): S = create(
+        parentStub,
+        namesOf(psi),
+        PascalDeclarationVisibility.computeFromPsi(psi),
+        // Computed here, where the body is loaded anyway because the file is being parsed to build
+        // stubs in the first place — so this costs nothing and saves a parse per lookup later.
+        com.activemind.intellij.pascal.types.PascalVisibility.of(psi),
+        ancestorNamesOf(psi),
+        declaresBodyOf(psi),
+        helperTargetNameOf(psi),
+    )
 
     override fun serialize(stub: S, dataStream: StubOutputStream) {
         dataStream.writeVarInt(stub.names.size)
         stub.names.forEach { dataStream.writeName(it) }
         dataStream.writeBoolean(stub.interfaceVisible)
+        dataStream.writeVarInt(stub.visibility.ordinal)
+        dataStream.writeVarInt(stub.ancestorNames.size)
+        stub.ancestorNames.forEach { dataStream.writeName(it) }
+        dataStream.writeBoolean(stub.declaresBody)
+        dataStream.writeName(stub.helperTargetName)
     }
 
     override fun deserialize(dataStream: StubInputStream, parentStub: StubElement<*>?): S {
         val count = dataStream.readVarInt()
         val names = ArrayList<String>(count)
         repeat(count) { dataStream.readNameString()?.let(names::add) }
-        return create(parentStub, names, dataStream.readBoolean())
+        val interfaceVisible = dataStream.readBoolean()
+        val visibilityOrdinal = dataStream.readVarInt()
+        val ancestorCount = dataStream.readVarInt()
+        val ancestors = ArrayList<String>(ancestorCount)
+        repeat(ancestorCount) { dataStream.readNameString()?.let(ancestors::add) }
+        return create(
+            parentStub,
+            names,
+            interfaceVisible,
+            com.activemind.intellij.pascal.types.PascalVisibility.entries
+                .getOrElse(visibilityOrdinal) { com.activemind.intellij.pascal.types.PascalVisibility.PUBLIC },
+            ancestors,
+            dataStream.readBoolean(),
+            dataStream.readNameString(),
+        )
     }
 
     /**
@@ -194,6 +265,10 @@ abstract class PascalDeclarationStubFactory<S : PascalDeclarationStub<P>, P : co
      * importers filter on it, so Go to Symbol can still reach a private declaration (§12.2 is about
      * what an IMPORTER sees, not about what exists).
      */
+    /** Extra occurrences that are not keyed on the declaration's own name. */
+    protected open fun extraKeys(stub: S): List<Pair<StubIndexKey<String, out com.intellij.psi.PsiElement>, String>> =
+        emptyList()
+
     @Suppress("UNCHECKED_CAST")
     override fun indexStub(stub: S, sink: IndexSink) {
         val keys = indexKeys()
@@ -201,22 +276,42 @@ abstract class PascalDeclarationStubFactory<S : PascalDeclarationStub<P>, P : co
             val key = name.toPascalKey()
             keys.forEach { sink.occurrence(it as StubIndexKey<String, com.intellij.psi.PsiElement>, key) }
         }
+        extraKeys(stub).forEach { (indexKey, key) ->
+            sink.occurrence(indexKey as StubIndexKey<String, com.intellij.psi.PsiElement>, key)
+        }
     }
 }
 
 object PascalTypeDeclStubFactory :
     PascalDeclarationStubFactory<PascalTypeDeclStubImpl, PascalTypeDecl>("pascal.typeDecl", PascalTypes.TYPE_DECL) {
-    override fun create(parent: StubElement<*>?, names: List<String>, visible: Boolean) =
-        PascalTypeDeclStubImpl(parent, names, visible)
+    override fun create(
+        parent: StubElement<*>?,
+        names: List<String>,
+        visible: Boolean,
+        visibility: com.activemind.intellij.pascal.types.PascalVisibility,
+        ancestorNames: List<String>,
+        declaresBody: Boolean,
+        helperTargetName: String?,
+    ) = PascalTypeDeclStubImpl(parent, names, visible, visibility, ancestorNames, declaresBody, helperTargetName)
     override fun indexKeys() = listOf(PascalTypeIndex.KEY)
+
+    override fun extraKeys(stub: PascalTypeDeclStubImpl) =
+        stub.helperTargetName?.let { listOf(PascalHelperIndex.KEY to it.toPascalKey()) }.orEmpty()
     override fun createPsi(stub: PascalTypeDeclStubImpl): PascalTypeDecl =
         PascalTypeDeclImpl(stub, PascalTypes.TYPE_DECL)
 }
 
 object PascalRoutineDeclStubFactory :
     PascalDeclarationStubFactory<PascalRoutineDeclStubImpl, PascalRoutineDecl>("pascal.routineDecl", PascalTypes.ROUTINE_DECL) {
-    override fun create(parent: StubElement<*>?, names: List<String>, visible: Boolean) =
-        PascalRoutineDeclStubImpl(parent, names, visible)
+    override fun create(
+        parent: StubElement<*>?,
+        names: List<String>,
+        visible: Boolean,
+        visibility: com.activemind.intellij.pascal.types.PascalVisibility,
+        ancestorNames: List<String>,
+        declaresBody: Boolean,
+        helperTargetName: String?,
+    ) = PascalRoutineDeclStubImpl(parent, names, visible, visibility, ancestorNames, declaresBody, helperTargetName)
     // Both indices: a routine inside a class body is a routine AND a member, and which one a caller
     // reaches for depends on whether it is resolving `Something.Method` or a bare name.
     override fun indexKeys() = listOf(PascalRoutineIndex.KEY, PascalMemberIndex.KEY)
@@ -226,8 +321,15 @@ object PascalRoutineDeclStubFactory :
 
 object PascalConstDeclStubFactory :
     PascalDeclarationStubFactory<PascalConstDeclStubImpl, PascalConstDecl>("pascal.constDecl", PascalTypes.CONST_DECL) {
-    override fun create(parent: StubElement<*>?, names: List<String>, visible: Boolean) =
-        PascalConstDeclStubImpl(parent, names, visible)
+    override fun create(
+        parent: StubElement<*>?,
+        names: List<String>,
+        visible: Boolean,
+        visibility: com.activemind.intellij.pascal.types.PascalVisibility,
+        ancestorNames: List<String>,
+        declaresBody: Boolean,
+        helperTargetName: String?,
+    ) = PascalConstDeclStubImpl(parent, names, visible, visibility, ancestorNames, declaresBody, helperTargetName)
     override fun indexKeys() = listOf(PascalConstantIndex.KEY)
     override fun createPsi(stub: PascalConstDeclStubImpl): PascalConstDecl =
         PascalConstDeclImpl(stub, PascalTypes.CONST_DECL)
@@ -235,8 +337,15 @@ object PascalConstDeclStubFactory :
 
 object PascalVarDeclStubFactory :
     PascalDeclarationStubFactory<PascalVarDeclStubImpl, PascalVarDecl>("pascal.varDecl", PascalTypes.VAR_DECL) {
-    override fun create(parent: StubElement<*>?, names: List<String>, visible: Boolean) =
-        PascalVarDeclStubImpl(parent, names, visible)
+    override fun create(
+        parent: StubElement<*>?,
+        names: List<String>,
+        visible: Boolean,
+        visibility: com.activemind.intellij.pascal.types.PascalVisibility,
+        ancestorNames: List<String>,
+        declaresBody: Boolean,
+        helperTargetName: String?,
+    ) = PascalVarDeclStubImpl(parent, names, visible, visibility, ancestorNames, declaresBody, helperTargetName)
     override fun indexKeys() = listOf(PascalConstantIndex.KEY)
     override fun createPsi(stub: PascalVarDeclStubImpl): PascalVarDecl =
         PascalVarDeclImpl(stub, PascalTypes.VAR_DECL)
@@ -244,8 +353,15 @@ object PascalVarDeclStubFactory :
 
 object PascalFieldDeclStubFactory :
     PascalDeclarationStubFactory<PascalFieldDeclStubImpl, PascalFieldDecl>("pascal.fieldDecl", PascalTypes.FIELD_DECL) {
-    override fun create(parent: StubElement<*>?, names: List<String>, visible: Boolean) =
-        PascalFieldDeclStubImpl(parent, names, visible)
+    override fun create(
+        parent: StubElement<*>?,
+        names: List<String>,
+        visible: Boolean,
+        visibility: com.activemind.intellij.pascal.types.PascalVisibility,
+        ancestorNames: List<String>,
+        declaresBody: Boolean,
+        helperTargetName: String?,
+    ) = PascalFieldDeclStubImpl(parent, names, visible, visibility, ancestorNames, declaresBody, helperTargetName)
     override fun indexKeys() = listOf(PascalMemberIndex.KEY)
     override fun createPsi(stub: PascalFieldDeclStubImpl): PascalFieldDecl =
         PascalFieldDeclImpl(stub, PascalTypes.FIELD_DECL)
@@ -253,8 +369,15 @@ object PascalFieldDeclStubFactory :
 
 object PascalPropertyDeclStubFactory :
     PascalDeclarationStubFactory<PascalPropertyDeclStubImpl, PascalPropertyDecl>("pascal.propertyDecl", PascalTypes.PROPERTY_DECL) {
-    override fun create(parent: StubElement<*>?, names: List<String>, visible: Boolean) =
-        PascalPropertyDeclStubImpl(parent, names, visible)
+    override fun create(
+        parent: StubElement<*>?,
+        names: List<String>,
+        visible: Boolean,
+        visibility: com.activemind.intellij.pascal.types.PascalVisibility,
+        ancestorNames: List<String>,
+        declaresBody: Boolean,
+        helperTargetName: String?,
+    ) = PascalPropertyDeclStubImpl(parent, names, visible, visibility, ancestorNames, declaresBody, helperTargetName)
     override fun indexKeys() = listOf(PascalMemberIndex.KEY)
     override fun createPsi(stub: PascalPropertyDeclStubImpl): PascalPropertyDecl =
         PascalPropertyDeclImpl(stub, PascalTypes.PROPERTY_DECL)
@@ -262,8 +385,15 @@ object PascalPropertyDeclStubFactory :
 
 object PascalEnumMemberStubFactory :
     PascalDeclarationStubFactory<PascalEnumMemberStubImpl, PascalEnumMember>("pascal.enumMember", PascalTypes.ENUM_MEMBER) {
-    override fun create(parent: StubElement<*>?, names: List<String>, visible: Boolean) =
-        PascalEnumMemberStubImpl(parent, names, visible)
+    override fun create(
+        parent: StubElement<*>?,
+        names: List<String>,
+        visible: Boolean,
+        visibility: com.activemind.intellij.pascal.types.PascalVisibility,
+        ancestorNames: List<String>,
+        declaresBody: Boolean,
+        helperTargetName: String?,
+    ) = PascalEnumMemberStubImpl(parent, names, visible, visibility, ancestorNames, declaresBody, helperTargetName)
     override fun indexKeys() = listOf(PascalMemberIndex.KEY)
     override fun createPsi(stub: PascalEnumMemberStubImpl): PascalEnumMember =
         PascalEnumMemberImpl(stub, PascalTypes.ENUM_MEMBER)
