@@ -55,6 +55,70 @@ public class PascalParserUtil extends GeneratedParserUtilBase {
         return true;
     }
 
+    /**
+     * Zero-width guard: does the routine whose header was just parsed actually have a body?
+     *
+     * Without it, `routineBody` — which begins with `declaration*` — is attempted for EVERY routine,
+     * including the body-less ones that fill an `interface` section. Each attempt swallows the following
+     * declarations, fails to find `begin`, and backtracks; the next attempt repeats it one declaration
+     * further along. **Thirty** body-less declarations in one interface section were enough to hang the
+     * parser outright — and because the generated recursion guards are never reached, a
+     * `ProgressIndicator` cannot cancel it, so in the IDE that is a frozen editor rather than a slow one.
+     * Found by running the parser over the Free Pascal RTL.
+     *
+     * Two steps, cheapest first:
+     *
+     *  1. If the very next token opens a body or a local declaration section, the answer is yes — a
+     *     body-less declaration is never followed by `var`, since only a routine with a body has locals.
+     *  2. Otherwise scan ahead for `begin`/`asm`, stopping at `implementation` or end of file. This is
+     *     what separates the two cases that look identical at one token of lookahead: inside an
+     *     `interface` section there is no `begin` at all before `implementation`, while a routine with a
+     *     nested routine before its body does have one.
+     *
+     * Running out of window answers "no", which is the safe direction: the routine is parsed as a
+     * declaration, and a body that really was there becomes a local error rather than a hang.
+     */
+    public static boolean routineHasBody(PsiBuilder builder, int level) {
+        IElementType next = builder.lookAhead(0);
+        if (next == PascalTypes.BEGIN || next == PascalTypes.ASM || startsLocalSection(next)) {
+            return true;
+        }
+
+        for (int at = 0; at < MAX_BODY_LOOKAHEAD; at++) {
+            IElementType token = builder.lookAhead(at);
+            if (token == null || token == PascalTypes.IMPLEMENTATION) {
+                return false;
+            }
+            if (token == PascalTypes.BEGIN || token == PascalTypes.ASM) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean startsLocalSection(IElementType token) {
+        return token == PascalTypes.VAR
+                || token == PascalTypes.CONST
+                || token == PascalTypes.TYPE
+                || token == PascalTypes.LABEL
+                || token == PascalTypes.RESOURCESTRING
+                || token == PascalTypes.THREADVAR;
+    }
+
+    /**
+     * How far to look for a `begin`.
+     *
+     * Small on purpose. The window only has to span the *header* of a nested routine — its own `begin`
+     * follows within a few dozen tokens — because every other shape of body is already answered by the
+     * one-token check above.
+     *
+     * A larger window is not free: the scan runs once per routine, so a window proportional to the
+     * section would make the guard itself quadratic. At 2 000 tokens, 800 declarations took 1 967 ms and
+     * the per-declaration cost was still climbing; the point of a guard is to remove a cost, not relocate
+     * it.
+     */
+    private static final int MAX_BODY_LOOKAHEAD = 64;
+
     /** Longest plausible type-argument list, in tokens. A runaway scan must never be possible. */
     private static final int MAX_LOOKAHEAD = 48;
 

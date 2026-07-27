@@ -248,4 +248,61 @@ class PascalRemainingConstructsTest : BasePlatformTestCase() {
         end.
         """.trimIndent()
     )
+
+    /**
+     * A long interface section must parse in reasonable time — the worst defect the corpus found.
+     *
+     * `routineBody` begins with `declaration*`, so before the guard it was attempted for every body-less
+     * routine: each attempt swallowed the following declarations, failed to find `begin`, and backtracked,
+     * and the next attempt repeated it one declaration further along. **Thirty** declarations were enough
+     * to hang the parser indefinitely — and because the generated recursion guards were never reached, a
+     * `ProgressIndicator` could not cancel it. In the IDE that is a frozen editor, not a slow one.
+     *
+     * Nearly every real unit has more than thirty declarations in its interface, so this was reachable by
+     * simply opening ordinary Pascal code. It was invisible here because every fixture used a handful.
+     */
+    fun testALongInterfaceSectionParsesInReasonableTime() {
+        val declarations = (1..300).joinToString("\n") {
+            "function Routine$it(const A: Integer; var B: Integer): Boolean;"
+        }
+        val startedAt = System.nanoTime()
+        assertParses(
+            """
+            unit Wide;
+            interface
+            $declarations
+            implementation
+            end.
+            """.trimIndent()
+        )
+        val millis = (System.nanoTime() - startedAt) / 1_000_000
+        assertTrue("300 interface declarations took ${millis}ms; the body guard has regressed", millis < 10_000)
+    }
+
+    /** The guard must not cost routines their bodies: locals, nested routines and plain bodies all parse. */
+    fun testRoutineBodiesAreStillRecognised() = assertParses(
+        """
+        unit Bodies;
+        interface
+        procedure Declared;
+        implementation
+        procedure Declared;
+        begin
+        end;
+        procedure WithLocals;
+        var
+          Counter: Integer;
+        begin
+          Counter := 1;
+        end;
+        procedure WithNested;
+          procedure Inner;
+          begin
+          end;
+        begin
+          Inner;
+        end;
+        end.
+        """.trimIndent()
+    )
 }

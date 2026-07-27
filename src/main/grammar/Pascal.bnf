@@ -218,7 +218,7 @@ private routineKind ::= PROCEDURE | FUNCTION | CONSTRUCTOR | DESTRUCTOR | OPERAT
 
 routineDirective ::= (FORWARD | INLINE | IDENTIFIER) ';'
 
-private routineBody ::= declaration* block ';'?
+private routineBody ::= <<routineHasBody>> declaration* block ';'?
 
 parameterList ::= '(' (parameter (';' parameter)*)? ')' { pin=1 }
 parameter ::= parameterModifier? identifierList (':' typeRef)? ('=' expr)?

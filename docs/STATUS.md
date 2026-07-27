@@ -1266,7 +1266,7 @@ parses in 9 seconds.
 Both fixes carry a correctness test *and* a cost guard (300 forward declarations, 256 aggregates, with a
 time bound), because a fix that is correct but still quadratic solves nothing here.
 
-### The open finding, which matters more than the baseline
+### RESOLVED: the open finding was a parser hang reachable from ordinary code
 
 `rtl/darwin/console.pp` (3 475 lines, a C header conversion) stalls the parser — and **a 20-second
 watchdog does not interrupt it**. The run sat on that one file for ~290 seconds despite an active
@@ -1277,8 +1277,51 @@ so a parse that ignores cancellation is not merely slow: it is somewhere those g
 lexer loop, or a construct that spins without recursing. **In the IDE that is a frozen editor**, which is
 a more serious defect than any number of error elements.
 
-Next step is to bisect that file: halve it, parse each half, repeat. The harness now names the file it is
-working on (`build/reports/corpus/current.txt`) before parsing it, so the bisect is mechanical.
+The bisect was mechanical once the harness named its own position: prefixes of the file every 100 lines,
+then every 10, narrowed it to ten lines that turned out to contain nothing special — just more function
+declarations, identical in shape to the ones before. The cause was therefore not a construct but
+**accumulation**, and a synthetic reproduction pinned it exactly: **thirty body-less function declarations
+in an interface section are enough to hang the parser**.
+
+`routineBody` begins with `declaration*`, so it was attempted for every routine, including the body-less
+ones that fill an interface section. Each attempt swallowed the following declarations, failed to find
+`begin`, and backtracked; the next attempt repeated it one declaration further along.
+
+**This was reachable by opening ordinary Pascal code** — nearly every real unit declares more than thirty
+routines in its interface. It stayed invisible because every fixture in the suite used a handful.
+
+The fix is a zero-width guard, `routineHasBody`, in two steps: if the next token opens a body or a local
+declaration section the answer is yes — a body-less declaration is never followed by `var` — and otherwise
+a short bounded scan for `begin`/`asm`, stopping at `implementation`. That last step is what separates the
+two shapes that look identical at one token: an interface section has no `begin` at all before
+`implementation`, while a routine whose nested routine precedes its body does.
+
+Running out of window answers "no", which is the safe direction: a body that really was there becomes a
+local error rather than a hang.
+
+Measured after the fix: 800 declarations parse in 1 978 ms with zero errors, where 30 used to hang
+indefinitely. A residual superlinear term remains — 0.67 ms per declaration at 100, 2.46 at 800 — and it is
+**not** the guard's scan: shrinking that window from 2 000 tokens to 64 changed nothing. Worth chasing, but
+2 seconds for 800 declarations is a slow file, not a frozen editor.
+
+### Corpus baseline (2026-07-27)
+
+The run that could not finish now takes **35 seconds**.
+
+| | |
+|---|---|
+| Files | 1 636 (3 skipped, over 20 000 lines) |
+| Lines | 738 697 |
+| **Exceptions or hangs** | **0** — the one hard guarantee (§8.4, §9.10) |
+| Clean parses | 524 (**32.0%**) |
+| Error elements | 135 081 |
+| Slowest file | `nwserv.pp`, 13.4 s |
+
+`CLEAN_SHARE_FLOOR` is set to 0.28, just under the observed figure. Two triage queues are written for
+every run — worst by error count, and slowest — because *slow* and *wrong* need different fixes.
+
+32% is a starting point, not a result. The next rounds take the worst files from the report, reduce each
+to a minimal fixture, verify the construct with fpc, fix, and raise the floor.
 
 ### What this exercise cost, and why
 

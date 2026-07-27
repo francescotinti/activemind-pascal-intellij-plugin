@@ -293,9 +293,10 @@ class PascalCorpusTest : BasePlatformTestCase() {
         /**
          * The floor for the share of files parsing with zero error elements.
          *
-         * Set from the baseline measured on 2026-07-27 and recorded in `docs/STATUS.md`, minus a small
-         * margin. Raise it as triage lands; never lower it to make a run pass.
+         * Baseline measured on 2026-07-27 over the FPC RTL: 1 636 files, 738 697 lines, **32.0% clean**.
+         * The floor sits a little under it. Raise it as triage lands; never lower it to make a run pass —
+         * a threshold moved to accommodate a regression is a threshold that has stopped doing anything.
          */
-        const val CLEAN_SHARE_FLOOR = 0.0
+        const val CLEAN_SHARE_FLOOR = 0.28
     }
 }
