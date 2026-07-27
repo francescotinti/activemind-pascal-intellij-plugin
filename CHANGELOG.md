@@ -29,6 +29,8 @@ Nothing released yet: `0.1.0-SNAPSHOT` is a development build, installable from
   and members, including across units and through inheritance; `with` statements inject the
   receiver's members into scope; visibility is honoured, so private members are not offered outside
   their type.
+- **Type-aware completion**: in an assignment or a variable initialiser, candidates of the expected type
+  are ranked first — without ever hiding the others.
 - **Completion** for keywords, compiler builtins (`WriteLn`, `Integer`, `Length`, …), local scope,
   unit-level and imported symbols, and members after `.`.
 - **Quick Documentation** showing the signature, kind, file and any documentation comment above a

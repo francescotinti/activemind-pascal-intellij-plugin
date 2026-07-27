@@ -99,12 +99,17 @@ private class PascalCompletionProvider : CompletionProvider<CompletionParameters
             }
     }
 
-    /** Locals first: they are what the author is most likely to mean (CLAUDE.md §13.2). */
+    /**
+     * Locals first: they are what the author is most likely to mean (CLAUDE.md §13.2).
+     *
+     * Within that, a declaration whose type matches the expected one is promoted (§13.1 level 5). Ranking
+     * only — never filtering: a wrong guess must cost the user a worse ordering, not a missing candidate.
+     */
     private fun addScopeDeclarations(position: PsiElement, result: CompletionResultSet) {
+        val expected = PascalExpectedType.at(position)
         PascalScopes.completionCandidates(position).forEach { declaration ->
             com.activemind.intellij.pascal.resolve.PascalDeclaredNames.of(declaration).forEach { name ->
-            result.addElement(
-                LookupElementBuilder.create(name)
+            val element = LookupElementBuilder.create(name)
                     .withTypeText(declaration.describeKind())
                     .withInsertHandler { ctx, _ ->
                         if (declaration is PascalRoutineDecl && declaration.takesArguments()) {
@@ -114,9 +119,28 @@ private class PascalCompletionProvider : CompletionProvider<CompletionParameters
                             ctx.editor.caretModel.moveToOffset(ctx.tailOffset - 1)
                         }
                     }
-            )
+            result.addElement(prioritise(element, declaration, expected))
             }
         }
+    }
+
+    /**
+     * Lifts a candidate whose type matches what the position expects.
+     *
+     * `PrioritizedLookupElement` is the platform's own ranking channel, so this cooperates with the
+     * ordering the IDE already applies rather than fighting it. A candidate whose type does not match, or
+     * whose type is unknown, keeps its natural place — nothing is ever pushed down or removed.
+     */
+    private fun prioritise(
+        element: LookupElementBuilder,
+        declaration: com.activemind.intellij.pascal.psi.PascalNamedElement,
+        expected: com.activemind.intellij.pascal.types.PascalType?,
+    ): com.intellij.codeInsight.lookup.LookupElement {
+        if (expected == null) return element
+        val actual = com.activemind.intellij.pascal.types.PascalTypeInference
+            .typeOfDeclaration(declaration as PsiElement)
+        if (actual.presentableName != expected.presentableName) return element
+        return com.intellij.codeInsight.completion.PrioritizedLookupElement.withPriority(element, 100.0)
     }
 
     /**

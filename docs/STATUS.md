@@ -1035,6 +1035,26 @@ apply: nothing existing is rewritten.
 | unreachable code | needs control-flow analysis that does not exist |
 | result possibly unassigned | needs data-flow analysis that does not exist |
 
+## Milestone 6 — type-aware completion (level 5)
+
+**325 tests green** (6 skipped); `verifyPlugin` **Compatible**.
+
+A candidate whose type matches what the position expects is promoted, through
+`PrioritizedLookupElement` — the platform's own ranking channel, so this cooperates with the IDE's
+ordering instead of fighting it.
+
+**Ranking, never filtering.** Every test asserts both halves: the matching candidate is promoted *and*
+the non-matching one is still offered. Getting the expected type wrong must cost the user a worse
+ordering, never a candidate they cannot reach — which is also why `PascalExpectedType` returns null
+freely instead of reaching for a plausible answer.
+
+Recognised positions: the right-hand side of an assignment, and a variable initialiser. A **parameter
+position is deliberately not attempted**: it needs overload resolution against a partially typed argument
+list, which is a different problem, and a half-right answer there would demote the correct candidate.
+
+Mutation-checked: removing the priority boost breaks the two ranking tests while the "still offered" ones
+stay green, which is exactly the split that proves ranking and availability are independent.
+
 ## Next steps
 
 - **Milestone 4, remaining stages**: declaration and member stubs plus their indices, then
