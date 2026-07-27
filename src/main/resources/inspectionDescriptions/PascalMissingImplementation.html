@@ -1,0 +1,17 @@
+<html>
+<body>
+Reports a routine declared in a unit's <code>interface</code> section that has no implementation.
+<p>
+    Free Pascal rejects such a unit, so this is a compile error rather than a matter of style. Declaration
+    and implementation are matched on name <em>and</em> parameter count, so an overload is not mistaken for
+    another overload's implementation.
+</p>
+<p>
+    The inspection stays silent in files using <code>{$I}</code> includes, compiler directives or
+    <code>asm</code> blocks, where the implementation may be present but invisible to the plugin.
+</p>
+<!-- tooltip end -->
+<p><small>The quick fix generates an empty body, copying the declared heading verbatim so the two
+    signatures cannot drift apart.</small></p>
+</body>
+</html>

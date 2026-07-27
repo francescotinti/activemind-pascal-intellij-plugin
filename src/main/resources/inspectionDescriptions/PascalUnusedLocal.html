@@ -1,0 +1,17 @@
+<html>
+<body>
+Reports a variable declared inside a routine and never mentioned in it.
+<p>
+    Only <em>local</em> variables: a unit-level variable can be read by anything importing the unit, and
+    deciding it is unused would require a project-wide search.
+</p>
+<p>
+    Counting is generous on purpose &mdash; any identifier of the same name inside the routine counts as a
+    use &mdash; so the inspection errs toward saying nothing. It is skipped entirely in files containing
+    <code>asm</code> blocks, compiler directives or parse errors.
+</p>
+<!-- tooltip end -->
+<p><small>No quick fix: deleting a declaration is a refactoring, and Safe Delete is the right home for
+    it.</small></p>
+</body>
+</html>

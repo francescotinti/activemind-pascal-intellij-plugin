@@ -47,7 +47,8 @@ Nothing released yet: `0.1.0-SNAPSHOT` is a development build, installable from
   applies: one active helper per type, and a helper hides a same-named member of the type it extends.
 - **Add unit to `uses`**: a quick fix on an unresolved name that offers the units actually declaring it,
   and writes the import into the right section.
-- **Inspections**: an unresolved name (compiler builtins such as `WriteLn` and `Integer` are known and
+- **Inspections**: a routine declared but never implemented (with a fix that generates the body), an
+  unused local variable, an unresolved name (compiler builtins such as `WriteLn` and `Integer` are known and
   never flagged), a unit listed twice in the same `uses` clause, and a `unit` declaration whose name
   does not match its file — each with a quick fix.
 - **Interface implementation markers** in the gutter, linking a member to the interface member it

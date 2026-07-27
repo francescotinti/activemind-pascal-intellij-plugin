@@ -994,6 +994,47 @@ intrinsic — the local is what the code at the caret means.
 They are presented in Free Pascal's conventional casing (`WriteLn`, not `writeln`): the sets are stored
 normalised because that is what lookup needs, but a lower-cased name in a popup reads as a mistake.
 
+## Milestone 10 — second tranche, and "Implement Methods" (M7)
+
+**320 tests green** (6 skipped); `verifyPlugin` **Compatible**. Five inspections now, plus the fix that
+resolves the fourth.
+
+- **Routine declared but not implemented** (§17.1 point 4) + **Generate implementation** (§14.4 "Implement
+  Methods"). The generated heading is **copied verbatim** from the declaration, never rebuilt from its
+  parts: a reconstruction has to re-emit parameter modifiers, defaults, calling conventions and generic
+  parameters, and one lost in translation gives a body whose signature silently differs — which FPC
+  rejects with an error pointing at the wrong line. A test declares `function Add(const A, B: Integer)`
+  precisely to check `const` survives.
+- **Unused local variable** (§17.1 point 6), scoped to variables declared inside a routine. A unit-level
+  variable can be read by any importer, and deciding it is unused needs a project-wide search that §12.5
+  rules out of an on-the-fly inspection.
+
+`PascalInspectionGuards` now holds the conditions under which any inspection reasoning about *absence*
+must stay silent — parse error, compiler directive, `asm` block — because each one re-deriving them is how
+such a list drifts apart.
+
+### Two bugs of mine, both caught by tests
+
+**Arity counted type names.** `signatureOf` counted every IDENTIFIER in the parameter list, so
+`(A: Integer)` came out as arity 2 and every single-parameter routine matched every two-parameter one —
+defeating the §20.6 rule the signature existed to honour. It now counts inside the identifier lists only.
+
+**PSI insertion produced an inconsistent stub tree.** Adding the generated routine as a PSI child made the
+platform's consistency check fail: the tree did not match a re-parse of the same text. That is a real
+inconsistency, not a test artefact — a stub tree disagreeing with its file is what corrupts navigation
+later. The fix now inserts *text* and lets the parser produce the tree, which is consistent by
+construction. This is generation, not renaming, so Appendix E's objection to string surgery does not
+apply: nothing existing is rewritten.
+
+### Still deliberately absent
+
+| §17.1 | Why |
+|---|---|
+| unused parameter | an overriding method must keep its signature, so an unused parameter is often required; flagging it is noise |
+| unused imported unit | a unit may be needed only for its `initialization` section, an operator overload or a helper — none of which look like a reference |
+| unreachable code | needs control-flow analysis that does not exist |
+| result possibly unassigned | needs data-flow analysis that does not exist |
+
 ## Next steps
 
 - **Milestone 4, remaining stages**: declaration and member stubs plus their indices, then

@@ -34,6 +34,28 @@
 
         <localInspection
             language="Object Pascal"
+            shortName="PascalMissingImplementation"
+            bundle="messages.PascalBundle"
+            key="inspection.missingImplementation.name"
+            groupBundle="messages.PascalBundle"
+            groupKey="inspection.group"
+            enabledByDefault="true"
+            level="ERROR"
+            implementationClass="com.activemind.intellij.pascal.inspections.PascalMissingImplementationInspection"/>
+
+        <localInspection
+            language="Object Pascal"
+            shortName="PascalUnusedLocal"
+            bundle="messages.PascalBundle"
+            key="inspection.unusedLocal.name"
+            groupBundle="messages.PascalBundle"
+            groupKey="inspection.group"
+            enabledByDefault="true"
+            level="WEAK WARNING"
+            implementationClass="com.activemind.intellij.pascal.inspections.PascalUnusedLocalInspection"/>
+
+        <localInspection
+            language="Object Pascal"
             shortName="PascalUnresolvedReference"
             bundle="messages.PascalBundle"
             key="inspection.unresolved.name"
