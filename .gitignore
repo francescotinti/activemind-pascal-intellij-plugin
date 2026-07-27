@@ -1,13 +1,17 @@
 .gradle/
 .kotlin/
 build/
-out/
+/out/
 .idea/
 !.idea/icon.svg
 *.iml
 
-sandbox/
-run/
+# Anchored to the repository root on purpose. Unanchored, `run/` also matches
+# src/main/kotlin/.../pascal/run/ — which is exactly what happened: the whole run
+# configuration package was ignored and never committed (CLAUDE.md §6.7, the same
+# warning that already saved `lib/` and `units/` below).
+/sandbox/
+/run/
 .intellijPlatform/
 
 # FPC/Lazarus output

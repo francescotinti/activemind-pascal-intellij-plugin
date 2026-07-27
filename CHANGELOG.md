@@ -7,6 +7,28 @@ All notable, user-visible changes to the Object Pascal plugin. Format based on
 Engineering detail — decisions, verified facts and things deliberately left out — lives in
 `docs/STATUS.md`. This file records only what a user of the plugin would notice.
 
+## [1.4.2] — 2026-07-28
+
+### Fixed
+
+- **Running a program no longer freezes the IDE or fills the log with an error.** The compiler was
+  waited for on the UI thread, so the whole IDE was blocked for the duration of the build and the
+  platform logged a `Synchronous execution on EDT` error for every run. The build now runs in the
+  background behind a progress dialog, and Cancel stops the compiler instead of merely closing the
+  dialog.
+- **The build now uses the project's Free Pascal settings.** Unit, include and library search paths, the
+  output directories, the defines, the target OS and CPU and the extra arguments were all stored and then
+  dropped: the compiler was invoked with the build mode and the main source and nothing else. This is
+  most visible in the two places that write those settings for you — a project created by the new project
+  wizard ignored its own output directories, and a Lazarus import changed nothing about how the project
+  built. A program whose units live in another directory now compiles.
+
+### Repository
+
+- `.gitignore` ignored the plugin's own `run` package. The pattern meant for the IDE sandbox directory
+  matched every directory called `run`, so the run configuration sources had never been committed and a
+  fresh clone did not compile. The sandbox patterns are now anchored to the repository root.
+
 ## [1.4.1] — 2026-07-27
 
 ### Fixed

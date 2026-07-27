@@ -1505,6 +1505,88 @@ platform jars and none of the project's own classes and died in `initializationE
 earlier only because a full `test` run happened to leave the right state behind. The outputs are now added
 explicitly.
 
+## The compiler was waited for on the EDT (1.4.2)
+
+Reported from a real run: pressing Run logged
+`Synchronous execution on EDT: /usr/bin/fpc -Mobjfpc …/pascal001.lpr`, from
+`OSProcessHandler.waitFor()` down through `PascalCommandLineState.compile`.
+
+The class documented the opposite of the truth — it claimed `startProcess()` was called off the EDT, and
+the choice of `ExecUtil.execAndGetOutput` rested on that claim. The stack says otherwise:
+`DefaultRunProgramRunner.execute` → `ExecutionManagerImpl.startRunProfile` →
+`TransactionGuardImpl.runWithWritingAllowed`, all on the EDT under the write-intent lock. So every run
+blocked the whole IDE for the length of the build, and §0-bis item 3 — which had anticipated exactly this
+— was being violated by the one place it named.
+
+The compile now happens inside `runWithModalProgressBlocking`, whose body runs on a background
+dispatcher regardless of the caller, and the compiler is waited for through a `CapturingProcessHandler`
+that is destroyed if the coroutine is cancelled, so Cancel kills fpc rather than orphaning it (§15.9).
+
+**The first attempt at a test passed against the broken code**, which was the useful part of the
+exercise: `OSProcessHandler.checkEdtAndReadAction` returns immediately when
+`Application.isHeadlessEnvironment()` — so the platform's own guard is silent in tests and can never
+fail one. The test therefore asserts the property directly: it first asserts that it is itself running on
+the EDT (`BasePlatformTestCase` is, which is what makes it a faithful stand-in for the platform's caller),
+and an explicit `check(!isDispatchThread)` next to the wait turns a regression into a failure. Verified by
+mutation: restoring the direct call fails both tests of `PascalCommandLineStateTest` with
+`IllegalStateException`. The guard is load-bearing — without it the test would pass against the bug, as
+the first version did.
+
+Gates: 513 tests green; `verifyPluginProjectConfiguration`, `verifyPluginStructure`, `buildPlugin`, and
+Plugin Verifier `com.activemind.pascal against IU-262.8665.337: Compatible` — the last confirming
+`runWithModalProgressBlocking` is public API, not internal.
+
+## The run package was never in the repository (1.4.2)
+
+Surfaced by running `git status` after the fix above and finding the changed Kotlin file absent from it.
+`.gitignore` line 10 read `run/`, copied from §6.7's list of sandbox directories. Unanchored, that
+pattern matches **any** directory named `run` at any depth — including
+`src/main/kotlin/com/activemind/intellij/pascal/run/` and its test package. Nine source files, among them
+the whole run configuration (`PascalRunConfigurationType`, which `plugin.xml` registers), were ignored and
+have never been committed: `git ls-tree -r HEAD | grep pascal/run/` returns nothing.
+
+A clone of this repository therefore does not compile, and no CI run has ever exercised build-and-run.
+That is the same hazard §6.7 warns about for `lib/` and `units/`, and the reason the note at the bottom of
+`.gitignore` exists — `run/` slipped through the identical hole. The sandbox patterns are now anchored to
+the repository root (`/run/`, `/sandbox/`, `/out/`); `git ls-files --others --ignored` under `src/` is
+empty.
+
+## The configured build was not the build that ran (1.4.2)
+
+Found while reading the file above, then fixed in the same release. `PascalCommandLineState` built its
+`PascalBuildRequest` by hand with the mode and the working directory only, so
+`PascalBuildRequest.fromSettings` — which exists precisely to carry unit, include and library paths,
+output directories, defines, target and extra arguments — was called from nothing but its own test. The
+user's own command line is the evidence: `fpc -Mobjfpc …/pascal001.lpr`, no `-Fu`, no `-FE`.
+
+The first description of this defect was wrong in a way worth recording: those fields are **not** typed
+into the settings dialog, which exposes only the compiler path and the mode. They are written by
+`PascalProjectScaffold` — the new project wizard, which sets the source directory as a unit path and both
+output directories — and by `LazarusImport`, which writes the search paths, the defines and the target
+read from an `.lpi`. So the two features that configure a build for the user were the two whose
+configuration was discarded: a project the plugin created ignored its own layout, and an import that
+§16.9 requires to influence the build influenced nothing but resolution.
+
+Relative output directories are now resolved against the working directory when the request is built. fpc
+resolves them against the working directory it is given, while `expectedExecutable` was resolving them
+against the JVM's current directory — so honouring `-FE` without this would have turned a successful
+build into "Compilation failed" with nothing in the output to explain it.
+
+Tested end to end rather than at the seam: the stub compiler records its own argv and honours `-FE`, so
+the assertions are about what the process was really given, not about what the request object holds.
+Verified by mutation — restoring the hand-built request fails exactly the two new tests and no others.
+
+Gates after both fixes: 515 tests green; `fpcIntegrationTest` against the installed fpc 3.2.3 green (6
+differential tests); `verifyPluginProjectConfiguration`, `verifyPluginStructure`, `verifyPlugin`
+(`Compatible`) and `buildPlugin`.
+
+**Still open, deliberately:** `PascalBuildRequest.environment` and `inheritParentEnvironment` are honoured
+by the command line builder but nothing writes them — the run settings editor offers main source, program
+arguments, working directory and "build before run" only, so §15.2's environment fields do not exist yet.
+And `PascalToolchainState.mainSourcePath` is written by the new project wizard and read by nothing; the
+run configuration keeps its own. Neither is a defect in the build; both are loose ends in the settings
+model, and each deserves its own change rather than being folded into a bug fix.
+
 ## Next steps
 
 - **Milestone 4, remaining stages**: declaration and member stubs plus their indices, then
