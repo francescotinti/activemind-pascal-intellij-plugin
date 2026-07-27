@@ -197,6 +197,25 @@ class PascalCorpusTest : BasePlatformTestCase() {
             appendLine("abandoned after ${PER_FILE_BUDGET_SECONDS}s: ${timedOut.size}")
             timedOut.forEach { appendLine("  SLOW $it") }
             appendLine()
+            // How the errors are spread, because a total says nothing about whether the parser is
+            // broadly wrong or narrowly wrong: one unsupported construct in a 5 000-line file makes
+            // that file "not clean" exactly as much as a file that fails everywhere.
+            appendLine("distribution of files by error-element count:")
+            listOf(0 to 0, 1 to 2, 3 to 10, 11 to 50, 51 to Int.MAX_VALUE).forEach { (low, high) ->
+                val matching = outcomes.filter { it.errors in low..high }
+                val label = if (high == Int.MAX_VALUE) "$low+" else if (low == high) "$low" else "$low-$high"
+                appendLine(
+                    "  ${label.padStart(6)} errors: ${matching.size.toString().padStart(5)} files " +
+                        "(${"%.1f".format(matching.size * 100.0 / outcomes.size)}%), " +
+                        "${matching.sumOf { it.errors }} error elements"
+                )
+            }
+            appendLine(
+                "  error elements per 1000 lines: " +
+                    "${"%.2f".format(outcomes.sumOf { it.errors } * 1000.0 / lines)}"
+            )
+
+            appendLine()
             appendLine("worst 50 files by error-element count — the correctness triage queue:")
             outcomes.sortedByDescending { it.errors }.take(50).forEach {
                 appendLine("  ${it.errors.toString().padStart(6)} errors  ${it.path}")
@@ -311,7 +330,7 @@ class PascalCorpusTest : BasePlatformTestCase() {
          * The floor for the share of files parsing with zero error elements.
          *
          * Baseline measured on 2026-07-27 over the whole installed FPC source tree — RTL *and*
-         * packages: **7 595 files, 3 057 297 lines, 41.0% clean**, 21 080 error elements, zero
+         * packages: **7 595 files, 3 057 297 lines, 42.6% clean**, 19 011 error elements, zero
          * exceptions, zero files abandoned, 22 seconds. An earlier baseline of 39.9% covered the RTL
          * alone (1 636 files); the packages are where the dialect corners live, so the number is not
          * comparable with it and the older one is kept only in docs/STATUS.md as history.
@@ -319,6 +338,6 @@ class PascalCorpusTest : BasePlatformTestCase() {
          * The floor sits a little under it. Raise it as triage lands; never lower it to make a run pass —
          * a threshold moved to accommodate a regression is a threshold that has stopped doing anything.
          */
-        const val CLEAN_SHARE_FLOOR = 0.39
+        const val CLEAN_SHARE_FLOOR = 0.41
     }
 }

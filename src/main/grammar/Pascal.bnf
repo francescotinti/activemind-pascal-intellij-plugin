@@ -158,9 +158,13 @@ declaration ::= constSection | typeSection | varSection | threadVarSection
               | resourceStringSection | labelSection | exportsClause | routineDecl
               { recoverWhile=declarationRecover }
 
+// CLASS belongs here now that `class function` is a declaration: this set is what every recovery
+// predicate stops at, and leaving it out let the recovery of an *optional* `uses` clause swallow the
+// `class` before `declaration` was ever offered it — which looked exactly like a grammar that did not
+// know the construct, while the rule for it was right there.
 private declarationStart ::= CONST | TYPE | VAR | THREADVAR | RESOURCESTRING | LABEL | EXPORTS
                            | PROCEDURE | FUNCTION | CONSTRUCTOR | DESTRUCTOR | OPERATOR
-                           | GENERIC
+                           | GENERIC | CLASS
 private declarationRecover ::= !(declarationStart | INTERFACE | IMPLEMENTATION
                               | INITIALIZATION | FINALIZATION | BEGIN | END | USES)
 
@@ -203,7 +207,11 @@ private memberRecover ::= !(IDENTIFIER | declarationStart | BEGIN | END | INTERF
 
 // pin=2, not 1: `GENERIC?` now occupies position 1 and an optional element always matches, so
 // pinning there would commit to a routine declaration on sight of anything.
-routineDecl ::= GENERIC? routineHeading ';' routineTail { pin=2 }
+// `class function`, `class procedure`, `class constructor` — a method of the type rather than of an
+// instance, and equally legal in a class body and in the implementation that defines it. The pin moves
+// from 2 to 3 because an optional element now precedes the heading; pinning on `CLASS?` would commit to
+// a routine on sight of the `class` that opens a type declaration.
+routineDecl ::= GENERIC? CLASS? routineHeading ';' routineTail { pin=3 }
 
 // `external` and `forward` say the body lives elsewhere, so no body may follow. Without this the
 // body guard sees the `begin` that starts the enclosing program or library and hands it to the
@@ -301,8 +309,12 @@ ancestorRef ::= SPECIALIZE? qualifiedName typeArguments?
 // (private/public/...) is a CONTEXTUAL keyword, i.e. an ordinary IDENTIFIER to the lexer.
 // Without the negative lookahead below, `Name: string;` was consumed as a visibility section and
 // the field failed to parse.
-memberDecl ::= fieldDecl | routineDecl | propertyDecl | visibilitySection
+// `class var` before the routines: a leading `class` is ambiguous between the two, and a field section
+// is decided by the `var` that follows it.
+memberDecl ::= classVarSection | fieldDecl | routineDecl | propertyDecl | visibilitySection
              { recoverWhile=memberDeclRecover }
+classVarSection ::= CLASS VAR fieldDecl* { pin=2 }
+
 private memberDeclRecover ::= !(END | ';' | declarationStart | PROPERTY | IDENTIFIER)
 
 // A visibility marker is an identifier NOT followed by ':' ',' '=' or '(' — those shapes mean a

@@ -67,6 +67,83 @@ class PascalRemainingConstructsTest : BasePlatformTestCase() {
         """.trimIndent()
     )
 
+    /**
+     * Class methods and class variables (§3.3 "static").
+     *
+     * `class function`, `class procedure`, `class constructor` and `class var` — all compiled with fpc
+     * 3.2.3 before this fixture was written. Found by surveying what the parser trips over across the
+     * Free Pascal sources: 570 files use one of these forms, which made it the largest gap left.
+     */
+    fun testClassMethodsAndClassVariables() = assertParses(
+        """
+        unit U;
+        interface
+        type
+          TFoo = class
+            class var Count: Integer;
+            class function Make: TFoo; static;
+            class procedure Reset;
+            class constructor Init;
+          end;
+        implementation
+        class function TFoo.Make: TFoo;
+        begin
+        end;
+        class procedure TFoo.Reset;
+        begin
+        end;
+        class constructor TFoo.Init;
+        begin
+        end;
+        end.
+        """.trimIndent()
+    )
+
+    /**
+     * The same source, asserted **structurally**.
+     *
+     * "No error elements" was not enough: a member the parser cannot read is swallowed by the class
+     * body's recovery, which reports nothing at all. Counting the declarations is what distinguishes a
+     * construct that parses from one that merely fails quietly.
+     */
+    fun testClassMethodsProduceRoutineDeclarations() {
+        myFixture.configureByText(
+            "U.pas",
+            """
+            unit U;
+            interface
+            type
+              TFoo = class
+                class var Count: Integer;
+                class function Make: TFoo; static;
+                class procedure Reset;
+              end;
+            implementation
+            class function TFoo.Make: TFoo;
+            begin
+            end;
+            class procedure TFoo.Reset;
+            begin
+            end;
+            end.
+            """.trimIndent()
+        )
+        val routines = PsiTreeUtil.findChildrenOfType(
+            myFixture.file,
+            com.activemind.intellij.pascal.psi.PascalRoutineDecl::class.java,
+        )
+        assertEquals(
+            "two declarations and two implementations: ${routines.map { it.name }}",
+            4,
+            routines.size,
+        )
+        assertEquals(
+            "and they are named, not swallowed",
+            listOf("Make", "Reset", "Make", "Reset"),
+            routines.map { it.name },
+        )
+    }
+
     fun testExportsClause() = assertParses(
         """
         library L;

@@ -7,6 +7,16 @@ All notable, user-visible changes to the Object Pascal plugin. Format based on
 Engineering detail — decisions, verified facts and things deliberately left out — lives in
 `docs/STATUS.md`. This file records only what a user of the plugin would notice.
 
+## [1.4.1] — 2026-07-27
+
+### Fixed
+
+- **Class methods and class variables are parsed**: `class function`, `class procedure`,
+  `class constructor` and `class var`, both in a class body and in the implementation that defines
+  them. 570 of the files shipped with Free Pascal use one of these forms, which made it the largest
+  remaining gap. Corpus: 42.6% of files now parse with no errors at all, up from 41.0%, and the total
+  error count fell by 10%.
+
 ## [1.4.0] — 2026-07-27
 
 ### Added
