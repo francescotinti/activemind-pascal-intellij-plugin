@@ -83,3 +83,39 @@ class PascalVarDeclStubImpl(
 ) : PascalDeclarationStubBase<com.activemind.intellij.pascal.psi.PascalVarDecl>(
     parent, PascalTypes.VAR_DECL, names, interfaceVisible,
 )
+
+/**
+ * A class/record member's stub: field, property, method or enum member.
+ *
+ * Members reuse [PascalDeclarationStub] rather than getting a shape of their own. `interfaceVisible`
+ * means the same thing — whether the DECLARING type sits in a unit's interface section — which is
+ * exactly what an importer needs to know before offering the member.
+ *
+ * Pascal member visibility (`private`/`protected`/…) is deliberately NOT stored. It is decided by the
+ * last marker preceding the member in the body, so recording it would mean either duplicating that scan
+ * into the stub or storing a value that a later edit invalidates. Member visibility is only consulted
+ * once a type is already being inspected, at which point the body is loaded anyway.
+ */
+class PascalFieldDeclStubImpl(
+    parent: StubElement<*>?,
+    names: List<String>,
+    interfaceVisible: Boolean,
+) : PascalDeclarationStubBase<com.activemind.intellij.pascal.psi.PascalFieldDecl>(
+    parent, PascalTypes.FIELD_DECL, names, interfaceVisible,
+)
+
+class PascalPropertyDeclStubImpl(
+    parent: StubElement<*>?,
+    names: List<String>,
+    interfaceVisible: Boolean,
+) : PascalDeclarationStubBase<com.activemind.intellij.pascal.psi.PascalPropertyDecl>(
+    parent, PascalTypes.PROPERTY_DECL, names, interfaceVisible,
+)
+
+class PascalEnumMemberStubImpl(
+    parent: StubElement<*>?,
+    names: List<String>,
+    interfaceVisible: Boolean,
+) : PascalDeclarationStubBase<com.activemind.intellij.pascal.psi.PascalEnumMember>(
+    parent, PascalTypes.ENUM_MEMBER, names, interfaceVisible,
+)

@@ -1,16 +1,23 @@
 package com.activemind.intellij.pascal.stubs
 
 import com.activemind.intellij.pascal.index.PascalConstantIndex
+import com.activemind.intellij.pascal.index.PascalMemberIndex
 import com.activemind.intellij.pascal.index.PascalDeclarationVisibility
 import com.activemind.intellij.pascal.index.PascalRoutineIndex
 import com.activemind.intellij.pascal.index.PascalTypeIndex
 import com.activemind.intellij.pascal.index.PascalUnitIndex
 import com.activemind.intellij.pascal.index.namesOf
 import com.activemind.intellij.pascal.psi.PascalConstDecl
+import com.activemind.intellij.pascal.psi.PascalEnumMember
+import com.activemind.intellij.pascal.psi.PascalFieldDecl
+import com.activemind.intellij.pascal.psi.PascalPropertyDecl
 import com.activemind.intellij.pascal.psi.PascalRoutineDecl
 import com.activemind.intellij.pascal.psi.PascalTypeDecl
 import com.activemind.intellij.pascal.psi.PascalVarDecl
 import com.activemind.intellij.pascal.psi.impl.PascalConstDeclImpl
+import com.activemind.intellij.pascal.psi.impl.PascalEnumMemberImpl
+import com.activemind.intellij.pascal.psi.impl.PascalFieldDeclImpl
+import com.activemind.intellij.pascal.psi.impl.PascalPropertyDeclImpl
 import com.activemind.intellij.pascal.psi.impl.PascalRoutineDeclImpl
 import com.activemind.intellij.pascal.psi.impl.PascalTypeDeclImpl
 import com.activemind.intellij.pascal.psi.impl.PascalVarDeclImpl
@@ -55,7 +62,7 @@ class PascalStubDefinition : LanguageStubDefinition {
      * Increment on ANY change to what is serialized or indexed — the field set, the key set, the
      * order. A stale index that is silently accepted resolves names to the wrong files.
      */
-    override val stubVersion: Int get() = 2
+    override val stubVersion: Int get() = 3
 
     override val builder: StubBuilder get() = PascalStubBuilder()
 }
@@ -73,6 +80,9 @@ class PascalStubRegistryExtension : StubRegistryExtension {
         registry.registerStubSerializingFactory(PascalTypes.ROUTINE_DECL, PascalRoutineDeclStubFactory)
         registry.registerStubSerializingFactory(PascalTypes.CONST_DECL, PascalConstDeclStubFactory)
         registry.registerStubSerializingFactory(PascalTypes.VAR_DECL, PascalVarDeclStubFactory)
+        registry.registerStubSerializingFactory(PascalTypes.FIELD_DECL, PascalFieldDeclStubFactory)
+        registry.registerStubSerializingFactory(PascalTypes.PROPERTY_DECL, PascalPropertyDeclStubFactory)
+        registry.registerStubSerializingFactory(PascalTypes.ENUM_MEMBER, PascalEnumMemberStubFactory)
     }
 }
 
@@ -207,7 +217,9 @@ object PascalRoutineDeclStubFactory :
     PascalDeclarationStubFactory<PascalRoutineDeclStubImpl, PascalRoutineDecl>("pascal.routineDecl", PascalTypes.ROUTINE_DECL) {
     override fun create(parent: StubElement<*>?, names: List<String>, visible: Boolean) =
         PascalRoutineDeclStubImpl(parent, names, visible)
-    override fun indexKeys() = listOf(PascalRoutineIndex.KEY)
+    // Both indices: a routine inside a class body is a routine AND a member, and which one a caller
+    // reaches for depends on whether it is resolving `Something.Method` or a bare name.
+    override fun indexKeys() = listOf(PascalRoutineIndex.KEY, PascalMemberIndex.KEY)
     override fun createPsi(stub: PascalRoutineDeclStubImpl): PascalRoutineDecl =
         PascalRoutineDeclImpl(stub, PascalTypes.ROUTINE_DECL)
 }
@@ -228,4 +240,31 @@ object PascalVarDeclStubFactory :
     override fun indexKeys() = listOf(PascalConstantIndex.KEY)
     override fun createPsi(stub: PascalVarDeclStubImpl): PascalVarDecl =
         PascalVarDeclImpl(stub, PascalTypes.VAR_DECL)
+}
+
+object PascalFieldDeclStubFactory :
+    PascalDeclarationStubFactory<PascalFieldDeclStubImpl, PascalFieldDecl>("pascal.fieldDecl", PascalTypes.FIELD_DECL) {
+    override fun create(parent: StubElement<*>?, names: List<String>, visible: Boolean) =
+        PascalFieldDeclStubImpl(parent, names, visible)
+    override fun indexKeys() = listOf(PascalMemberIndex.KEY)
+    override fun createPsi(stub: PascalFieldDeclStubImpl): PascalFieldDecl =
+        PascalFieldDeclImpl(stub, PascalTypes.FIELD_DECL)
+}
+
+object PascalPropertyDeclStubFactory :
+    PascalDeclarationStubFactory<PascalPropertyDeclStubImpl, PascalPropertyDecl>("pascal.propertyDecl", PascalTypes.PROPERTY_DECL) {
+    override fun create(parent: StubElement<*>?, names: List<String>, visible: Boolean) =
+        PascalPropertyDeclStubImpl(parent, names, visible)
+    override fun indexKeys() = listOf(PascalMemberIndex.KEY)
+    override fun createPsi(stub: PascalPropertyDeclStubImpl): PascalPropertyDecl =
+        PascalPropertyDeclImpl(stub, PascalTypes.PROPERTY_DECL)
+}
+
+object PascalEnumMemberStubFactory :
+    PascalDeclarationStubFactory<PascalEnumMemberStubImpl, PascalEnumMember>("pascal.enumMember", PascalTypes.ENUM_MEMBER) {
+    override fun create(parent: StubElement<*>?, names: List<String>, visible: Boolean) =
+        PascalEnumMemberStubImpl(parent, names, visible)
+    override fun indexKeys() = listOf(PascalMemberIndex.KEY)
+    override fun createPsi(stub: PascalEnumMemberStubImpl): PascalEnumMember =
+        PascalEnumMemberImpl(stub, PascalTypes.ENUM_MEMBER)
 }

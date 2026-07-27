@@ -32,3 +32,30 @@ abstract class PascalVarDeclMixin : PascalStubbedNamedElementImpl<PascalVarDeclS
     constructor(node: ASTNode) : super(node)
     constructor(stub: PascalVarDeclStubImpl, nodeType: IElementType) : super(stub, nodeType)
 }
+
+abstract class PascalFieldDeclMixin :
+    PascalStubbedNamedElementImpl<com.activemind.intellij.pascal.stubs.PascalFieldDeclStubImpl> {
+    constructor(node: ASTNode) : super(node)
+    constructor(
+        stub: com.activemind.intellij.pascal.stubs.PascalFieldDeclStubImpl,
+        nodeType: IElementType,
+    ) : super(stub, nodeType)
+}
+
+abstract class PascalPropertyDeclMixin :
+    PascalStubbedNamedElementImpl<com.activemind.intellij.pascal.stubs.PascalPropertyDeclStubImpl> {
+    constructor(node: ASTNode) : super(node)
+    constructor(
+        stub: com.activemind.intellij.pascal.stubs.PascalPropertyDeclStubImpl,
+        nodeType: IElementType,
+    ) : super(stub, nodeType)
+}
+
+abstract class PascalEnumMemberMixin :
+    PascalStubbedNamedElementImpl<com.activemind.intellij.pascal.stubs.PascalEnumMemberStubImpl> {
+    constructor(node: ASTNode) : super(node)
+    constructor(
+        stub: com.activemind.intellij.pascal.stubs.PascalEnumMemberStubImpl,
+        nodeType: IElementType,
+    ) : super(stub, nodeType)
+}

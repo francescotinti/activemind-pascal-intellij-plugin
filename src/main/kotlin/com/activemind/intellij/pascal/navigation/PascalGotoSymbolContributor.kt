@@ -1,6 +1,7 @@
 package com.activemind.intellij.pascal.navigation
 
 import com.activemind.intellij.pascal.index.PascalConstantIndex
+import com.activemind.intellij.pascal.index.PascalMemberIndex
 import com.activemind.intellij.pascal.index.PascalRoutineIndex
 import com.activemind.intellij.pascal.index.PascalTypeIndex
 import com.activemind.intellij.pascal.index.PascalUnitIndex
@@ -73,6 +74,7 @@ class PascalGotoSymbolContributor : ChooseByNameContributorEx {
             PascalTypeIndex.KEY as StubIndexKey<String, PsiElement>,
             PascalRoutineIndex.KEY as StubIndexKey<String, PsiElement>,
             PascalConstantIndex.KEY,
+            PascalMemberIndex.KEY,
         )
     }
 }

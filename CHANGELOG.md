@@ -50,8 +50,8 @@ Nothing released yet: `0.1.0-SNAPSHOT` is a development build, installable from
   *Settings | Tools | Free Pascal*, test it with one click, then create a Free Pascal run
   configuration to compile a program and execute it in the IDE console. Compiler errors, warnings,
   notes and hints are parsed, and the ones carrying a position are clickable.
-- **Go to Symbol** for units, types, routines, constants and variables, served from indexes so typing
-  in the popup does not parse the project.
+- **Go to Symbol** for units, types, routines, constants, variables, fields, properties, methods and
+  enum members, served from indexes so typing in the popup does not parse the project.
 
 ### Changed
 
@@ -76,6 +76,6 @@ Nothing released yet: `0.1.0-SNAPSHOT` is a development build, installable from
   still parses without errors, so nothing is flagged as invalid; only that expression's structure is
   wrong. Distinguishing the two needs to know whether `Foo` is generic, which the parser cannot ask.
 - `asm … end` blocks are tokenized but not parsed.
-- Class and record *members* are not indexed yet, so completing after a `.` on a type from another
-  unit still parses that unit.
+- Completing after a `.` on a type from another unit still parses that unit: listing *all* members of a
+  type cannot be answered by a name-keyed index. Looking a single member up does not.
 - No Lazarus project import, inspections or debugger yet.

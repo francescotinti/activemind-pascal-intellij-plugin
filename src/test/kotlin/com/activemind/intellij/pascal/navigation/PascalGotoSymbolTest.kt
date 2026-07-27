@@ -67,4 +67,35 @@ class PascalGotoSymbolTest : BasePlatformTestCase() {
             symbolNames("TPrivateHelperType").contains("TPrivateHelperType"),
         )
     }
+
+    /** Members are reachable too, which is what the member index buys today. */
+    fun testClassMembersAreOffered() {
+        myFixture.addFileToProject(
+            "widgets.pas",
+            """
+            unit Widgets;
+            interface
+            type
+              TColour = (Crimson, Cobalt);
+              TWidget = class
+              public
+                Caption: AnsiString;
+                property Visible: Boolean;
+                function Describe: AnsiString;
+              end;
+            implementation
+            function TWidget.Describe: AnsiString;
+            begin
+              Result := Caption;
+            end;
+            end.
+            """.trimIndent()
+        )
+        listOf("Caption", "Visible", "Describe", "Crimson").forEach { name ->
+            assertTrue(
+                "expected $name to be reachable, got ${symbolNames(name)}",
+                symbolNames(name).contains(name),
+            )
+        }
+    }
 }

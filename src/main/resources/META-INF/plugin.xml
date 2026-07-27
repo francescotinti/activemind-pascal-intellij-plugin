@@ -29,6 +29,7 @@
         <stubIndex implementation="com.activemind.intellij.pascal.index.PascalTypeIndex"/>
         <stubIndex implementation="com.activemind.intellij.pascal.index.PascalRoutineIndex"/>
         <stubIndex implementation="com.activemind.intellij.pascal.index.PascalConstantIndex"/>
+        <stubIndex implementation="com.activemind.intellij.pascal.index.PascalMemberIndex"/>
 
         <projectConfigurable
             id="com.activemind.intellij.pascal.toolchain"

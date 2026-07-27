@@ -623,12 +623,48 @@ fixture: when an index looks empty, suspect the fixture before the index.
 silently defeats the entire point — results stay correct, paid for with a parse per lookup — and it was
 caught only because the stub-backed assertion is ordered before anything that could load the AST.
 
-### Still open in Milestone 4
+### Member stubs (done, closing Milestone 4)
 
-Member-level stubs (`classType`/`recordType`/`fieldDecl`/`propertyDecl`/`enumMember`) and a
-`PascalMemberIndex`. Member resolution still reads PSI, so a `TSomething.` completion parses the
-declaring unit. `names: List<String>` is already the stub shape, so multi-name declarations will not
-force a version bump when that lands.
+Stubs for `fieldDecl`, `propertyDecl` and `enumMember`, plus `PascalMemberIndex`. Methods are indexed in
+**both** `PascalRoutineIndex` and `PascalMemberIndex`: a `routineDecl` inside a class body is both, and
+which index a caller reaches for depends on whether it is resolving `Something.Method` or a bare name.
+Stub version bumped to 3.
+
+One index for all member kinds, because every query asks the same question — "is there a member called
+this?" — and splitting by kind would multiply the on-disk cost to express a distinction the caller then
+discards by checking the PSI type anyway.
+
+**Pascal member visibility (`private`/`protected`/…) is deliberately not stored.** It is decided by the
+last marker preceding the member in the body, so recording it would mean either duplicating that scan into
+the stub or storing a value a later edit invalidates. It is only consulted once a type is already being
+inspected, at which point the body is loaded anyway.
+
+`classType`/`recordType` themselves are NOT stubbed. They carry no name of their own — the enclosing
+`typeDecl` does, and that is already stubbed — so a stub for them would add a tree level and serialize
+nothing.
+
+### A test of mine that passed for the wrong reason
+
+`testMemberCompletionAcrossUnitsDoesNotParseTheDeclaringUnit` was green, and its name was a lie. It
+asserted only that an *unrelated* unit stayed unparsed; it never checked the declaring one. Measuring it
+showed the declaring unit **is** parsed — `stub == null` after completion.
+
+The reason is structural, not an oversight: completion needs *all* members of a type, and a name-keyed
+index cannot answer "everything belonging to X", so `PascalMembers` still walks the class body. Named
+lookup (`Item.Caption`) is already answerable from the index, which is what Go to Symbol now uses —
+members, properties and enum members are all reachable there.
+
+The test now asserts the measured reality, including the null stub, and says why. Making enumeration
+stub-based will therefore make it fail and prompt an update rather than changing behaviour silently. That
+would need either a second index keyed by owner, or a walk down the type's own stub tree.
+
+## Milestone 4 — status
+
+Done: unit, declaration and member stubs; five indices; index-based unit resolution and imported-symbol
+resolution; Go to Symbol over units, types, routines, constants, variables and members; dumb-mode
+fallbacks.
+
+Open: member *enumeration* still parses the declaring unit, as measured above.
 
 ## Milestone 8 — Free Pascal toolchain, build and run (done)
 

@@ -83,3 +83,24 @@ internal fun namesOf(declaration: PsiElement): List<String> {
         .orEmpty()
     return identifiers.ifEmpty { listOfNotNull(named?.name) }
 }
+
+/**
+ * Class and record members — fields, properties, methods and enum members — by normalised name
+ * (CLAUDE.md §11.5).
+ *
+ * One index for all member kinds, because every query asks the same question: "is there a member called
+ * this?". Splitting by kind would multiply the on-disk cost to express a distinction the caller then
+ * discards by checking the PSI type anyway.
+ *
+ * Methods appear here as well as in `PascalRoutineIndex`: a `routineDecl` inside a class body is both a
+ * routine and a member, and which index a caller reaches for depends on whether it is resolving
+ * `Something.Method` or a bare name.
+ */
+class PascalMemberIndex : StringStubIndexExtension<PsiElement>() {
+    override fun getKey(): StubIndexKey<String, PsiElement> = KEY
+    override fun getVersion(): Int = 1
+
+    companion object {
+        val KEY: StubIndexKey<String, PsiElement> = StubIndexKey.createIndexKey("pascal.member.name")
+    }
+}

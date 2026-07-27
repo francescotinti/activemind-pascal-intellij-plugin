@@ -73,9 +73,9 @@
 
   // Declarations that introduce a name share one mixin, so rename/navigation behave identically
   // everywhere and no generated class is hand-edited (CLAUDE.md §9.4, §11.2).
-  implements("fieldDecl|propertyDecl|enumMember|parameter|typeParam|programHeader|libraryHeader")
+  implements("parameter|typeParam|programHeader|libraryHeader")
     ="com.activemind.intellij.pascal.psi.PascalNamedElement"
-  mixin("fieldDecl|propertyDecl|enumMember|parameter|typeParam|programHeader|libraryHeader")
+  mixin("parameter|typeParam|programHeader|libraryHeader")
     ="com.activemind.intellij.pascal.psi.impl.PascalNamedElementImpl"
 
   // Stub support. `fallbackStubElementType` is load-bearing: without it Grammar-Kit emits the
@@ -96,6 +96,15 @@
   mixin("routineDecl")="com.activemind.intellij.pascal.psi.impl.PascalRoutineDeclMixin"
   mixin("constDecl")="com.activemind.intellij.pascal.psi.impl.PascalConstDeclMixin"
   mixin("varDecl")="com.activemind.intellij.pascal.psi.impl.PascalVarDeclMixin"
+
+  // Members are stub-backed too, so `Something.` completion across a unit boundary needs no parse.
+  implements("fieldDecl|propertyDecl|enumMember")="com.activemind.intellij.pascal.psi.PascalNamedElement"
+  stubClass("fieldDecl")="com.activemind.intellij.pascal.stubs.PascalFieldDeclStubImpl"
+  stubClass("propertyDecl")="com.activemind.intellij.pascal.stubs.PascalPropertyDeclStubImpl"
+  stubClass("enumMember")="com.activemind.intellij.pascal.stubs.PascalEnumMemberStubImpl"
+  mixin("fieldDecl")="com.activemind.intellij.pascal.psi.impl.PascalFieldDeclMixin"
+  mixin("propertyDecl")="com.activemind.intellij.pascal.psi.impl.PascalPropertyDeclMixin"
+  mixin("enumMember")="com.activemind.intellij.pascal.psi.impl.PascalEnumMemberMixin"
 
   // Reference-bearing elements resolve through their own mixin.
   mixin("referenceExpr")="com.activemind.intellij.pascal.psi.impl.PascalReferenceExprMixin"
