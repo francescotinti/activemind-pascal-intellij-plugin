@@ -305,4 +305,36 @@ class PascalRemainingConstructsTest : BasePlatformTestCase() {
         end.
         """.trimIndent()
     )
+
+    /**
+     * Nested record aggregates, with the trailing semicolon FPC allows.
+     *
+     * Verified with fpc 3.2.3: `(b0: $00; b1: $00;)` compiles — the semicolon terminates the last field,
+     * as in a record type declaration — while `(1, 2, 3,)` with a trailing comma does **not**. Accepting
+     * both would make the plugin agree with code the compiler refuses.
+     *
+     * These two shapes accounted for 115,458 of the 135,081 error elements in the RTL corpus: the
+     * generated Unicode tables contain 4,065 nested aggregates each ending that way.
+     */
+    fun testNestedRecordAggregatesWithTrailingSemicolon() = assertParses(
+        """
+        program N;
+        type
+          TInner = record
+            B0, B1: Byte;
+          end;
+          TOuter = record
+            Code: Integer;
+            Inner: TInner;
+            Neg: Integer;
+          end;
+        const
+          Items: array[0..1] of TOuter = (
+            (Code: 232; Inner: (B0: ${'$'}00; B1: ${'$'}00;); Neg: -1),
+            (Code: 200; Inner: (B0: ${'$'}01; B1: ${'$'}02;); Neg: -2)
+          );
+        begin
+        end.
+        """.trimIndent()
+    )
 }

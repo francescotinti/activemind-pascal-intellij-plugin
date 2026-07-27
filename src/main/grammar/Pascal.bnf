@@ -404,7 +404,14 @@ primaryExpr ::= literal
 // Without it every aggregate failed, and a generated codepage table with 256 record aggregates inside
 // one array aggregate produced backtracking so severe that a single 543-line file stalled a corpus run
 // indefinitely. The cost was never in file size — it was in nesting failures.
-parenExpr ::= '(' aggregateItem (aggregateSeparator aggregateItem)* ')' { pin=1 }
+// The trailing `';'?` is not laxity: verified with fpc 3.2.3, a record aggregate may end with a
+// semicolon — it terminates the last field, exactly as in a record type declaration — while a trailing
+// COMMA in an array aggregate is rejected. Accepting both would make the plugin agree with code the
+// compiler refuses, which is the mirror image of a false positive and no better.
+//
+// Found in the RTL's generated Unicode tables, where two files alone accounted for 115,458 of the
+// corpus's 135,081 error elements: every one of their 4,065 nested aggregates ends `…; byte2 : $00;)`.
+parenExpr ::= '(' aggregateItem (aggregateSeparator aggregateItem)* ';'? ')' { pin=1 }
 private aggregateItem ::= recordFieldValue | expr
 // `Field: value` — a named field inside a record aggregate. The name is an ordinary identifier, so the
 // colon is what distinguishes this from an expression that merely starts with one.

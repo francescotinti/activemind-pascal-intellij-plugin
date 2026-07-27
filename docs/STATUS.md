@@ -1313,9 +1313,31 @@ The run that could not finish now takes **35 seconds**.
 | Files | 1 636 (3 skipped, over 20 000 lines) |
 | Lines | 738 697 |
 | **Exceptions or hangs** | **0** — the one hard guarantee (§8.4, §9.10) |
-| Clean parses | 524 (**32.0%**) |
-| Error elements | 135 081 |
-| Slowest file | `nwserv.pp`, 13.4 s |
+| Clean parses | 533 (**32.6%**) |
+| Error elements | **19 572** |
+| Slowest file | `nwserv.pp`, 14.4 s |
+
+### First triage round: nested record aggregates
+
+One construct accounted for **115 458 of the original 135 081 error elements** — 85% of the total, in two
+files. The RTL's generated Unicode tables hold 4 065 nested aggregates, every one of them shaped
+
+```pascal
+(CategoryData : 232; …; SimpleUpperCase : (byte0 : $00; byte1 : $00; byte2 : $00;); …)
+```
+
+The nesting was already handled; what was not is the **trailing separator before the closing paren**.
+
+Verified with fpc 3.2.3, and the distinction is worth encoding rather than smoothing over: a trailing
+**semicolon** is valid — it terminates the last field, exactly as in a record type declaration — while a
+trailing **comma** in an array aggregate is rejected. Accepting both would make the plugin agree with code
+the compiler refuses, which is the mirror image of a false positive and no better.
+
+Total error elements fell from 135 081 to **19 572**. The floor is now 0.31.
+
+The next queue is dominated by Win32/WinCE header conversions (`wininc/func.inc`, 1 010 errors;
+`coredll.inc`, 840; `winprocsh.inc`, 695), which are a single family and likely a single construct —
+calling conventions or `external` clauses on hundreds of declarations.
 
 `CLEAN_SHARE_FLOOR` is set to 0.28, just under the observed figure. Two triage queues are written for
 every run — worst by error count, and slowest — because *slow* and *wrong* need different fixes.

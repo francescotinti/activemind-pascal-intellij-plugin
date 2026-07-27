@@ -261,4 +261,13 @@ tasks.register<Test>("corpusTest") {
 
     // The result depends on which corpus is present, which Gradle cannot see.
     outputs.upToDateWhen { false }
+
+    // Scoped to THIS task, and annotated, as §6.2 requires of any configuration-cache workaround.
+    // The cause is the line above that copies the platform's `jvmArgumentProviders`: those providers hold
+    // references the cache cannot serialize. The alternative — rebuilding the platform test harness by
+    // hand — is exactly what made the JVM fail to start when it was attempted, and this task is a
+    // diagnostic run that nobody invokes in a loop, so the cache buys it nothing.
+    notCompatibleWithConfigurationCache(
+        "copies the IntelliJ Platform test harness's JVM argument providers, which are not cacheable"
+    )
 }
