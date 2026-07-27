@@ -29,6 +29,8 @@ Nothing released yet: `0.1.0-SNAPSHOT` is a development build, installable from
   and members, including across units and through inheritance; `with` statements inject the
   receiver's members into scope; visibility is honoured, so private members are not offered outside
   their type.
+- **Introduce Variable** (Refactor | Extract): declares a local for the selected expression, and declines
+  with a reason when it cannot infer a type rather than guessing one.
 - **Conditional compilation**: `{$IFDEF}` and friends are evaluated against the project's defines, and
   branches this configuration excludes are greyed out — while staying fully editable.
 - **Include navigation**: Ctrl+Click on `{$I file.inc}` opens the fragment.

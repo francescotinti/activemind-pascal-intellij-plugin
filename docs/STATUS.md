@@ -1110,6 +1110,42 @@ Composing an include's declarations into the including unit remains a later phas
 an include is never implemented by pasting text into the document, because the same fragment can be
 included from several units with different meanings.
 
+## Milestone 7 — Introduce Variable (§14.4)
+
+**360 tests green** (6 skipped); `verifyPlugin` **Compatible**. Wired into Refactor | Extract through
+`RefactoringSupportProvider`.
+
+The decision is split from the edit — `PascalIntroduceVariable` returns a *plan* — so what to declare,
+where, and whether it is safe at all can be tested without an editor. That split matters more here than
+usual, because **refusing is a large part of the behaviour**.
+
+Pascal offers no `var x := expr` in the dialect targeted first, so a declaration needs an explicit type.
+When the type cannot be inferred the refactoring **declines and says why**, rather than guessing: a wrong
+type produces code that does not compile, at a place the user did not choose. Four of the seven tests are
+refusals — unknown type, outside a routine, a partial selection.
+
+`typeOfExpression` was added for it, and is deliberately narrow: a literal, a name, a member chain.
+**Arithmetic is not folded** — `A + B` is Unknown even when both operands are Integer — because the result
+type depends on promotion rules and on operator overloads, and a plausible-looking answer would be wrong
+exactly where it matters. A one-character literal types as `Char`, not `string`, which is what Pascal says.
+
+Two details that are easy to get wrong and are pinned by tests: the generated name is checked against the
+real **scope** rather than against the file's text, so it cannot shadow something the surrounding code
+still refers to; and the expression is replaced **before** the declaration is inserted, because inserting
+first shifts every offset after it — including the one being replaced.
+
+### The heavier refactorings, and why not yet
+
+| §14.4 | Why not |
+|---|---|
+| Extract Routine | needs data-flow to decide which locals become parameters and which become results; getting it wrong silently changes behaviour |
+| Change Signature | must update every call site across units, which needs the call graph and a preview |
+| Safe Delete | needs the same usage search as Find Usages plus a conflict UI; the search exists, the conflict model does not |
+| Optimize Uses | rests on "unused import" analysis, which is unsafe while a unit can be needed only for its `initialization`, an operator overload or a helper |
+
+Each of those is a prerequisite problem rather than a UI problem, which is why none was started
+half-way.
+
 ## Next steps
 
 - **Milestone 4, remaining stages**: declaration and member stubs plus their indices, then

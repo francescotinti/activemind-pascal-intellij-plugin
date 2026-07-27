@@ -52,6 +52,51 @@ object PascalTypeInference {
         else -> PascalType.Unknown
     }
 
+    /**
+     * The type an expression produces (CLAUDE.md §20.3).
+     *
+     * Deliberately narrow: a literal, a name, and a member-access chain. Everything else returns
+     * [PascalType.Unknown], and callers are expected to treat that as "decline" rather than "guess" —
+     * Introduce Variable, for instance, refuses to write a declaration it cannot type correctly.
+     *
+     * Arithmetic is not folded (`A + B` is Unknown even when both are Integer): the result type of an
+     * operator depends on operand promotion rules and on operator overloads, and a plausible-looking answer
+     * would be wrong exactly where it matters.
+     */
+    fun typeOfExpression(expression: PsiElement): PascalType? {
+        literalTypeOf(expression)?.let { return it }
+
+        val identifiers = expression.node.getChildren(null)
+            .filter { it.elementType == PascalTypes.IDENTIFIER }
+        // A single bare name, or the tail of a member chain: both are answered by member resolution, which
+        // already knows how to walk `a.b.c`.
+        if (identifiers.isNotEmpty() || expression.node.elementType == PascalTypes.IDENTIFIER) {
+            com.activemind.intellij.pascal.resolve.PascalMemberResolution
+                .typeOfExpressionOrNull(expression)
+                ?.let { return it }
+        }
+
+        val onlyChild = expression.children.singleOrNull() ?: return PascalType.Unknown
+        return typeOfExpression(onlyChild)
+    }
+
+    /** A literal types itself, which is the one case that needs no resolution at all. */
+    private fun literalTypeOf(expression: PsiElement): PascalType? {
+        val text = expression.text.trim()
+        val single = expression.node.getChildren(null).singleOrNull()?.elementType
+            ?: expression.node.elementType
+        return when (single) {
+            PascalTypes.INTEGER_LITERAL -> PascalType.Primitive("Integer")
+            PascalTypes.REAL_LITERAL -> PascalType.Primitive("Double")
+            PascalTypes.STRING_LITERAL ->
+                // A one-character literal is a Char in Pascal, not a string.
+                if (text.length == 3 && text.startsWith("'")) PascalType.Primitive("Char")
+                else PascalType.Primitive("string")
+            PascalTypes.CHAR_CODE_LITERAL -> PascalType.Primitive("Char")
+            else -> null
+        }
+    }
+
     fun typeOfTypeRef(typeRef: PascalTypeRef): PascalType {
         typeRef.specializedType?.let { return typeOfSpecialization(it) }
         typeRef.pointerType?.let { pointer ->

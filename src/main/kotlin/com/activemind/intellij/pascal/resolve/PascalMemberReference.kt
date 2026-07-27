@@ -45,6 +45,9 @@ object PascalMemberResolution {
         return PascalMembers.accessibleMembersOf(type, accessSite)
     }
 
+    /** The type of an arbitrary expression, or null when it cannot be worked out. Public entry point. */
+    fun typeOfExpressionOrNull(expression: PsiElement): PascalType? = typeOfReceiver(expression)
+
     /**
      * The type of an expression used as a receiver.
      *
