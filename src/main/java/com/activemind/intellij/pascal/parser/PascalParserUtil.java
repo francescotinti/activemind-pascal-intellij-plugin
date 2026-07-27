@@ -156,7 +156,7 @@ public class PascalParserUtil extends GeneratedParserUtilBase {
      * question again at an earlier position than the first call.
      */
     private static int[] bodyMarkers(PsiBuilder builder) {
-        int[] cached = builder.getUserDataUnprotected(BODY_MARKERS);
+        int[] cached = builder.getUserData(BODY_MARKERS);
         if (cached != null) {
             return cached;
         }
@@ -190,7 +190,7 @@ public class PascalParserUtil extends GeneratedParserUtilBase {
         }
 
         int[] result = java.util.Arrays.copyOf(markers, size);
-        builder.putUserDataUnprotected(BODY_MARKERS, result);
+        builder.putUserData(BODY_MARKERS, result);
         return result;
     }
 
