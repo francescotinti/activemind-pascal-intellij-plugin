@@ -145,7 +145,14 @@ tasks.register<Test>("fpcIntegrationTest") {
     // GeneralCommandLine, not the platform *runtime* — so a stock JVM is exactly right.
     val configuredTest = tasks.test.get()
     testClassesDirs = configuredTest.testClassesDirs
-    classpath = configuredTest.classpath
+    // The project's own classes are added explicitly: the IntelliJ Platform plugin rewrites `test`'s
+    // classpath while the build runs, so copying it during configuration captures a version that has the
+    // platform jars but not `build/classes`. Without this the run dies with NoClassDefFoundError on the
+    // plugin's own types, which reads like a missing dependency and is really a missing output.
+    classpath = configuredTest.classpath +
+        sourceSets.main.get().output +
+        sourceSets.test.get().output
+    dependsOn(tasks.named("testClasses"))
     useJUnit()
     filter { includeTestsMatching("*PascalFpcIntegrationTest*") }
 

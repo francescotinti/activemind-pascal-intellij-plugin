@@ -7,10 +7,11 @@ All notable, user-visible changes to the Object Pascal plugin. Format based on
 Engineering detail — decisions, verified facts and things deliberately left out — lives in
 `docs/STATUS.md`. This file records only what a user of the plugin would notice.
 
-## [Unreleased]
+## [1.0.0] — 2026-07-27
 
-Nothing released yet: `0.1.0-SNAPSHOT` is a development build, installable from
-`build/distributions` but not published.
+First release. Distributed as a ZIP for installation from disk; not published to the JetBrains
+Marketplace. Requires IntelliJ IDEA 2026.2.0.1 or newer and, for building and running Pascal, Free
+Pascal 3.2.2 or newer.
 
 ### Added
 

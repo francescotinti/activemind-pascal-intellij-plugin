@@ -1474,6 +1474,37 @@ Left in the queue, with numbers, so the next round starts from evidence rather t
 `SysCall`/`location 'd1'` register bindings for Amiga and MorphOS (~700 errors, platform-specific),
 `packages/httpd13/src/ap_config.inc` (563), and the embedded ARM register maps (~470).
 
+## Release 1.0.0 (2026-07-27)
+
+Version `1.0.0`, packaged as `build/distributions/object-pascal-intellij-1.0.0.zip` for installation
+from disk. Not published to the Marketplace — that was decided against for this release, and §33 leaves
+the decision with the project owner in any case.
+
+The Appendix C checklist, with **how** each line was established rather than a tick:
+
+| Check | Result | Established by |
+|---|---|---|
+| `buildPlugin` produces a ZIP | ✅ | 4 entries, 755 KB, descriptor reports `1.0.0` / `since-build 262` |
+| No Kotlin stdlib bundled (§2.2) | ✅ | no `kotlin-stdlib` entry in the archive |
+| No secrets, sandbox files or IDE caches packaged | ✅ | no `.env`, `local.properties`, `sandbox` or `.idea/` entries |
+| Plugin loads with no exception | ✅ | `runIde` sandbox, 153 s; the only load problems logged are bundled Ultimate plugins unrelated to this one |
+| Plugin Verifier against IU-262.8665.337 | ✅ | `Compatible`, no deprecated and no scheduled-for-removal usage |
+| No internal API | ✅ | verifier, plus the standing rule in §0.6 |
+| Parser survives real code | ✅ | 7 595 files / 3.06 M lines, zero exceptions, zero files abandoned |
+| fpc build, run and diagnostics | ✅ | `fpcIntegrationTest` against the installed fpc 3.2.3: 6 differential tests, all green |
+| Lazarus import is read-only | ✅ | the reader never writes; verified over the 485 `.lpi` files of Lazarus 4.8 |
+| `lazbuild` runs | ✅ | the generated command line built a real project with a space in its path and a non-default build mode |
+| Editing, semantics, refactoring | ✅ | the automated suite; not re-checked by hand |
+| **Install from disk into a second IDE** | ⬜ | **left to the project owner**: it requires their IDE, and nothing here can stand in for it |
+| **CI workflows actually run** | ⬜ | **left to the project owner**: the repository is private and this session has no authenticated access to it |
+
+One build-configuration defect surfaced while running that checklist, which is the argument for running it
+rather than assuming: `fpcIntegrationTest` had been copying `test`'s classpath during configuration, but
+the IntelliJ Platform plugin rewrites that classpath while the build runs — so the task started with the
+platform jars and none of the project's own classes and died in `initializationError`. It had been passing
+earlier only because a full `test` run happened to leave the right state behind. The outputs are now added
+explicitly.
+
 ## Next steps
 
 - **Milestone 4, remaining stages**: declaration and member stubs plus their indices, then

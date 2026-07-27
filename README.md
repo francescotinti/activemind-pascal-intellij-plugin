@@ -7,8 +7,8 @@ compilation; the plugin provides the interactive IDE experience around it.
 - **Target IDE:** IntelliJ IDEA 2026.2.0.1 (build 262.8665.337), `since-build` 262
 - **Pascal toolchain:** Free Pascal 3.2.3 (minimum supported: 3.2.2)
 - **License:** Artistic License 2.0 (see `LICENSE`)
-- **Status:** pre-1.0. Working and usable; see `docs/20260727_fable5.md` for what stands between here
-  and a production release, and `CHANGELOG.md` for what exists today.
+- **Status:** 1.0.0, distributed as a ZIP for installation from disk (not on the Marketplace). See
+  `CHANGELOG.md` for what it does and what it does not.
 
 ## What it does
 
