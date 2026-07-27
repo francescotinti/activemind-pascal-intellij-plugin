@@ -25,9 +25,13 @@ private class UnitReference(element: PsiElement, range: TextRange) :
     override fun resolve(): PsiElement? =
         PascalUnitResolver.findUnit(element.project, value, GlobalSearchScope.allScope(element.project))
 
-    override fun getVariants(): Array<Any> =
-        PascalUnitResolver.availableUnitNames(
-            element.project,
-            GlobalSearchScope.projectScope(element.project),
-        ).toTypedArray()
+    /**
+     * Intentionally empty: unit-name completion is served by `PascalCompletionContributor`.
+     *
+     * The platform merges reference variants with contributor results, so returning them here as well
+     * put every unit name in the popup twice. This is the same conclusion already reached for
+     * `PascalIdentifierReference`, and for the same reason: the contributor is the mechanism that can
+     * also scope the suggestions and label them.
+     */
+    override fun getVariants(): Array<Any> = emptyArray()
 }

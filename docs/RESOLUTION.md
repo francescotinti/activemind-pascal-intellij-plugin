@@ -1,0 +1,147 @@
+# Resolution
+
+How a name in Pascal source becomes a declaration. This is the part of the plugin most likely to be
+wrong in a way users notice, so it is written down in the order the code actually tries things.
+
+`CLAUDE.md` §12 is the specification; `docs/ARCHITECTURE.md` covers the surrounding structure.
+
+## The pipeline
+
+For a bare name at some position, in order — the first hit wins:
+
+| Step | Where | Notes |
+|---|---|---|
+| 1. Names introduced by the innermost node, walking outwards | `resolve/PascalScopes.kt` — `visibleDeclarations` | parameters, locals, nested routines, and the members a `with` injects |
+| 2. Members of the enclosing type | `types/PascalMembers.kt` via the scope walk (`CLASS_TYPE`/`RECORD_TYPE` are see-through) | helpers first, then declared, then inherited |
+| 3. Declarations of the current file | same walk, sections are see-through | const/type/var/interface/implementation wrappers are transparent |
+| 4. Interface-visible declarations of the units in `uses` | `resolve/PascalImportedSymbols.kt` → stub indices | keyed lookup, not a scan |
+| 5. Compiler builtins | `resolve/PascalBuiltins.kt` | `WriteLn`, `Integer`, `Result`, … |
+
+**The walk stops at the file.** Climbing past it reaches the `PsiDirectory`, whose children are the
+sibling *files*, and asking each for its element type loads its AST — so one unresolved name used to
+parse every Pascal file in the directory, on every highlighting pass. Anything beyond the file arrives
+through `uses`, via indices. There is a regression test whose canary is an unrelated unit staying
+stub-backed.
+
+For `receiver.member`, the entry point is `resolve/PascalMemberReference.kt` instead: the receiver's type
+is inferred, then the member is looked up on that type. A chain `a.b.c` is one flat `postfixExpr`, so the
+receiver of `.c` is the *member* `b`, typed through its own receiver rather than through the lexical
+scope.
+
+## Every name a declaration introduces
+
+`A, B: Integer` is **one** PSI element declaring **two** names, and `getName()` can only return one.
+Comparing against that single name meant exactly one of the two resolved — and *which* one depended on
+how `getName()` picked, so the answer differed between the AST and the stub.
+
+`resolve/PascalDeclaredNames.kt` answers "every name this declaration introduces", reading the stub where
+there is one. Resolution and completion both use it. This was found by the unresolved-reference
+inspection reporting `B` in `function Add(A, B: Integer)` — a perfectly correct program.
+
+## Visibility
+
+Two independent rules, enforced in different places.
+
+**Unit visibility (§12.2).** Only a unit's `interface` section is public; its `implementation` is private
+to it and must never leak to an importer. Enforced twice over: each declaration stub records
+`interfaceVisible`, and every imported-symbol query filters on it. Implementation-section declarations
+*are* still indexed — Go to Symbol is the author asking about their own project, where a unit-private
+declaration is a legitimate destination — so it is importers, not the index, that filter.
+
+**Member visibility.** `private`/`protected`/`public`/… markers are **contextual keywords**: plain
+identifiers to the lexer, recognised by position. A member's visibility is the last marker preceding it
+in the body. Because that requires the body, it is stored in the member's stub — otherwise the choice
+would be between parsing the declaring unit on every member lookup and silently offering private members
+to importers. `types/PascalVisibility.kt` reads the stub first and falls back to the body scan.
+
+Resolution deliberately ignores visibility while *navigating*: Ctrl+Click reaches a private member, so
+the user can read the code in front of them. Visibility filters **completion**, where offering an
+inaccessible member would suggest code that cannot compile.
+
+## Inheritance and heritage
+
+`TFoo = class(TBar, IBaz)` gives one syntax to two different things. `types/PascalHeritage.kt`
+classifies without guessing: for an `interface` every ancestor is a parent interface; for a class the
+first ancestor is the base class only if it actually resolves to a class-like type. Anything unresolvable
+lands in `unclassified` and contributes nothing — **never** in `baseClass`.
+
+A class inherits from its base class only. The interfaces it lists are contracts: injecting their members
+would offer methods the class may never have implemented.
+
+Member enumeration answers from stubs when the type declares a body and inherits nothing — its member
+stubs are direct children of its own stub, because `classType` is not stubbed. When there *are* ancestors
+it falls back to the PSI, because walking an ancestor needs it resolved and §11.5 forbids resolution
+while building stubs.
+
+## Helpers
+
+A helper grafts members onto a type declared elsewhere. Three facts, all verified with fpc 3.2.3:
+
+- **Only one helper is in effect per type** — with two helpers for the same class, only the last is
+  usable, and a call into the earlier one does not compile. Merging them would offer members the compiler
+  rejects.
+- Helpers on an ancestor and on a descendant apply **independently**.
+- A derived helper must extend a subclass of its base helper's type, which is why the per-level ancestor
+  walk already contributes the base helper's members and no helper-heritage traversal is needed.
+
+Discovery is a keyed lookup on `PascalHelperIndex`, keyed by the type a helper **extends** — the only
+question ever asked of helpers. Scope is the current file plus the used units: a helper only applies where
+its declaration is visible. Local beats imported; among equals, the last declared wins.
+
+Member order is therefore: **helper → declared → inherited**, at every level of the hierarchy. That is
+what makes a helper hide a same-named member of the type it extends while a member of a derived class
+still beats a helper on its ancestor.
+
+## Overloads
+
+Only **routines** overload. A variable, constant or type sharing a name is *shadowed* — the innermost
+wins and the outer ones are invisible. Treating shadowing as ambiguity turns correct code into a false
+multi-target, which an earlier version did.
+
+`resolve/PascalOverloads.kt` is one collector shared by reference resolution and Parameter Info, so the
+two cannot disagree about what a call might target. Arity counts declared **identifiers** (`A, B: Integer`
+is arity 2) and treats defaulted parameters as a range. When the set does not narrow to one,
+`multiResolve` returns all of it and `resolve()` returns null — §12.6 forbids picking arbitrarily.
+Parameter Info deliberately does *not* filter by arity: while typing, the argument list is incomplete and
+the full set is what the user needs.
+
+## Units
+
+`PascalUnitResolver` resolves a `uses` entry through `PascalUnitIndex`, keyed on the name written in
+`unit X;`. That is authoritative in a way a file name is not: `unit Models.Person;` declares the unit
+"Models.Person", the **whole** dotted string, and no amount of inspecting `models.person.pas` reveals
+where the namespace ends. A file-name fallback remains for files that declare no unit and for dumb mode,
+where content-based indices are unavailable by design.
+
+## Generics
+
+Two spellings, one PSI shape (`qualifiedName` + `typeArguments`), so resolution and substitution work for
+both dialects with no extra code. `types/PascalSubstitution.kt` binds parameters to arguments because a
+generic's members are **one** set of declarations shared by every specialization — only the substitution
+separates `TBox<TPerson>.Item` from `TBox<TCar>.Item`. It is applied at the single point where a member's
+type is computed (`typeOfMemberIn`), not threaded through the member API. An arity mismatch binds what it
+can rather than failing.
+
+Delphi's bracket syntax carries one **documented residual ambiguity**: `Foo(A < B, C > (D))` — which fpc
+compiles as two comparisons — is structurally identical to the generic call `Max<Integer>(3, 7)`.
+Separating them needs to know whether `Foo` is generic, which a parser must not ask. There is no parse
+error, so nothing is flagged as invalid; only that expression's structure is wrong. A test pins it so a
+future tightening announces itself.
+
+## Dumb mode
+
+Content-based indices are unavailable while the IDE is indexing. Unit resolution and imported-symbol
+resolution both fall back to their pre-index behaviour rather than returning nothing: degrading to slower
+is right, degrading to broken navigation during every re-index is not.
+
+Note that `FileTypeIndex` is *not* in this category — it answers in dumb mode, because file-type data
+comes from the VFS rather than from parsed content. That was measured, after a plan asserted otherwise.
+
+## What resolution does not do
+
+- No `{$IF <expression>}` evaluation (§20.4 phase 3), so a declaration behind one is not hidden. Anything
+  reasoning about absence therefore stands down in files using directives.
+- No composition of `{$I}` include declarations into the including unit (§20.5 later phase). Navigation
+  works; symbols do not flow.
+- No binary symbol sources: no PPU parsing, no DCU. Builtins are a documented minimal table, versioned so
+  a provider reading the configured toolchain's RTL can replace it.

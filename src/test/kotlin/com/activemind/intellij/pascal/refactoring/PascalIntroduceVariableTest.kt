@@ -155,4 +155,29 @@ class PascalIntroduceVariableTest : BasePlatformTestCase() {
         )
         assertTrue("the member's type was used:\n$result", Regex("\\w+: string;").containsMatchIn(result))
     }
+
+    /**
+     * Refusal wording comes from the resource bundle, not from string literals in the logic.
+     *
+     * Guards against the reasons drifting back into the code: they are user-facing text reaching the
+     * refactoring's error hint, so §24.5 puts them in `PascalBundle` like every other message. The test
+     * compares against the bundle rather than against a copy of the wording, so rephrasing a message
+     * does not break it — only bypassing the bundle does.
+     */
+    fun testRefusalReasonsComeFromTheResourceBundle() {
+        val plan = planFor(
+            """
+            program P;
+            begin
+              WriteLn(<selection>'top level'</selection>);
+            end.
+            """.trimIndent()
+        )
+        assertEquals(
+            com.activemind.intellij.pascal.PascalBundle.message(
+                "refactoring.introduceVariable.refuse.placement"
+            ),
+            (plan as PascalIntroduceVariablePlan.Refused).reason,
+        )
+    }
 }

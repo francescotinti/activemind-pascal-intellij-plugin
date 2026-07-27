@@ -1,5 +1,6 @@
 package com.activemind.intellij.pascal.refactoring
 
+import com.activemind.intellij.pascal.PascalBundle
 import com.activemind.intellij.pascal.psi.PascalExpr
 import com.activemind.intellij.pascal.psi.PascalRoutineDecl
 import com.activemind.intellij.pascal.psi.PascalTypes
@@ -12,6 +13,7 @@ import com.intellij.openapi.util.TextRange
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.util.PsiTreeUtil
+import org.jetbrains.annotations.PropertyKey
 
 /** What introducing a variable would do, or why it cannot be done. */
 sealed interface PascalIntroduceVariablePlan {
@@ -43,23 +45,19 @@ object PascalIntroduceVariable {
 
     fun plan(file: PsiFile, range: TextRange, requestedName: String? = null): PascalIntroduceVariablePlan {
         val expression = expressionIn(file, range)
-            ?: return PascalIntroduceVariablePlan.Refused("Select a complete expression")
+            ?: return refuse("refactoring.introduceVariable.refuse.selection")
 
         val routine = PsiTreeUtil.getParentOfType(expression, PascalRoutineDecl::class.java)
-            ?: return PascalIntroduceVariablePlan.Refused(
-                "Introduce Variable works inside a routine, where a local can be declared"
-            )
+            ?: return refuse("refactoring.introduceVariable.refuse.placement")
 
         val type = PascalTypeInference.typeOfExpression(expression)
         if (type == null || type is PascalType.Unknown || type is PascalType.Error) {
-            return PascalIntroduceVariablePlan.Refused(
-                "The type of this expression cannot be determined, so no declaration can be written"
-            )
+            return refuse("refactoring.introduceVariable.refuse.type")
         }
 
         val name = requestedName ?: freshName(expression, type)
         val anchor = declarationAnchor(routine)
-            ?: return PascalIntroduceVariablePlan.Refused("No place to declare a local in this routine")
+            ?: return refuse("refactoring.introduceVariable.refuse.anchor")
 
         return PascalIntroduceVariablePlan.Ready(
             expression = expression,
@@ -69,6 +67,17 @@ object PascalIntroduceVariable {
             declarationText = anchor.render(name, type.presentableName),
         )
     }
+
+    /**
+     * A refusal, worded by the resource bundle.
+     *
+     * These strings reach the user through the refactoring's error hint, so they belong in
+     * `PascalBundle` like every other user-facing message (§24.5). They were briefly hardcoded here
+     * while the sibling handler used the bundle correctly — an inconsistency that only a reader would
+     * have caught, since nothing about the behaviour changes.
+     */
+    private fun refuse(@PropertyKey(resourceBundle = "messages.PascalBundle") key: String) =
+        PascalIntroduceVariablePlan.Refused(PascalBundle.message(key))
 
     /** The expression exactly covered by [range] — never a fragment of one. */
     private fun expressionIn(file: PsiFile, range: TextRange): PascalExpr? {

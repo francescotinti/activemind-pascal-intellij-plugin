@@ -1181,6 +1181,60 @@ was lost. `origin` now carries `main` alone. (The first attempt failed atomicall
 `--format='%(refname:short)'` renders `origin/HEAD` as bare `origin`, which slipped past the filter and
 took the whole push down with it.)
 
+## WP2 — Repository hygiene (done)
+
+**364 tests green** (6 skipped); `verifyPlugin` **Compatible**.
+
+**README rewritten.** It had claimed "pre-implementation / bootstrap" and "Nothing has been built or
+validated in CI yet" for forty commits, and referred to `CLAUDE.md` as "to be added in Task 1". It now
+describes what the plugin does, how an end user **installs it from ZIP** (§23.8 — select the ZIP, do not
+extract), how to set up the toolchain, and how to develop; the "not yet" list is explicit so nothing is
+promised that does not exist (§3.1).
+
+**`docs/ARCHITECTURE.md`** and **`docs/RESOLUTION.md`** written — both required by the §5 layout and
+§7.2, both absent until now. ARCHITECTURE describes the five §4.2 layers and where each lives, why
+`PascalParserUtil` is Java, the stub design and the `getStub() != null` performance invariant, the
+threading rules actually in force, and the one case-insensitivity function. RESOLUTION describes the
+pipeline in the order the code tries it, the two independent visibility rules, heritage classification,
+the three compiler-verified helper facts, overloads, generics substitution, dumb-mode fallbacks, and
+what resolution deliberately does not do.
+
+**The three hardcoded refusal strings** in `PascalIntroduceVariable.kt` now come from `PascalBundle`
+(§24.5). A test compares the refusal against the bundle rather than against a copy of the wording, so
+rephrasing a message does not break it — only bypassing the bundle does.
+
+### A real gap the coverage sweep uncovered
+
+Reviewing `GRAMMAR-COVERAGE.md` row by row, the `uses` clause claimed completion support. Probing it
+showed the popup was **empty**: `PascalUsesItemMixin.getVariants()` returned the unit names, but
+reference variants are not merged into completion for that element. Measured, not assumed.
+
+Unit-name completion now lives in the contributor, scoped so a `uses` clause offers *only* units — a
+local, a keyword or a builtin there would bury the single useful answer — and excluding the unit being
+edited, since a unit cannot use itself.
+
+Then the popup showed every name **twice**, which was also my doing: with the contributor added, the
+mixin's `getVariants()` became a second source and the platform merged them. `getVariants()` is now
+empty, exactly as `PascalIdentifierReference` resolved the same collision earlier.
+
+One test was rewritten mid-flight for honesty: `BasePlatformTestCase` shares its light project — and
+therefore its index — across test classes in a run, so a `uses` popup legitimately contains units the
+test never wrote. Asserting exact membership there would be asserting the run order. The test now
+asserts the *property* (non-empty, duplicate-free) and membership is asserted where it is meaningful,
+against the resolver in `PascalUnitIndexTest`.
+
+The matrix was also corrected where it **understated** Tranche A: unit headers, `uses`, declaration
+sections, routines, parameters and simple references all have working resolution and completion and had
+been marked planned. Two rows were corrected in the other direction: `goto`/label parses but label
+references do not resolve, and operator *calls* do not resolve to their overload.
+
+### Not verified
+
+The CI workflows from WP1 are committed and their command sequence was run locally from a cold
+configuration cache, but the repository is **private** and this session has no authenticated GitHub
+access, so **the first actual workflow run is unconfirmed**. Someone with access should check the
+Actions tab once, particularly that the Gradle cache warms on the second run.
+
 ## Next steps
 
 - **Milestone 4, remaining stages**: declaration and member stubs plus their indices, then

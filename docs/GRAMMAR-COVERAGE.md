@@ -22,14 +22,14 @@ Foundational lexer/parser decisions for all tranches are fixed in `docs/GRAMMAR-
 |---|---|---|---|---|---|---|---|
 | file type + language registration | — | — | — | — | — | ✅ | **done** (Task 3: `.pas .pp .p .lpr .dpr .dpk .inc`) |
 | program header | ✅ | ✅ | ✅ | — | — | ✅ | done |
-| unit header + interface/implementation | ✅ | ✅ | ✅ | ⬜ | ⬜ | ✅ | done |
+| unit header + interface/implementation | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | done — units indexed by declared name; §12.2 visibility enforced |
 | library / package header | ✅ | ✅ | ✅ | — | — | ⬜ | partial |
-| `uses` clause (+ `in 'path'`) | ✅ | ✅ | ✅ | ⬜ | ⬜ | ✅ | done |
-| const / type / var sections | ✅ | ✅ | ✅ | ⬜ | ⬜ | ✅ | done |
-| global routine decl + heading | ✅ | ✅ | ✅ | ⬜ | ⬜ | ✅ | done |
-| parameters (const/var/out/constref) | ✅ | ✅ | ✅ | ⬜ | ⬜ | ✅ | done |
+| `uses` clause (+ `in 'path'`) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | done — Ctrl+Click to the unit, and unit-name completion inside the clause |
+| const / type / var sections | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | done — every name of a declaration list resolves |
+| global routine decl + heading | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | done — incl. overload sets (poly-variant) |
+| parameters (const/var/out/constref) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | done |
 | begin/end compound statement | ✅ | ✅ | ✅ | — | — | ✅ | done |
-| simple calls & references | ✅ | ✅ | ✅ | ⬜ | ⬜ | ✅ | done |
+| simple calls & references | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | done — builtins known, so unresolved names are reportable |
 | comments `{ }` `(* *)` `//` | ✅ | — | ✅ | — | — | ✅ | done |
 | compiler directives `{$…}` (as tokens) | ✅ | — | ✅ | — | — | ✅ | done |
 | `{$I include}` navigation | ✅ | — | ✅ | ✅ | — | ✅ | done — Ctrl+Click reaches the fragment; composing its declarations is a later phase |
@@ -55,7 +55,7 @@ Foundational lexer/parser decisions for all tranches are fixed in `docs/GRAMMAR-
 | with | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | done (members injected into scope) |
 | try/except/finally, raise | ✅ | ✅ | ✅ | — | — | ✅ | done |
 | nested routines | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | done |
-| goto / label (numeric and identifier) | ✅ | ✅ | ✅ | ⬜ | — | ✅ | done |
+| goto / label (numeric and identifier) | ✅ | ✅ | ✅ | ⬜ | — | ✅ | parses; label references are not resolved (no navigation from `goto` to its label) |
 
 ### Tranche D — advanced
 
@@ -64,7 +64,7 @@ Foundational lexer/parser decisions for all tranches are fixed in `docs/GRAMMAR-
 | generics — FPC `generic`/`specialize` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | done — params, constraints (`class`/`record`, NOT `constructor`), nested, generic routines, specialized ancestors; substitution applied per specialization |
 | generics — Delphi `<T>` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | done behind a balanced lookahead + follow-token discriminator; **one documented residual ambiguity**: `Foo(A < B, C > (D))` reads as a generic call (no parse error, wrong interpretation only) |
 | class/record/type helpers | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | done — `helper` is contextual; **one** active helper per type; all three spellings (`class`/`record`/`type helper for`), verified against fpc 3.2.3 |
-| operator overloading | ✅ | ✅ | ✅ | ⬜ | ⬜ | ✅ | parses (`operator +`, `operator :=`); resolution of operator calls not done |
+| operator overloading | ✅ | ✅ | ✅ | ⬜ | ⬜ | ✅ | parses (`operator +`, `operator :=`); operator *calls* do not resolve to the overload |
 | advanced compiler directives | ⬜ | — | ⬜ | — | — | ⬜ | planned |
 | conditional compilation eval | ✅ | — | ✅ | — | — | ✅ | `{$IFDEF}`/`{$IFNDEF}`/`{$ELSE}`/`{$ENDIF}`/`{$DEFINE}`/`{$UNDEF}` evaluated; inactive branches greyed, never removed. `{$IF expr}` is phase 3 |
 

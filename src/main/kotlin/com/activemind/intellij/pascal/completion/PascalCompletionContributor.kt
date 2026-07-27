@@ -17,6 +17,7 @@ import com.intellij.codeInsight.completion.CompletionResultSet
 import com.intellij.codeInsight.completion.CompletionType
 import com.intellij.codeInsight.lookup.LookupElement
 import com.intellij.codeInsight.lookup.LookupElementBuilder
+import com.activemind.intellij.pascal.util.toPascalKey
 import com.intellij.openapi.project.DumbAware
 import com.intellij.patterns.PlatformPatterns
 import com.intellij.psi.PsiElement
@@ -57,6 +58,13 @@ private class PascalCompletionProvider : CompletionProvider<CompletionParameters
 
         // After a dot only members of the receiver make sense: offering the whole scope there
         // would bury the useful suggestions (CLAUDE.md §13.1 level 4).
+        // Inside a `uses` clause only unit names make sense. Offering locals, keywords and builtins
+        // there would bury the one useful answer under a hundred irrelevant ones.
+        if (isInsideUsesClause(position)) {
+            addUnitNames(position, result)
+            return
+        }
+
         val receiver = receiverBeforeDot(position)
         if (receiver != null) {
             addMembers(receiver, result)
@@ -66,6 +74,37 @@ private class PascalCompletionProvider : CompletionProvider<CompletionParameters
         addScopeDeclarations(position, result)
         addBuiltins(result)
         addKeywords(position, result)
+    }
+
+    private fun isInsideUsesClause(position: PsiElement): Boolean =
+        com.intellij.psi.util.PsiTreeUtil.getParentOfType(
+            position,
+            com.activemind.intellij.pascal.psi.PascalUsesClause::class.java,
+        ) != null
+
+    /**
+     * Unit names available to import.
+     *
+     * `PascalUsesItemMixin.getVariants()` already returns these, but reference variants are not merged
+     * into completion for this element — measured, not assumed: the popup was empty. The contributor is
+     * the mechanism that works, which is the same conclusion reached for identifier references.
+     *
+     * The unit being edited is excluded: a unit cannot use itself.
+     */
+    private fun addUnitNames(position: PsiElement, result: CompletionResultSet) {
+        val file = position.containingFile?.originalFile ?: return
+        val own = com.intellij.psi.util.PsiTreeUtil
+            .findChildOfType(file, com.activemind.intellij.pascal.psi.PascalUnitHeader::class.java)
+            ?.name
+            ?.toPascalKey()
+
+        com.activemind.intellij.pascal.resolve.PascalUnitResolver
+            .availableUnitNames(file.project, com.intellij.psi.search.GlobalSearchScope.projectScope(file.project))
+            .filter { it.toPascalKey() != own }
+            // De-duplicated by key: two files may legitimately be indexed under one unit name while a
+            // rename is half-finished, and the same name twice in a popup reads as a bug.
+            .distinctBy { it.toPascalKey() }
+            .forEach { result.addElement(LookupElementBuilder.create(it).withTypeText("unit")) }
     }
 
     /**

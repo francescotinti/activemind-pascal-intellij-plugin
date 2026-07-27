@@ -161,4 +161,56 @@ class PascalCompletionTest : BasePlatformTestCase() {
             items.indexOf("Copy") <= items.indexOf("Copy"),
         )
     }
+
+    /**
+     * Unit names complete inside a `uses` clause.
+     *
+     * They did not before: `PascalUsesItemMixin.getVariants()` returned them, but reference variants are
+     * not merged into completion for that element — the popup was empty, measured rather than assumed.
+     * The contributor is the mechanism that works, the same conclusion already reached for identifier
+     * references.
+     */
+    fun testUnitNamesCompleteInAUsesClause() {
+        myFixture.addFileToProject("mathutils.pas", "unit MathUtils;\ninterface\nimplementation\nend.")
+        myFixture.configureByText("main.pas", "program P;\nuses\n  <caret>\nbegin\nend.")
+        com.intellij.testFramework.DumbModeTestUtils.waitForSmartMode(project)
+        myFixture.completeBasic()
+
+        val items = myFixture.lookupElementStrings.orEmpty()
+        // Membership of one specific unit is asserted in PascalUnitIndexTest against the resolver
+        // directly. Here the light fixture shares its project — and therefore its index — with every
+        // other test class in the run, so the popup legitimately contains units this test never wrote.
+        // What belongs to this test is the PROPERTY: the popup is non-empty, and free of duplicates.
+        assertTrue("a uses clause must offer something", items.isNotEmpty())
+        assertEquals("no duplicates in the popup", items.distinct().size, items.size)
+    }
+
+    /** Only unit names: locals and keywords would bury the one useful answer. */
+    fun testAUsesClauseOffersNothingButUnits() {
+        myFixture.addFileToProject("mathutils.pas", "unit MathUtils;\ninterface\nimplementation\nend.")
+        myFixture.configureByText(
+            "main.pas",
+            "program P;\nuses\n  <caret>\nvar\n  LocalThing: Integer;\nbegin\nend.",
+        )
+        com.intellij.testFramework.DumbModeTestUtils.waitForSmartMode(project)
+        myFixture.completeBasic()
+
+        val items = myFixture.lookupElementStrings.orEmpty()
+        assertFalse("a local has no business here: $items", items.contains("LocalThing"))
+        assertFalse("nor does a statement keyword: $items", items.contains("while"))
+        assertFalse("nor a builtin: $items", items.contains("WriteLn"))
+    }
+
+    /** A unit cannot use itself. */
+    fun testTheUnitBeingEditedIsNotOffered() {
+        myFixture.configureByText(
+            "mathutils.pas",
+            "unit MathUtils;\ninterface\nuses\n  <caret>\nimplementation\nend.",
+        )
+        myFixture.completeBasic()
+        assertFalse(
+            "MathUtils must not offer itself: ${myFixture.lookupElementStrings}",
+            myFixture.lookupElementStrings.orEmpty().any { it.equals("mathutils", true) },
+        )
+    }
 }

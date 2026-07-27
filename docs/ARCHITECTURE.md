@@ -1,0 +1,154 @@
+# Architecture
+
+How the plugin is put together. This describes the shape of the code as it is; `docs/STATUS.md` records
+how it got that way and why particular alternatives were rejected, and `CLAUDE.md` is the binding
+specification the shape answers to.
+
+## The one rule everything else follows
+
+The plugin is a **native IntelliJ Platform language plugin**: PSI, references, indices and platform
+services. Not a Language Server client, not a syntax highlighter with extras, not a fork of an existing
+plugin. Free Pascal stays the authority on what compiles; the plugin maintains an incremental,
+error-tolerant model so the editor stays useful while code is half-written (`CLAUDE.md` §0.1).
+
+Two consequences show up everywhere below: the parser must produce something usable from broken input,
+and **no feature may scan the project** — anything cross-file goes through an index.
+
+## Layers
+
+`CLAUDE.md` §4.2 defines five layers. Each maps to packages under
+`src/main/kotlin/com/activemind/intellij/pascal/`:
+
+| Layer | Packages | Responsibility |
+|---|---|---|
+| **A — Syntax** | `src/main/grammar/` (`Pascal.flex`, `Pascal.bnf`), `parser/`, `src/main/java/…/parser/PascalParserUtil.java`, `lexer/`, `psi/`, `psi/impl/` | tokens, grammar, error recovery, PSI |
+| **B — Symbols & types** | `resolve/`, `types/`, `stubs/`, `index/`, `directives/` | scopes, visibility, inference, cross-file symbols, conditional compilation |
+| **C — Project model** | `project/`, and the settings half of `toolchain/` | defines, paths, main source |
+| **D — Toolchain** | `toolchain/`, `run/` | finding fpc, building command lines, compiling, running, diagnostics |
+| **E — IDE features** | `editor/`, `completion/`, `navigation/`, `documentation/`, `refactoring/`, `inspections/`, `formatter/` | everything the user touches |
+
+Shared: `lang/` (language, file type, icons), `util/` (`PascalKeys.kt`), `PascalBundle.kt`.
+
+## Layer A — syntax
+
+**Lexer** (`Pascal.flex` → generated `PascalLexer`). Keywords are matched case-insensitively through a
+single lookup table, so there is exactly one keyword list in the project. Compiler directives are
+distinguished from comments by the `$` immediately after the opener, and are separate tokens — never
+comments. Unterminated strings and comments are returned as recoverable tokens rather than errors.
+
+**Parser** (`Pascal.bnf` → generated `PascalParser`). Recovery is attached **per rule**, never globally
+(`docs/GRAMMAR-DESIGN.md` decision 4): a global `recoverWhile` hides real errors. Pins mark the token
+after which a rule is committed — several carry comments explaining that moving them would turn a stray
+word into a cascade of errors.
+
+`PascalParserUtil` is deliberately **Java**: the generated parser inherits `GeneratedParserUtilBase`'s
+statics through it. It supplies three things the grammar cannot express:
+
+- `contextualKeyword` — for words that steer the grammar in one position and are ordinary identifiers
+  everywhere else (`helper`), which must therefore never become lexer keywords;
+- `typeArgumentListAhead` / `typeArgumentListAheadInExpr` — the balanced-bracket lookahead that tells
+  Delphi's `TList<Integer>` from `A < B`;
+- `consumeAnyToken` — for `asm … end`, whose body is another language and is swallowed token by token.
+
+**PSI.** Generated interfaces and implementations, with behaviour added through Grammar-Kit `mixin`
+attributes — no generated class is ever edited. Named declarations share `PascalNamedElementImpl`
+(AST-backed) or `PascalStubbedNamedElementImpl` (stub-backed); the naming logic itself lives once, in
+`PascalNamedElementSupport`, because a stubbed element must extend `StubBasedPsiElementBase` and cannot
+also extend `ASTWrapperPsiElement`.
+
+## Layer B — symbols, types and stubs
+
+**Stubs are the load-bearing design decision.** A stub is a small serialized summary of a declaration,
+stored in an index, so a cross-file question can be answered without parsing the file that holds the
+answer. The current API is used throughout — `LanguageStubDefinition` + `StubRegistryExtension`
+(`stubs/PascalStubDefinition.kt`); the obsolete `IStubFileElementType` appears nowhere, even though the
+SDK documentation still describes it.
+
+Stubs exist for the unit header, top-level declarations (type, routine, const, var) and members (field,
+property, enum member). Each carries: every name it introduces (`A, B: Integer` declares two), whether
+it is visible to importers, its Pascal visibility, its ancestor names, whether it declares a body of its
+own, and the type a helper extends. Six indices are keyed on those:
+`PascalUnitIndex`, `PascalTypeIndex`, `PascalRoutineIndex`, `PascalConstantIndex`, `PascalMemberIndex`,
+`PascalHelperIndex`.
+
+**The performance invariant.** `StubBasedPsiElement.getStub()` is non-null only while a file's AST has
+not been loaded. Tests assert it after cross-unit resolution, typing and member enumeration — so the
+claim "this does not parse the declaring unit" is checked mechanically rather than believed. It is also
+how three separate accidental parses were found, one of which parsed *every file in the directory* on
+every unresolved name.
+
+**Types** (`types/`) are a deliberately shallow model (`CLAUDE.md` §20.2). `Unknown` and `Error` are
+distinct and the distinction is load-bearing: "we could not work this out" must never be presented as
+"this is wrong". Inference covers what member access needs — declared types, aliases, pointers, arrays,
+generic substitution — and returns `Unknown` rather than guessing. Arithmetic is *not* folded, because
+the result type depends on promotion rules and operator overloads.
+
+**Directives** (`directives/`) give the opaque `{$…}` token meaning: one parser serves both include
+navigation and conditional evaluation. Inactive branches are reported as ranges, never removed from the
+PSI — excluded code stays parsed, editable and navigable (`CLAUDE.md` §20.4).
+
+## Layer C — project model
+
+Intentionally thin. There is no custom `Sdk`; configuration is a project-level
+`PersistentStateComponent` (`toolchain/PascalToolchainSettings.kt`, stored in `.idea/pascal.xml`).
+`project/PascalDefinesSettings.kt` reads the conditional symbols from that same configuration rather
+than keeping a second list: a symbol that changes what fpc compiles and one that changes what the editor
+greys out must be the same symbol, or the editor is lying.
+
+## Layer D — toolchain
+
+`PascalToolchainDetector` probes a candidate compiler with `-iV`, `-iTP`, `-iTO`, accepting a **version
+range** (≥ 3.2.2) rather than matching one release. `PascalCommandLineBuilder` produces arguments as a
+**list** handed to `GeneralCommandLine`; no shell is ever involved, so a path with spaces needs no
+quoting and a project setting cannot smuggle in a second command. `PascalCompilerOutputParser` handles
+all three shapes fpc actually emits — with column, with line only, and with no position at all — and
+requires a *known* severity word, because banner lines look exactly like diagnostics.
+
+Every flag and every probe was verified by compiling with it. That habit belongs to the architecture,
+not just to the history: the compiler is the authority (§35), and the differential suite
+(`fpcIntegrationTest`, opt-in) keeps it that way.
+
+## Layer E — IDE features
+
+Standard platform extension points, 35 of them, registered in `META-INF/plugin.xml` and grouped there by
+concern. Two patterns recur:
+
+- **Inspections prefer silence.** `inspections/PascalInspectionGuards.kt` holds the conditions under
+  which any inspection reasoning about *absence* must say nothing: a parse error (the parser has already
+  spoken), a compiler directive (a declaration may be in a branch the plugin cannot see), an `asm` block
+  (its identifiers are invisible). A false positive costs more than a missed warning (§17.2, §34).
+- **Quick fixes and refactorings separate decision from edit.** `PascalIntroduceVariable` returns a
+  *plan* — including a refusal with a reason — and the handler turns it into a document change. That
+  split is what makes the decision testable without an editor, and refusing is a large part of the
+  behaviour.
+
+## Threading
+
+External processes never run on the EDT. Probing and compiling both go through
+`ExecUtil.execAndGetOutput` with an explicit timeout; `OSProcessHandler.waitFor()` is called nowhere,
+which since the 2026.1 cycle logs an error off its allowed threads — avoiding the API entirely means a
+later refactoring cannot reintroduce the violation. The compile itself runs inside `startProcess`, which
+the platform already calls off the EDT, and the toolchain probe asserts it is not on the EDT.
+
+Caching goes through `CachedValuesManager` keyed on a `PsiFile` with
+`PsiModificationTracker.MODIFICATION_COUNT`. No service holds PSI; no `VirtualFile` is cached without
+invalidation; the resolution objects are stateless.
+
+## Case insensitivity
+
+Pascal is case-insensitive, so there is exactly **one** normalisation function:
+`String.toPascalKey()` in `util/PascalKeys.kt`, `Locale.ROOT`, tested under a Turkish default locale.
+Every index key and every name comparison goes through it. Original casing is never lost — it stays in
+the PSI for rendering and rename.
+
+One subtlety worth knowing: a declaration list takes its **first** name (`A, B: Integer` → `A`) while a
+qualified name takes its **last** segment (`TPerson.Describe` → `Describe`), because the parts mean
+different things. The AST and the stub agreed on this only after a bug where a field's name depended on
+whether its file happened to be parsed.
+
+## Build
+
+Single-module Gradle project. Generated lexer and parser sources live under
+`build/generated/sources/grammarkit-lexer/` and `…-parser/` — separate roots, never committed, always
+reproducible from the grammars. `generateLexer` needs `pathToClass` set explicitly or it reports
+UP-TO-DATE with its output deleted. Kotlin stdlib is not bundled; the platform provides it.

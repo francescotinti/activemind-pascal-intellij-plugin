@@ -1,52 +1,98 @@
 # Object Pascal for IntelliJ IDEA
 
-Native Object Pascal / Free Pascal language support for IntelliJ IDEA — a PSI-based
-language plugin (not an LSP wrapper, not a syntax highlighter). Free Pascal remains the
-final authority for compilation; the plugin provides the interactive IDE experience.
+Native Object Pascal / Free Pascal language support for IntelliJ IDEA — a PSI-based language plugin,
+not an LSP wrapper and not a syntax highlighter. Free Pascal remains the final authority for
+compilation; the plugin provides the interactive IDE experience around it.
 
-- **Target IDE:** IntelliJ IDEA 2026.2.0.1 (build 262.8665.337)
-- **Toolchain:** Java 25, Gradle 9.5.0, Kotlin 2.4.10, IntelliJ Platform Gradle Plugin 2.18.1
-- **Primary Pascal toolchain:** Free Pascal Compiler 3.2.3 (minimum supported: 3.2.2)
-- **Status:** pre-implementation / bootstrap — see `docs/STATUS.md`
+- **Target IDE:** IntelliJ IDEA 2026.2.0.1 (build 262.8665.337), `since-build` 262
+- **Pascal toolchain:** Free Pascal 3.2.3 (minimum supported: 3.2.2)
 - **License:** Artistic License 2.0 (see `LICENSE`)
+- **Status:** pre-1.0. Working and usable; see `docs/20260727_fable5.md` for what stands between here
+  and a production release, and `CHANGELOG.md` for what exists today.
 
-## Current state
+## What it does
 
-This branch is in the **sharpening** phase: the specification was verified against
-authoritative sources before any code, and the Milestone-0 bootstrap files were authored.
-Nothing has been built or validated in CI yet — that happens on a local machine with the
-IntelliJ Platform available (see the environment note in `docs/VERIFICATION.md` §7).
+**Language.** `.pas`, `.pp`, `.p`, `.lpr`, `.dpr`, `.dpk`, `.inc` are recognised as Object Pascal, with
+an error-tolerant parser: a broken declaration does not discard the rest of the file. Both `objfpc` and
+`delphi` spellings are accepted, including generics in either form (`generic`/`specialize` and Delphi's
+`TList<Integer>`), class/record/type helpers, operator overloading, `exports`, and `asm … end` blocks.
 
-## Building locally (Milestone 0)
+**Navigation and resolution.** Go to Declaration across units, Go to Symbol over units, types,
+routines, constants, variables and members, Find Usages, and semantic Rename — all case-insensitive as
+Pascal requires. Cross-unit lookups are served from stub indices, so opening a declaration does not
+parse the unit that holds it.
 
-The Gradle wrapper JAR/scripts are generated locally with Gradle 9.5.0 (they are not
-committed to avoid pinning a wrong-version JAR):
+**Editing.** Completion (keywords, compiler builtins, locals, imported symbols, members after `.`,
+ranked by expected type), Parameter Info with overloads, Quick Documentation, a formatter with Pascal
+code style, folding, Structure View, and brace matching that pairs `end` with the block that actually
+opened it.
+
+**Analysis.** Five inspections — unresolved reference, duplicate `uses` entry, unit/file name mismatch,
+routine declared but never implemented, unused local — each with quick fixes where a fix can be applied
+without changing meaning. `{$IFDEF}` and friends are evaluated against the project's defines and
+excluded branches are greyed out while staying fully editable; `{$I file.inc}` is navigable.
+
+**Building and running.** Point the plugin at an `fpc` executable in **Settings → Tools → Free
+Pascal**, test it with one click, then create a *Free Pascal* run configuration to compile a program
+and run it in the IDE console. Compiler errors, warnings, notes and hints are parsed, and the ones
+carrying a position are clickable.
+
+Not yet: Lazarus project import, a debugger, and the heavier refactorings. See `CHANGELOG.md` under
+"Known gaps".
+
+## Installing
+
+The plugin is distributed as a ZIP, built from source or downloaded from a CI run's artifacts.
 
 ```bash
-gradle wrapper \
-  --gradle-version 9.5.0 \
-  --distribution-type bin \
-  --gradle-distribution-sha256-sum 553c78f50dafcd54d65b9a444649057857469edf836431389695608536d6b746
+./gradlew clean buildPlugin      # produces build/distributions/*.zip
 ```
 
-Then run the Milestone-0 acceptance commands:
+Then in IntelliJ IDEA 2026.2.0.1 or newer:
+
+**Settings → Plugins → ⚙ → Install Plugin from Disk…** → select the **ZIP** (do not extract it) →
+confirm → restart the IDE.
+
+After restarting, open a `.pas` file to confirm the language is recognised, then set the compiler path
+in **Settings → Tools → Free Pascal** and press *Test toolchain*; it should report the detected
+version, CPU and OS.
+
+To update, build a new ZIP and install it the same way. To uninstall: **Settings → Plugins →
+Installed → Object Pascal → Uninstall**. Uninstalling leaves your sources and any Lazarus
+configuration untouched.
+
+## Developing
+
+Requires JDK 25 and IntelliJ IDEA 2026.2.0.1 as the target platform. The Gradle wrapper is committed;
+Gradle itself is 9.5.0 and pinned by checksum.
 
 ```bash
-./gradlew --version                         # must report JVM 25
-./gradlew clean test
-./gradlew verifyPluginProjectConfiguration
-./gradlew verifyPluginStructure
-./gradlew buildPlugin                        # ZIP under build/distributions
-./gradlew runIde                             # sandbox IDE
+./gradlew test                   # full suite, no external toolchain needed
+./gradlew runIde                 # sandbox IDE with the plugin installed
+./gradlew clean test verifyPluginProjectConfiguration verifyPluginStructure buildPlugin verifyPlugin
 ```
+
+The last line is the full gate every change must pass. One suite is opt-in, because the ordinary tests
+must not depend on software being installed:
+
+```bash
+FPC_EXECUTABLE="$(command -v fpc)" ./gradlew fpcIntegrationTest   # differential tests vs a real fpc
+```
+
+Generated lexer and parser sources live under `build/` and are never committed — they are reproduced
+from `src/main/grammar/Pascal.flex` and `Pascal.bnf` on every build.
 
 ## Documentation
 
 | Doc | Contents |
 |---|---|
-| `docs/STATUS.md` | Current phase, decisions, spec deltas, next steps |
-| `docs/VERIFICATION.md` | Fact-check of versions/APIs/toolchain + legal + environment, with sources |
+| `CLAUDE.md` | The binding project specification |
+| `docs/20260727_fable5.md` | Project analysis and the prescriptive road to 1.0 |
+| `docs/ARCHITECTURE.md` | How the plugin is put together, layer by layer |
+| `docs/RESOLUTION.md` | How a name becomes a declaration |
+| `docs/STATUS.md` | Milestone history, decisions taken, and why |
+| `docs/VERIFICATION.md` | Fact-check of versions, APIs and toolchain, with sources |
 | `docs/GRAMMAR-DESIGN.md` | Lexer/parser foundational decisions |
-| `docs/decisions/ADR-0001-native-psi-plugin.md` | Architecture decision record |
-
-The binding project specification is `CLAUDE.md` (to be added to the repository in Task 1).
+| `docs/GRAMMAR-COVERAGE.md` | Which constructs are supported, and to what depth |
+| `docs/TESTING.md` | Testing strategy |
+| `docs/decisions/` | Architecture decision records |
