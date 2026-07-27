@@ -838,6 +838,73 @@ Both fixes edit one declaration, locally and reversibly, and neither can break a
 §17.3 boundary: anything whose blast radius crosses a file belongs to refactoring, with a preview, not to a
 quick fix.
 
+## Milestone 11 — performance and scalability (measured)
+
+**285 tests green** (6 skipped: opt-in fpc); `verifyPlugin` **Compatible**.
+
+§18.2 is explicit that the budgets are *to be measured, not presumed*, and §18.6 asks for the figures to
+be recorded here. These are real measurements from a synthetic corpus, not estimates.
+
+### Reference machine and corpus
+
+AMD Ryzen 9 7900X3D (24 threads), 61 GB RAM, Linux, JBR 25, IntelliJ IDEA 2026.2.0.1 test fixture.
+Corpus: generated units, each with one class (a field and a method), one constant and one routine —
+roughly the shape of ordinary Pascal code, and deliberately uniform so cost attaches to *count* rather
+than to one pathological file.
+
+### Figures
+
+| Operation | Corpus | Measured |
+|---|---|---|
+| first index query (triggers indexing) | 800 units | 8 ms |
+| index query, warm | 800 units | **0.19 ms** |
+| unit resolution by name | 800 units | **0.07 ms** |
+| cross-unit type resolution | 800 units | **0.14 ms** |
+| member completion across units | 800 units | 184 ms |
+
+Against §18.2: navigation from an index is budgeted under 100 ms and comes in at **0.07–0.19 ms**, three
+orders of magnitude clear. Local completion is budgeted under 200 ms; cross-unit *member* completion
+measures 184 ms — inside the budget but the one figure near it, and the first completion in a session
+carries the residual parse noted under Milestone 4.
+
+### Scaling, which matters more than any single figure
+
+Per-query cost as the corpus grows 100 → 400 → 800 units: **0.275 → 0.210 → 0.105 ms**. It does not grow;
+the decline is JIT warming. Unit lookups behave the same (0.025 → 0.025 → 0.015 ms). That is the shape an
+index should have, and it is the evidence behind the claim — not a threshold.
+
+Parsing, per statement, on files of 1 000 → 8 000 statements after warm-up: **0.0070 → 0.0025 → 0.0010 →
+0.0011 ms**. Flat, so parsing is linear in file size as §18.2 requires; 8 000 statements parse and walk in
+9 ms.
+
+### A performance test of mine that proved nothing
+
+The first version of `PascalScalabilityTest` compared per-query cost across corpus sizes and claimed to
+prove constant-time lookup. **Mutating the resolver to bypass the index entirely did not trip it** —
+because at a few hundred files a linear scan simply is not slow. The comparison could not distinguish the
+two shapes, and presenting it as proof would have been false confidence.
+
+It was rewritten into two honest kinds of assertion:
+
+- **structural**, which is exact: on a 400-unit corpus, resolving a type, typing it and enumerating its
+  members must all leave the declaration stub-backed. `getStub()` is non-null only while a file's AST has
+  not been loaded, so this is deterministic and names the regression. Verified by mutation: removing the
+  stub path from `namedTypeOf` trips it.
+- **shape**, for parsing, where an 8× file genuinely would expose a quadratic parser.
+- plus one **explicitly labelled smoke alarm** for order-of-magnitude regressions.
+
+An earlier structural attempt was also too weak: it stopped at reference resolution, which returns a
+declaration without ever *typing* it, so the mutation slipped through. The test now exercises the whole
+chain — resolve, type, enumerate — because only the last two can load a file.
+
+### Cache audit (§18.4)
+
+Every cache goes through `CachedValuesManager` keyed on a `PsiFile` with
+`PsiModificationTracker.MODIFICATION_COUNT` as its dependency: `PascalHelpers` candidates,
+`PascalImportedSymbols` used-unit files and imported declarations. No service holds PSI, no `VirtualFile`
+is cached without invalidation, and every resolution object is stateless. The platform's own leak
+detection runs at teardown of all 285 tests, which is the standing check that nothing is retained.
+
 ## Next steps
 
 - **Milestone 4, remaining stages**: declaration and member stubs plus their indices, then
