@@ -1392,6 +1392,40 @@ Three self-inflicted detours, recorded so they are not repeated:
   wrong — `Path`'s natural order is per-segment, not the string order a script produces — and the wrong
   file was blamed. The harness now records its own position instead of it being inferred.
 
+## Milestone 9 — Lazarus, read-only (2026-07-27)
+
+Three facts decided the design, all taken from the 485 `.lpi` files Lazarus 4.8 ships rather than from
+documentation, because there is no published schema and the format has drifted across nine versions:
+
+- repeated elements appear **both** numbered (`<Unit0>`) and bare (`<Unit>`), sometimes in files of the
+  same vintage, so both spellings are read and document order is what counts;
+- `MainUnit` is an **index** into that list — §16.3's warning is literal, and an index addressing nothing
+  now yields no main unit rather than a neighbouring one;
+- `PathDelim` declares the separator the file was written with and agrees with the paths inside in all
+  485 files, so a Windows-authored project reads correctly on Linux without guessing.
+
+The macro inventory §16.4 demands is the 16 macros those files actually use. None is expanded: expansion
+needs the surrounding Lazarus installation and the active mode, and a path with an unexpanded macro is
+reported as skipped rather than imported as a directory that does not exist.
+
+Import computes a **plan** which is displayed and only then applied, and which only ever adds. That is
+what makes §16.6's "never destructive" checkable by the person clicking Import rather than merely
+promised in a method body. Five mutations of the planner — overwrite an existing target, import macro
+paths anyway, re-add configured paths, clobber the main source, replace instead of append — are each
+caught by a test.
+
+`lazbuild` is a **separate** run configuration type. It answers a different question from fpc: it reads
+the `.lpi` and decides the flags itself, including package dependencies the plugin does not model.
+It builds and does not run the result, because a Lazarus project's entry point is frequently a GUI
+application whose executable path would have to be guessed. Option spellings came from `lazbuild --help`
+on the installed 4.8, and the generated command line was used to build a real project — with a space in
+its path and a non-default build mode — which produced the binary that mode names.
+
+The first draft of the import UI cost three deprecated-API usages (`Messages.showChooseDialog` twice,
+`DumbService.runReadActionInSmartMode`). Replacing the prompt sequence with a single UI DSL v2 dialog
+removed two of them and produced the better design anyway, since the choices interact; the third became
+`ReadAction.nonBlocking().inSmartMode()`. The verifier is back to Compatible with no deprecated usage.
+
 ## Next steps
 
 - **Milestone 4, remaining stages**: declaration and member stubs plus their indices, then

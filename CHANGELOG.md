@@ -89,11 +89,26 @@ Nothing released yet: `0.1.0-SNAPSHOT` is a development build, installable from
 - Completion after a chain of two or more links (`O.Inner.`) returned nothing. Single-link
   completion always worked, which is why it went unnoticed.
 
+### Added, Lazarus (Milestone 9)
+
+- **Lazarus project import, read-only.** *Tools → Import Lazarus Project…* reads a `.lpi` and offers
+  its main source, search paths, defines, output directory and target as additions to the Free Pascal
+  settings, per build mode. The dialog shows exactly what will change before anything changes; nothing
+  already configured is removed or overwritten, and the Lazarus files themselves are never written.
+  Paths still containing an unexpanded macro are listed as skipped rather than imported.
+- **`lazbuild` run configuration**, with build mode, target OS/CPU, widget set and a rebuild switch.
+  Compiler diagnostics in its output are clickable. If `lazbuild` is on `PATH` no configuration is
+  needed.
+- `.lpi` and `.lpk` open as XML instead of as unknown files.
+
 ### Known gaps
 
+- Lazarus path macros (`$(TargetCPU)`, `$(ProjOutDir)`, …) are recognised but not expanded: a path
+  using one is reported as skipped rather than guessed at.
+- Importing does not follow later edits of the `.lpi`; re-run the import to pick them up.
 - In Delphi mode, `Foo(A < B, C > (D))` is read as a generic call rather than two comparisons. It
   still parses without errors, so nothing is flagged as invalid; only that expression's structure is
   wrong. Distinguishing the two needs to know whether `Foo` is generic, which the parser cannot ask.
 - Completing after a `.` on a type from another unit still parses that unit: listing *all* members of a
   type cannot be answered by a name-keyed index. Looking a single member up does not.
-- No Lazarus project import or debugger yet.
+- No debugger yet.

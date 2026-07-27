@@ -37,8 +37,13 @@ Pascal**, test it with one click, then create a *Free Pascal* run configuration 
 and run it in the IDE console. Compiler errors, warnings, notes and hints are parsed, and the ones
 carrying a position are clickable.
 
-Not yet: Lazarus project import, a debugger, and the heavier refactorings. See `CHANGELOG.md` under
-"Known gaps".
+**Lazarus.** *Tools → Import Lazarus Project…* reads a `.lpi` and offers its main source, search paths,
+defines and target as additions to the Free Pascal settings, per build mode — showing exactly what will
+change before it changes, never removing what you configured by hand, and never writing the Lazarus
+files. A *Lazarus (lazbuild)* run configuration builds the project with `lazbuild`, with clickable
+diagnostics.
+
+Not yet: a debugger, and the heavier refactorings. See `CHANGELOG.md` under "Known gaps".
 
 ## Installing
 
