@@ -7,6 +7,25 @@ All notable, user-visible changes to the Object Pascal plugin. Format based on
 Engineering detail — decisions, verified facts and things deliberately left out — lives in
 `docs/STATUS.md`. This file records only what a user of the plugin would notice.
 
+## [1.1.0] — 2026-07-27
+
+### Added
+
+- **New Project → Object Pascal.** Creates the three directories a Free Pascal build actually needs —
+  sources, compiled units, executable — and writes them into the project's settings in the same step,
+  together with a runnable main program. Deciding them one at a time in a settings dialog afterwards is
+  what this replaces. An `fpc` on `PATH` is picked up automatically; one you chose is never overwritten.
+- **File → New → Object Pascal File**, with unit, program and include skeletons. Each pins
+  `{$mode objfpc}`, because the compiler's default is neither dialect this plugin targets, and each is
+  parsed by a test — a skeleton that does not compile is worse than no skeleton.
+
+### Fixed
+
+- **The project's Free Pascal settings never reached the compiler.** Unit, include and library search
+  paths, both output directories, defines, target and extra arguments were stored, shown, and then
+  dropped: the build ran with the compiler, the main source and the mode alone. This also meant the
+  Lazarus import, which writes into exactly those fields, had no effect on a build.
+
 ## [1.0.1] — 2026-07-27
 
 ### Fixed

@@ -1,0 +1,9 @@
+unit ${NAME};
+
+{$mode objfpc}{$H+}
+
+interface
+
+implementation
+
+end.

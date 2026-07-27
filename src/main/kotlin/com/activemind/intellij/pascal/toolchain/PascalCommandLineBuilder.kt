@@ -26,7 +26,46 @@ class PascalBuildRequest(
     var targetCpu: String = "",
     val environment: MutableMap<String, String> = mutableMapOf(),
     var inheritParentEnvironment: Boolean = true,
-)
+) {
+    companion object {
+        /**
+         * A request carrying **everything** the project's settings say (CLAUDE.md §15.2).
+         *
+         * Building the request field by field at the call site is how the search paths, output
+         * directories and defines came to be stored, shown and then silently dropped: the compiler was
+         * invoked with the mode and the main source alone. A setting that does not reach the compiler is
+         * worse than one that does not exist, because the build then fails for a reason the user has
+         * already fixed — and it is what makes the Lazarus import mean anything, since the import writes
+         * into exactly these fields.
+         *
+         * Blank entries are dropped rather than passed: `-Fu` with no path is not a search path.
+         */
+        fun fromSettings(
+            settings: PascalToolchainState,
+            mainSource: Path,
+            mode: PascalMode,
+        ): PascalBuildRequest = PascalBuildRequest(
+            compiler = Path.of(settings.fpcExecutablePath),
+            mainSource = mainSource,
+            mode = mode,
+            outputUnitDirectory = settings.outputUnitDirectory.toPathOrNull(),
+            outputExecutableDirectory = settings.outputExecutableDirectory.toPathOrNull(),
+            unitPaths = settings.unitPaths.toPaths(),
+            includePaths = settings.includePaths.toPaths(),
+            libraryPaths = settings.libraryPaths.toPaths(),
+            defines = settings.defines.map(String::trim).filter(String::isNotEmpty).toMutableList(),
+            extraArguments = settings.extraArguments,
+            targetOs = settings.targetOs,
+            targetCpu = settings.targetCpu,
+        )
+
+        private fun String.toPathOrNull(): Path? =
+            trim().takeIf { it.isNotEmpty() }?.let { runCatching { Path.of(it) }.getOrNull() }
+
+        private fun List<String>.toPaths(): MutableList<Path> =
+            mapNotNull { it.toPathOrNull() }.toMutableList()
+    }
+}
 
 /**
  * Builds the fpc invocation (CLAUDE.md §15.5).

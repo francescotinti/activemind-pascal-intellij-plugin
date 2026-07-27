@@ -1,0 +1,6 @@
+program ${NAME};
+
+{$mode objfpc}{$H+}
+
+begin
+end.

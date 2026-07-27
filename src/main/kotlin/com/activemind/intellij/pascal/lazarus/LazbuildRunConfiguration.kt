@@ -2,6 +2,7 @@ package com.activemind.intellij.pascal.lazarus
 
 import com.activemind.intellij.pascal.PascalBundle
 import com.activemind.intellij.pascal.lang.PascalIcons
+import com.activemind.intellij.pascal.toolchain.PascalExecutables
 import com.intellij.execution.Executor
 import com.intellij.execution.configurations.ConfigurationFactory
 import com.intellij.execution.configurations.ConfigurationType
@@ -14,8 +15,6 @@ import com.intellij.execution.runners.ExecutionEnvironment
 import com.intellij.openapi.options.SettingsEditor
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.NlsActions
-import com.intellij.util.EnvironmentUtil
-import java.io.File
 import java.nio.file.Files
 import java.nio.file.InvalidPathException
 import java.nio.file.Path
@@ -125,29 +124,7 @@ class LazbuildRunConfiguration(
         if (configured.isNotEmpty()) {
             return runCatching { Path.of(configured) }.getOrNull()?.takeIf { Files.isExecutable(it) }
         }
-        return findOnPath(LAZBUILD)
-    }
-
-    /**
-     * `lazbuild` on `PATH`, if it is there.
-     *
-     * Reads the environment through the platform's [EnvironmentUtil] rather than `System.getenv`: on
-     * macOS a GUI-launched IDE inherits a stripped environment, and the platform's copy is the one that
-     * reflects the user's login shell.
-     */
-    private fun findOnPath(name: String): Path? {
-        val path = EnvironmentUtil.getValue("PATH") ?: return null
-        val candidates = if (System.getProperty("os.name").startsWith("Windows")) {
-            listOf("$name.exe", "$name.bat", name)
-        } else {
-            listOf(name)
-        }
-        return path.split(File.pathSeparatorChar)
-            .asSequence()
-            .filter { it.isNotBlank() }
-            .flatMap { directory -> candidates.map { runCatching { Path.of(directory, it) }.getOrNull() } }
-            .filterNotNull()
-            .firstOrNull { Files.isExecutable(it) }
+        return PascalExecutables.findOnPath(LAZBUILD)
     }
 
     override fun checkConfiguration() {
