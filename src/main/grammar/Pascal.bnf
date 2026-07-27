@@ -242,7 +242,12 @@ subrangeType ::= expr '..' expr
 routineType ::= (PROCEDURE | FUNCTION) parameterList? (':' typeRef)? (OF OBJECT)?
 
 recordType ::= PACKED? RECORD helperSuffix? memberDecl* END { pin=2 }
-classType ::= PACKED? classKind helperSuffix? classHeritage? memberDecl* END { pin=2 }
+// The body is OPTIONAL because `TA = class;` is a forward declaration — verified with fpc 3.2.3, and
+// idiomatic wherever two classes refer to each other. Requiring `END` made every forward declaration an
+// error, and in generated bindings there are hundreds of them inside a single `type` section: the
+// resulting recovery cascade is what made one 119k-line RTL file dominate an entire corpus run.
+classType ::= PACKED? classKind helperSuffix? classHeritage? classBody? { pin=2 }
+private classBody ::= memberDecl* END
 private classKind ::= CLASS | OBJECT | INTERFACE
 
 // `TFoo = class helper for TBar` — injects members into an already-declared type.
@@ -393,7 +398,18 @@ primaryExpr ::= literal
               | specializeExpr
               | referenceExpr
 
-parenExpr ::= '(' expr ')' { pin=1 }
+// Also the constant-aggregate form, which is not optional to support: `(1, 2, 3)` for arrays and
+// `(Field: value; Field: value)` for records, verified with fpc 3.2.3.
+//
+// Without it every aggregate failed, and a generated codepage table with 256 record aggregates inside
+// one array aggregate produced backtracking so severe that a single 543-line file stalled a corpus run
+// indefinitely. The cost was never in file size — it was in nesting failures.
+parenExpr ::= '(' aggregateItem (aggregateSeparator aggregateItem)* ')' { pin=1 }
+private aggregateItem ::= recordFieldValue | expr
+// `Field: value` — a named field inside a record aggregate. The name is an ordinary identifier, so the
+// colon is what distinguishes this from an expression that merely starts with one.
+private recordFieldValue ::= IDENTIFIER ':' expr
+private aggregateSeparator ::= ',' | ';'
 setConstructor ::= '[' (setElement (',' setElement)*)? ']' { pin=1 }
 private setElement ::= expr ('..' expr)?
 inheritedExpr ::= INHERITED qualifiedName?

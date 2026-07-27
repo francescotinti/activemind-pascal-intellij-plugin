@@ -142,4 +142,110 @@ class PascalRemainingConstructsTest : BasePlatformTestCase() {
         end.
         """.trimIndent()
     )
+
+    /**
+     * `TA = class;` — a forward declaration, verified with fpc 3.2.3.
+     *
+     * Idiomatic wherever two classes refer to each other, and required whenever an array type is declared
+     * over a class defined later. Requiring `END` made every one of them an error; in generated bindings
+     * there are hundreds inside one `type` section, and the recovery cascade that followed is what made a
+     * single RTL file dominate an entire corpus run.
+     */
+    fun testForwardClassDeclaration() = assertParses(
+        """
+        program F;
+        type
+          TA = class;
+          TB = class;
+          TAArray = Array of TA;
+          TA = class
+            Other: TB;
+          end;
+          TB = class
+            Peer: TA;
+          end;
+        begin
+        end.
+        """.trimIndent()
+    )
+
+    /** Many forward declarations in one section must stay cheap, not merely correct. */
+    fun testManyForwardDeclarationsInOneTypeSection() {
+        val forwards = (1..300).joinToString("\n") { "  TFwd$it = class;" }
+        val startedAt = System.nanoTime()
+        assertParses("program F;\ntype\n$forwards\nbegin\nend.")
+        val millis = (System.nanoTime() - startedAt) / 1_000_000
+        assertTrue(
+            "300 forward declarations took ${millis}ms; recovery is cascading again",
+            millis < 10_000,
+        )
+    }
+
+    /**
+     * Constant aggregates: `(1, 2, 3)` for arrays, `(Field: value; Field: value)` for records.
+     *
+     * Verified with fpc 3.2.3. Found by the corpus: a generated codepage table in the FPC RTL — 256
+     * record aggregates nested inside one array aggregate, in a file of only 543 lines — stalled a corpus
+     * run indefinitely, because every inner aggregate failed and the outer one retried around each
+     * failure. The cost was never in file size.
+     */
+    fun testConstantAggregates() = assertParses(
+        """
+        program A;
+        type
+          TItem = record
+            Code: Integer;
+            Flag: Integer;
+          end;
+        const
+          Simple: array[0..2] of Integer = (1, 2, 3);
+          Records: array[0..1] of TItem = (
+            (Code: 15; Flag: 0),
+            (Code: 16; Flag: 1)
+          );
+          Nested: array[0..1] of array[0..1] of Integer = ((1, 2), (3, 4));
+        begin
+        end.
+        """.trimIndent()
+    )
+
+    /**
+     * A large aggregate must be cheap, not merely correct — this is the shape that stalled the run.
+     */
+    fun testALargeRecordAggregateParsesQuickly() {
+        val entries = (0..255).joinToString(",\n") { "    (Code: $it; Flag: 0)" }
+        val startedAt = System.nanoTime()
+        assertParses(
+            """
+            program A;
+            type
+              TItem = record
+                Code: Integer;
+                Flag: Integer;
+              end;
+            const
+              Map: array[0..255] of TItem = (
+            $entries
+              );
+            begin
+            end.
+            """.trimIndent()
+        )
+        val millis = (System.nanoTime() - startedAt) / 1_000_000
+        assertTrue("256 record aggregates took ${millis}ms; backtracking is cascading again", millis < 5_000)
+    }
+
+    /** A parenthesised expression is still just that — one item, no separator. */
+    fun testOrdinaryParenthesesStillParse() = assertParses(
+        """
+        program A;
+        var
+          X, Y: Integer;
+        begin
+          X := (Y + 1) * 2;
+          if (X > 1) and (Y < 2) then
+            WriteLn('ok');
+        end.
+        """.trimIndent()
+    )
 }

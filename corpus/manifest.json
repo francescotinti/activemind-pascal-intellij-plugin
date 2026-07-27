@@ -1,0 +1,56 @@
+{
+  "$comment": [
+    "External corpus for parser-robustness testing (CLAUDE.md §18.5).",
+    "Corpus FILES are never committed: they are large and carry their own licences.",
+    "This manifest is what is committed — the record of exactly what was tested.",
+    "The harness accepts either source: a local tree via PASCAL_CORPUS_DIR (fastest, and what a",
+    "developer machine with fpc-src already has) or archives fetched by the fetchCorpus task (CI)."
+  ],
+  "localSources": [
+    {
+      "name": "fpc-src-installed",
+      "purpose": "Free Pascal RTL and packages, as shipped alongside the installed compiler. Real production Pascal: heavy use of includes, conditional compilation and dialect corners that no hand-written fixture anticipates.",
+      "path": "/usr/share/fpcsrc",
+      "provenance": "Fedora package fpc-src-3.2.4~rc1-3.fc44.noarch",
+      "license": "LGPL-2.1-or-later with static-linking exception (RTL), GPL-2.0-or-later (some packages)",
+      "measured": {
+        "date": "2026-07-27",
+        "files": 8322,
+        "rtlLinesOfCode": 893539
+      }
+    }
+  ],
+  "downloadableSources": [
+    {
+      "name": "fpc",
+      "purpose": "Same RTL and packages, pinned to the MINIMUM supported compiler release (CLAUDE.md §2.1) so CI tests the lower bound rather than whatever the runner happens to ship.",
+      "url": "https://gitlab.com/freepascal.org/fpc/source/-/archive/release_3_2_2/source-release_3_2_2.tar.gz",
+      "pin": "release_3_2_2",
+      "pinKind": "git tag",
+      "license": "LGPL-2.1-or-later with static-linking exception (RTL), GPL-2.0-or-later (some packages)",
+      "scan": ["rtl", "packages"],
+      "sha256": null,
+      "$sha256Comment": "Captured on first fetch into build/corpus/<name>.sha256 and verified on every fetch thereafter. Recorded here once observed, rather than transcribed from an unverified source."
+    },
+    {
+      "name": "lazarus",
+      "purpose": "Lazarus LCL — a large independent Pascal codebase written by different hands, which exercises constructs the FPC RTL does not.",
+      "url": "https://gitlab.com/freepascal.org/lazarus/lazarus/-/archive/lazarus_3_6/lazarus-lazarus_3_6.tar.gz",
+      "pin": "lazarus_3_6",
+      "pinKind": "git tag",
+      "license": "LGPL-2.1-or-later with linking exception (LCL), GPL-2.0-or-later (IDE)",
+      "scan": ["lcl"],
+      "sha256": null
+    }
+  ],
+  "excludedFromScan": [
+    {
+      "pattern": "**/macpas/**",
+      "reason": "{$mode macpas} is an explicit non-goal (CLAUDE.md §3.1) — the plugin targets objfpc and delphi"
+    },
+    {
+      "pattern": "**/tests/**",
+      "reason": "the FPC test suite contains deliberately invalid programs; parsing them cleanly would be wrong"
+    }
+  ]
+}

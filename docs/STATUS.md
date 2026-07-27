@@ -1235,6 +1235,69 @@ configuration cache, but the repository is **private** and this session has no a
 access, so **the first actual workflow run is unconfirmed**. Someone with access should check the
 Actions tab once, particularly that the Gradle cache warms on the second run.
 
+## WP3 — real-corpus harness (partial: two parser defects fixed, one serious finding open)
+
+**370 tests green** (6 skipped); `verifyPlugin` **Compatible**. The corpus baseline is **not** complete —
+see the open finding at the end, which is worth more than the baseline would have been.
+
+### The harness
+
+`corpus/manifest.json` records what is tested without committing it (§18.5): the local `fpc-src` tree
+(8 322 files, 894 k lines in the RTL alone) and, for CI, archives pinned to `release_3_2_2` — the
+*minimum* supported compiler, so CI tests the lower bound. `fetchCorpus` downloads and checksums them;
+`corpusTest` runs the parser over whatever is configured.
+
+```
+PASCAL_CORPUS_DIR=/usr/share/fpcsrc ./gradlew corpusTest
+```
+
+### Two real defects the corpus found, both compiler-verified
+
+**Forward class declarations.** `TA = class;` is valid FPC and did not parse — `classType` required
+`END`. Generated bindings contain hundreds inside a single `type` section.
+
+**Constant aggregates.** `(1, 2, 3)` for arrays and `(Field: value; Field: value)` for records did not
+parse at all. This was the expensive one: an RTL codepage table with 256 record aggregates nested inside
+one array aggregate — in a file of **543 lines** — stalled a run indefinitely, because every inner
+aggregate failed and the outer one retried around each failure. Fixing it dropped the error count over
+the first 200 RTL files from **23 705 to 1 500**, a 94% reduction, and the whole charmaps directory now
+parses in 9 seconds.
+
+Both fixes carry a correctness test *and* a cost guard (300 forward declarations, 256 aggregates, with a
+time bound), because a fix that is correct but still quadratic solves nothing here.
+
+### The open finding, which matters more than the baseline
+
+`rtl/darwin/console.pp` (3 475 lines, a C header conversion) stalls the parser — and **a 20-second
+watchdog does not interrupt it**. The run sat on that one file for ~290 seconds despite an active
+`ProgressIndicator` cancellation.
+
+Grammar-Kit's generated parser calls `ProgressIndicatorProvider.checkCanceled()` in its recursion guards,
+so a parse that ignores cancellation is not merely slow: it is somewhere those guards never reach — a
+lexer loop, or a construct that spins without recursing. **In the IDE that is a frozen editor**, which is
+a more serious defect than any number of error elements.
+
+Next step is to bisect that file: halve it, parse each half, repeat. The harness now names the file it is
+working on (`build/reports/corpus/current.txt`) before parsing it, so the bisect is mechanical.
+
+### What this exercise cost, and why
+
+The first hour produced nothing because the harness was instrumented *afterwards*: Gradle buffers a test
+task's output until it finishes, so "slow" and "hung" were indistinguishable. Progress now goes to a
+**file**, with the current filename, per-file timing, heap usage and a per-file watchdog.
+
+Three self-inflicted detours, recorded so they are not repeated:
+
+- A throwaway probe class was left in the **default test source set**, so `./gradlew test` ran it and
+  hung on the pathological file. That was misread as "I broke the build", and a bisect of the Gradle
+  changes followed — which wrongly blamed `jvmArgumentProviders.addAll(...)`, the one line that is
+  actually required (the platform's `--add-opens` live there, and without them the test JVM does not
+  start at all). The build had never been broken.
+- A `pkill` killed the shell's own process group, losing a file that was believed written.
+- The stalling file was first identified by reproducing the harness's file ordering in a script. That was
+  wrong — `Path`'s natural order is per-segment, not the string order a script produces — and the wrong
+  file was blamed. The harness now records its own position instead of it being inferred.
+
 ## Next steps
 
 - **Milestone 4, remaining stages**: declaration and member stubs plus their indices, then

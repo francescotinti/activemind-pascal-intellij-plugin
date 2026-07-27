@@ -6,6 +6,10 @@
 //
 // Verified DSL (docs/VERIFICATION.md §2): `intellijIdea(...)` is the preferred
 // dependency helper after the 2026 IDEA unification.
+// Imported rather than fully qualified: inside a Gradle Kotlin DSL script `java` resolves to the Java
+// plugin's extension, so `java.net.URI` does not mean what it looks like.
+import java.net.URI
+import java.security.MessageDigest
 import org.jetbrains.intellij.platform.gradle.IntelliJPlatformType
 import org.jetbrains.intellij.platform.gradle.TestFrameworkType
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
@@ -148,5 +152,113 @@ tasks.register<Test>("fpcIntegrationTest") {
     System.getenv("FPC_EXECUTABLE")?.let { environment("FPC_EXECUTABLE", it) }
 
     // Always re-run: the result depends on which compiler is installed, which Gradle cannot see.
+    outputs.upToDateWhen { false }
+}
+
+/**
+ * Fetches the external corpus described by `corpus/manifest.json` (CLAUDE.md §18.5).
+ *
+ * Archives land under `build/corpus/` and are never committed: they are large and carry their own
+ * licences. A developer machine with `fpc-src` installed needs none of this — point
+ * `PASCAL_CORPUS_DIR` at the installed sources instead, which is both faster and matches the compiler
+ * actually in use.
+ *
+ * The sha256 of each archive is written beside it on first fetch and verified on every fetch after, so a
+ * pinned tag that silently changes content is caught rather than trusted.
+ */
+tasks.register("fetchCorpus") {
+    group = "verification"
+    description = "Downloads the pinned Pascal corpus archives into build/corpus (see corpus/manifest.json)."
+
+    val manifest = layout.projectDirectory.file("corpus/manifest.json")
+    val target = layout.buildDirectory.dir("corpus")
+    inputs.file(manifest)
+    outputs.dir(target)
+
+    doLast {
+        val json = groovy.json.JsonSlurper().parse(manifest.asFile) as Map<*, *>
+        @Suppress("UNCHECKED_CAST")
+        val sources = json["downloadableSources"] as List<Map<String, Any?>>
+        val root = target.get().asFile.apply { mkdirs() }
+
+        sources.forEach { source ->
+            val name = source["name"] as String
+            val url = source["url"] as String
+            val archive = File(root, "$name.tar.gz")
+            val digestFile = File(root, "$name.sha256")
+            val extracted = File(root, name)
+
+            if (!archive.exists()) {
+                logger.lifecycle("fetchCorpus: downloading $name from $url")
+                URI(url).toURL().openStream().use { input ->
+                    archive.outputStream().use { output -> input.copyTo(output) }
+                }
+            }
+
+            val digest = MessageDigest.getInstance("SHA-256")
+                .digest(archive.readBytes())
+                .joinToString("") { "%02x".format(it) }
+
+            if (digestFile.exists()) {
+                val recorded = digestFile.readText().trim()
+                require(recorded == digest) {
+                    "corpus archive $name changed content under a pinned tag: expected $recorded, got $digest"
+                }
+            } else {
+                digestFile.writeText(digest)
+                logger.lifecycle("fetchCorpus: recorded sha256 for $name = $digest")
+            }
+
+            if (!extracted.exists()) {
+                extracted.mkdirs()
+                // --strip-components=1 drops the archive's own top-level directory, so the scan paths in
+                // the manifest are relative to the source tree rather than to an accident of packaging.
+                providers.exec {
+                    commandLine("tar", "-xzf", archive.absolutePath, "-C", extracted.absolutePath,
+                        "--strip-components=1")
+                }.result.get()
+                logger.lifecycle("fetchCorpus: extracted $name")
+            }
+        }
+    }
+}
+
+/**
+ * Runs the parser over a real Pascal corpus (CLAUDE.md §18.5).
+ *
+ * Separate from `test` for the same reason as `fpcIntegrationTest`: the ordinary suite must not depend on
+ * a corpus being present. Without one the test reports that and returns, so the task is safe to invoke
+ * unconditionally.
+ *
+ *     PASCAL_CORPUS_DIR=/usr/share/fpcsrc ./gradlew corpusTest
+ */
+tasks.register<Test>("corpusTest") {
+    group = "verification"
+    description = "Parses an external Pascal corpus, asserting no failures (requires PASCAL_CORPUS_DIR or fetchCorpus)."
+
+    // This test DOES need the platform fixture, so it takes the whole harness from `test` — and the whole
+    // harness means `jvmArgumentProviders` too, not just `jvmArgs`. The platform's `--add-opens` live in
+    // the providers, while `systemProperties` installs its custom class loader; supplying the second
+    // without the first makes the JVM fail to start outright, before any test runs.
+    val configuredTest = tasks.test.get()
+    testClassesDirs = configuredTest.testClassesDirs
+    classpath = configuredTest.classpath
+    jvmArgs = configuredTest.jvmArgs
+    systemProperties = configuredTest.systemProperties
+    // The platform's `--add-opens` live in the argument PROVIDERS, not in `jvmArgs`. Supplying the
+    // system properties (which install its class loader) without them makes the JVM fail to start
+    // before any test runs — "Error occurred during initialization of VM".
+    jvmArgumentProviders.addAll(configuredTest.jvmArgumentProviders)
+
+    useJUnit()
+    filter { includeTestsMatching("*PascalCorpusTest*") }
+
+    // Thousands of PSI trees in one JVM; the default heap is not enough.
+    maxHeapSize = "4g"
+    testLogging { showStandardStreams = true }
+
+    System.getenv("PASCAL_CORPUS_DIR")?.let { environment("PASCAL_CORPUS_DIR", it) }
+
+    // The result depends on which corpus is present, which Gradle cannot see.
     outputs.upToDateWhen { false }
 }

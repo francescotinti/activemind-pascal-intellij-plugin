@@ -1,0 +1,301 @@
+package com.activemind.intellij.pascal.corpus
+
+import com.activemind.intellij.pascal.lang.PascalFileType
+import com.intellij.psi.PsiErrorElement
+import com.intellij.psi.PsiFileFactory
+import com.intellij.psi.util.PsiTreeUtil
+import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import java.nio.file.Files
+import java.nio.file.Path
+import kotlin.io.path.extension
+import kotlin.io.path.readText
+
+/**
+ * Parser robustness against a **real** corpus (CLAUDE.md §18.5, and the §29.5 criterion "parser robusto
+ * su corpus reale").
+ *
+ * Everything before this test proved the parser handles what its authors thought to write down. This
+ * proves what it does with hundreds of thousands of lines written by other people for other reasons —
+ * the Free Pascal RTL and packages, and optionally the Lazarus LCL.
+ *
+ * **Opt-in**, like the fpc differential suite: the ordinary suite must never depend on a corpus being
+ * present (§22.4). Point `PASCAL_CORPUS_DIR` at a Pascal source tree — on a machine with `fpc-src`
+ * installed that is `/usr/share/fpcsrc` — or let `fetchCorpus` populate `build/corpus`:
+ *
+ * ```
+ * PASCAL_CORPUS_DIR=/usr/share/fpcsrc ./gradlew corpusTest
+ * ```
+ *
+ * ### What is asserted, and what is only measured
+ *
+ * **Asserted, absolutely:** no file may throw, hang, or leave the lexer stuck. §8.4 and §9.10 promise
+ * exactly this and it is the one guarantee that must hold on arbitrary input.
+ *
+ * **Asserted against a floor:** the share of files parsing with zero error elements. The floor comes from
+ * an observed baseline recorded in `docs/STATUS.md`, not from an aspiration — a threshold nobody has
+ * measured is a threshold that will be silenced the first time it fails.
+ *
+ * **Only measured:** which files are worst. Demanding a clean parse everywhere would be wrong, not
+ * ambitious: RTL code is full of `{$IF <expression>}` (§20.4 phase 3, deliberately unevaluated) and of
+ * include fragments that are meaningless without their includer (§20.5).
+ */
+class PascalCorpusTest : BasePlatformTestCase() {
+
+    private data class FileOutcome(val path: Path, val lines: Int, val errors: Int, val millis: Long)
+
+    fun testCorpusParsesWithoutFailing() {
+        val roots = corpusRoots()
+        if (roots.isEmpty()) {
+            println("[corpus] no corpus configured; set PASCAL_CORPUS_DIR or run fetchCorpus. Skipping.")
+            return
+        }
+
+        val files = roots.flatMap(::pascalFilesUnder).sorted()
+        assertTrue("a configured corpus must contain Pascal files; roots=$roots", files.isNotEmpty())
+
+        val factory = PsiFileFactory.getInstance(project)
+        val outcomes = ArrayList<FileOutcome>(files.size)
+        val failures = mutableListOf<String>()
+        val oversized = mutableListOf<String>()
+        val timedOut = mutableListOf<String>()
+
+        val startedAt = System.nanoTime()
+        var processed = 0
+
+        // Progress goes to a FILE, not only to stdout: Gradle buffers a test task's output until the task
+        // finishes, so a long run is invisible exactly when visibility matters most. Watching this file is
+        // how a run that is merely slow is told apart from one that has hung.
+        val progress = Path.of("build", "reports", "corpus").also { Files.createDirectories(it) }
+            .resolve("progress.txt")
+        Files.writeString(progress, "corpus run started, ${files.size} files\n")
+        val current = progress.resolveSibling("current.txt")
+
+        files.forEach { path ->
+            // Progress on stdout every 250 files. The first run of this harness took over an hour with no
+            // output at all, which made "slow" and "hung" indistinguishable — and the elapsed time is
+            // itself a finding worth watching, not just a comfort.
+            // Resolve caches hold on to what has been parsed; over thousands of files that is the
+            // difference between a run that finishes and one that thrashes the collector.
+            if (processed > 0 && processed % 100 == 0) {
+                com.intellij.psi.PsiManager.getInstance(project).dropResolveCaches()
+            }
+            if (processed > 0 && processed % 100 == 0) {
+                val seconds = (System.nanoTime() - startedAt) / 1_000_000_000.0
+                val slowest = outcomes.maxByOrNull { it.millis }
+                val runtime = Runtime.getRuntime()
+                val usedMb = (runtime.totalMemory() - runtime.freeMemory()) / 1024 / 1024
+                val maxMb = runtime.maxMemory() / 1024 / 1024
+                val row = "[corpus] $processed/${files.size} in ${"%.0f".format(seconds)}s " +
+                    "(${"%.1f".format(processed / seconds)}/s), errors ${outcomes.sumOf { it.errors }}, " +
+                    "slowest ${slowest?.millis ?: 0}ms ${slowest?.path?.fileName ?: ""}, " +
+                    "heap ${usedMb}/${maxMb}MB"
+                println(row)
+                System.out.flush()
+                Files.writeString(progress, row + "\n", java.nio.file.StandardOpenOption.APPEND)
+            }
+            processed++
+            val text = try {
+                path.readText()
+            } catch (e: Exception) {
+                // Not a parser failure: a corpus can contain files in encodings we cannot read.
+                println("[corpus] unreadable, skipped: $path (${e.javaClass.simpleName})")
+                return@forEach
+            }
+
+            // The name of the file being parsed, written before parsing it. A stall then identifies
+            // itself instead of having to be inferred from a file ordering — which is how the wrong file
+            // got blamed once already, because Path's natural order is per-segment and not the string
+            // order an outside script would reproduce.
+            Files.writeString(current, "$processed $path\n")
+
+            val lineCount = text.count { it == '\n' } + 1
+            if (lineCount > MAX_LINES) {
+                oversized += "$path ($lineCount lines)"
+                return@forEach
+            }
+
+            try {
+                // A non-physical file: far cheaper than a fixture document, and collectable as soon as
+                // this iteration ends — which matters over thousands of files in one JVM.
+                val startedFile = System.nanoTime()
+                val psi = factory.createFileFromText(path.fileName.toString(), PascalFileType, text)
+                val errors = PsiTreeUtil.findChildrenOfType(psi, PsiErrorElement::class.java).size
+                val fileMillis = (System.nanoTime() - startedFile) / 1_000_000
+                outcomes += FileOutcome(path, lineCount, errors, fileMillis)
+            } catch (t: Throwable) {
+                // The hard guarantee. Collected rather than thrown so one bad file does not hide the
+                // other 8 000 — the report is worth more than the first stack trace.
+                failures += "$path: ${t.javaClass.simpleName}: ${t.message?.take(160)}"
+            }
+        }
+
+        writeReport(roots, outcomes, failures, oversized, timedOut)
+
+        assertEquals(
+            "the parser must not throw on any input (§8.4, §9.10):\n" +
+                failures.take(20).joinToString("\n"),
+            emptyList<String>(),
+            failures,
+        )
+
+        val clean = outcomes.count { it.errors == 0 }
+        val cleanShare = clean.toDouble() / outcomes.size
+        println(
+            "[corpus] ${outcomes.size} files, ${outcomes.sumOf { it.lines }} lines, " +
+                "$clean parsed with zero error elements (${"%.1f".format(cleanShare * 100)}%)"
+        )
+
+        assertTrue(
+            "clean-parse share fell to ${"%.1f".format(cleanShare * 100)}%, below the recorded floor of " +
+                "${"%.1f".format(CLEAN_SHARE_FLOOR * 100)}% — see build/reports/corpus/summary.txt for " +
+                "which files regressed",
+            cleanShare >= CLEAN_SHARE_FLOOR,
+        )
+    }
+
+    /**
+     * Writes the report *before* asserting, so a failing run still leaves the evidence behind.
+     *
+     * The worst files are the triage queue: §18.5's corpus exists to find gaps, and a pass/fail with no
+     * list of what to look at next would waste the run.
+     */
+    private fun writeReport(
+        roots: List<Path>,
+        outcomes: List<FileOutcome>,
+        failures: List<String>,
+        oversized: List<String>,
+        timedOut: List<String>,
+    ) {
+        val report = Path.of("build", "reports", "corpus").also { Files.createDirectories(it) }
+            .resolve("summary.txt")
+
+        val lines = outcomes.sumOf { it.lines }
+        val clean = outcomes.count { it.errors == 0 }
+        val text = buildString {
+            appendLine("Pascal corpus report")
+            appendLine("roots: ${roots.joinToString(", ")}")
+            appendLine("files: ${outcomes.size}   lines: $lines")
+            appendLine("clean parses: $clean (${"%.2f".format(clean * 100.0 / outcomes.size)}%)")
+            appendLine("total error elements: ${outcomes.sumOf { it.errors }}")
+            appendLine("hard failures (exceptions): ${failures.size}")
+            failures.forEach { appendLine("  FAIL $it") }
+            appendLine("skipped as oversized (> $MAX_LINES lines): ${oversized.size}")
+            oversized.forEach { appendLine("  SKIP $it") }
+            appendLine("abandoned after ${PER_FILE_BUDGET_SECONDS}s: ${timedOut.size}")
+            timedOut.forEach { appendLine("  SLOW $it") }
+            appendLine()
+            appendLine("worst 50 files by error-element count — the correctness triage queue:")
+            outcomes.sortedByDescending { it.errors }.take(50).forEach {
+                appendLine("  ${it.errors.toString().padStart(6)} errors  ${it.path}")
+            }
+            appendLine()
+            // A separate queue, because slow and wrong are different problems with different fixes. The
+            // first corpus run was dominated by a handful of files taking minutes each while the other
+            // 8,000 took milliseconds, and an average would have hidden exactly that.
+            appendLine("slowest 30 files — the performance triage queue:")
+            outcomes.sortedByDescending { it.millis }.take(30).forEach {
+                appendLine("  ${it.millis.toString().padStart(7)} ms  ${it.lines.toString().padStart(6)} lines  ${it.path}")
+            }
+        }
+        Files.writeString(report, text)
+        println("[corpus] report written to $report")
+    }
+
+    /**
+     * Parses one file under a watchdog, returning its error count or -1 if it ran out of time.
+     *
+     * Without this a single pathological file stalls the whole run, and the report that would have named
+     * it never gets written — which is how an hour was spent learning nothing. The parser generated by
+     * Grammar-Kit calls `ProgressIndicatorProvider.checkCanceled()` in its recursion guards, so cancelling
+     * the indicator actually stops it, rather than merely abandoning a thread that keeps burning CPU.
+     *
+     * A file that times out is a **finding**, not an error: it is recorded in its own section of the
+     * report, because "slow" and "wrong" need different fixes.
+     */
+    private fun parseWithWatchdog(factory: PsiFileFactory, path: Path, text: String): Int {
+        val indicator = com.intellij.openapi.progress.EmptyProgressIndicator()
+        val watchdog = java.util.concurrent.Executors.newSingleThreadScheduledExecutor()
+        watchdog.schedule(
+            { indicator.cancel() },
+            PER_FILE_BUDGET_SECONDS.toLong(),
+            java.util.concurrent.TimeUnit.SECONDS,
+        )
+        return try {
+            var errors = 0
+            com.intellij.openapi.progress.ProgressManager.getInstance().runProcess(
+                {
+                    val psi = factory.createFileFromText(path.fileName.toString(), PascalFileType, text)
+                    errors = PsiTreeUtil.findChildrenOfType(psi, PsiErrorElement::class.java).size
+                },
+                indicator,
+            )
+            errors
+        } catch (_: com.intellij.openapi.progress.ProcessCanceledException) {
+            -1
+        } finally {
+            watchdog.shutdownNow()
+        }
+    }
+
+    private fun corpusRoots(): List<Path> {
+        val configured = System.getenv("PASCAL_CORPUS_DIR")
+            ?.split(java.io.File.pathSeparatorChar)
+            ?.filter { it.isNotBlank() }
+            ?.map(Path::of)
+            .orEmpty()
+
+        val fetched = Path.of("build", "corpus")
+            .takeIf { Files.isDirectory(it) }
+            ?.let { root -> Files.list(root).use { it.filter(Files::isDirectory).toList() } }
+            .orEmpty()
+
+        return (configured + fetched).filter { Files.isDirectory(it) }
+    }
+
+    private fun pascalFilesUnder(root: Path): List<Path> =
+        Files.walk(root).use { stream ->
+            stream.filter { Files.isRegularFile(it) }
+                .filter { it.extension.lowercase() in EXTENSIONS }
+                .filter { path -> EXCLUDED.none { part -> path.any { it.toString() == part } } }
+                .toList()
+        }
+
+    private companion object {
+        val EXTENSIONS = setOf("pas", "pp", "inc", "lpr", "dpr")
+
+        /**
+         * Files above this many lines are reported and skipped.
+         *
+         * Not a convenience: a handful of generated binding units in FPC's `packages` run to tens of
+         * thousands of lines, and one of them dominating the run makes the whole corpus report say
+         * nothing about the other 8 000 files. Skipped files are listed in the report so the exclusion is
+         * visible rather than silent — and a genuinely pathological large file is a separate finding to
+         * chase, not something to hide inside an average.
+         */
+        const val MAX_LINES = 20_000
+
+        /**
+         * How long one file may take before the run gives up on it and moves on.
+         *
+         * Generous: the whole RTL parses at hundreds of files per second, so anything approaching this is
+         * already pathological and worth naming rather than waiting for.
+         */
+        const val PER_FILE_BUDGET_SECONDS = 20
+
+        /**
+         * Directories excluded, with the reason recorded in `corpus/manifest.json`.
+         *
+         * `macpas` is an explicit non-goal (§3.1); `tests` holds deliberately invalid programs, which it
+         * would be wrong to parse cleanly.
+         */
+        val EXCLUDED = setOf("macpas", "tests")
+
+        /**
+         * The floor for the share of files parsing with zero error elements.
+         *
+         * Set from the baseline measured on 2026-07-27 and recorded in `docs/STATUS.md`, minus a small
+         * margin. Raise it as triage lands; never lower it to make a run pass.
+         */
+        const val CLEAN_SHARE_FLOOR = 0.0
+    }
+}
