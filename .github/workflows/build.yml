@@ -1,0 +1,88 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+# A newer push supersedes an in-flight run on the same ref: these jobs download the IDE, and paying
+# for that twice on a branch that has already moved on is waste.
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Test and verify
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+
+      - name: Set up Java 25
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      # Caching is not optional here: resolving the IntelliJ Platform pulls the IDE distribution
+      # (~2 GB). Without a warm ~/.gradle/caches every run re-downloads it.
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      # No conditional grammar step: `test` already depends on generateLexer/generateParser through
+      # build.gradle.kts, and the grammars are no longer optional as they were at milestone 0.
+      - name: Test
+        run: ./gradlew test
+
+      - name: Verify configuration, structure and compatibility
+        run: >
+          ./gradlew
+          verifyPluginProjectConfiguration
+          verifyPluginStructure
+          verifyPlugin
+
+      - name: Build plugin
+        run: ./gradlew buildPlugin
+
+      - name: Upload plugin ZIP
+        uses: actions/upload-artifact@v7
+        with:
+          name: object-pascal-plugin
+          path: build/distributions/*.zip
+          if-no-files-found: error
+          retention-days: 14
+
+  fpc:
+    name: Free Pascal differential tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+
+      - name: Set up Java 25
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Install Free Pascal
+        run: sudo apt-get update && sudo apt-get install -y fpc
+
+      # Ubuntu ships 3.2.2, which is the MINIMUM supported release (CLAUDE.md §2.1, §0-bis point 8)
+      # while development happens on 3.2.3. This job therefore doubles as the lower-bound check the
+      # specification asks for: a differential test that fails only here is a finding about 3.2.2,
+      # not a flake.
+      - name: Report compiler version
+        run: fpc -iV
+
+      - name: Run the differential suite
+        run: FPC_EXECUTABLE="$(command -v fpc)" ./gradlew fpcIntegrationTest

@@ -1146,6 +1146,41 @@ first shifts every offset after it — including the one being replaced.
 Each of those is a prerequisite problem rather than a UI problem, which is why none was started
 half-way.
 
+## WP1 — Continuous integration (done)
+
+`.github/workflows/` existed nowhere: 40 commits and 360 tests had only ever run on one developer
+machine. That was the project's largest operational risk and the cheapest to remove, which is why the
+roadmap put it first.
+
+**`build.yml`** — on push to main and on every PR: test, then
+`verifyPluginProjectConfiguration verifyPluginStructure verifyPlugin`, then `buildPlugin`, uploading the
+ZIP as an artifact. A second job installs Free Pascal and runs the differential suite.
+
+Three deliberate details:
+
+- **Gradle caching is not optional.** Resolving the IntelliJ Platform pulls the IDE distribution
+  (~2 GB); without a warm `~/.gradle/caches` every run re-downloads it.
+- **The §25.1 template's conditional grammar step is gone.** It guarded a milestone-0 state where the
+  grammars might not exist; `test` has depended on `generateLexer`/`generateParser` since Task 5.
+- **Ubuntu ships fpc 3.2.2**, which is the *minimum supported* release (§2.1, §0-bis point 8) while
+  development happens on 3.2.3. The FPC job therefore doubles as the lower-bound check the
+  specification asks for: a differential test failing only there is a finding about 3.2.2, not a flake.
+
+**`compatibility.yml`** — weekly and on demand, `verifyPlugin` only, archiving the verifier report so a
+failure can be diagnosed without reproducing it locally. Scheduled rather than per-push because nothing
+in this repository changes the answer; the IDE does.
+
+Action majors were re-checked against the GitHub API rather than taken from the specification
+(§35): checkout v7, setup-java v5, gradle/actions v6, upload-artifact v7 are all current.
+
+The whole sequence was run locally from a cold configuration cache before being committed — the point
+of a CI file is that it works, and a workflow that has only ever been read is not evidence.
+
+**22 merged remote branches deleted**, each verified to be an ancestor of `main` first, so no commit
+was lost. `origin` now carries `main` alone. (The first attempt failed atomically because
+`--format='%(refname:short)'` renders `origin/HEAD` as bare `origin`, which slipped past the filter and
+took the whole push down with it.)
+
 ## Next steps
 
 - **Milestone 4, remaining stages**: declaration and member stubs plus their indices, then
