@@ -101,8 +101,17 @@ Nothing released yet: `0.1.0-SNAPSHOT` is a development build, installable from
   needed.
 - `.lpi` and `.lpk` open as XML instead of as unknown files.
 
+### Fixed, parser
+
+- An `interface` section alternating routine declarations with `type` sections froze the editor. The
+  parse was not merely slow but **uncancellable**, so the IDE could not recover from it. Found by
+  parsing the whole Free Pascal source tree, on `packages/winunits-jedi/src/jwasspi.pas`.
+- An operator that names its result — `operator + (const A, B: TV) R: TV;`, which fpc accepts — was
+  reported as a syntax error.
+
 ### Known gaps
 
+- `SysCall` and `location 'd1'` register bindings (Amiga, MorphOS) are not parsed.
 - Lazarus path macros (`$(TargetCPU)`, `$(ProjOutDir)`, …) are recognised but not expanded: a path
   using one is reported as skipped rather than guessed at.
 - Importing does not follow later edits of the `.lpi`; re-run the import to pick them up.

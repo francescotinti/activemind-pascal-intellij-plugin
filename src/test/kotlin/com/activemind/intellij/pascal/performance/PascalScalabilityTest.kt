@@ -111,6 +111,44 @@ class PascalScalabilityTest : BasePlatformTestCase() {
         )
     }
 
+    /**
+     * An interface section that alternates routine declarations with `type` sections must stay linear.
+     *
+     * Found by the corpus on `packages/winunits-jedi/src/jwasspi.pas`, which stalled the parser for
+     * minutes without the per-file watchdog ever firing — the recursion never reached a cancellation
+     * point. A thread dump named the loop: `declaration → routineDecl → routineTail → definedRoutine →
+     * routineBody → declaration`, fourteen levels deep. The body guard treated a following `type` as
+     * proof of a local section, but in an interface section that `type` belongs to the unit, so every
+     * body-less declaration opened a speculative body containing all the declarations after it.
+     *
+     * Compared per pair rather than in total, for the reason given on the test above: only the *shape*
+     * of the growth distinguishes a slow machine from a parser that doubles.
+     */
+    fun testDeclarationsAlternatingWithTypeSectionsStayLinear() {
+        fun alternating(pairs: Int): String = buildString {
+            appendLine("unit Alternating;")
+            appendLine("interface")
+            (1..pairs).forEach { i ->
+                appendLine("function F$i(p: PCtx): TStatus; stdcall;")
+                appendLine("type")
+                appendLine("  T$i = function(p: PCtx): TStatus; stdcall;")
+            }
+            appendLine("implementation")
+            appendLine("end.")
+        }
+
+        repeat(2) { myFixture.configureByText("warm$it.pas", alternating(6)) }
+
+        val smallPerPair = millis { myFixture.configureByText("small.pas", alternating(6)) } / 6.0
+        val largePerPair = millis { myFixture.configureByText("large.pas", alternating(24)) } / 24.0
+
+        assertTrue(
+            "per-declaration parse cost grew from ${smallPerPair}ms to ${largePerPair}ms on a 4x file: " +
+                "the parser is backtracking over the whole section",
+            largePerPair <= maxOf(smallPerPair, 0.5) * 8,
+        )
+    }
+
     fun testALargeFileParsesWithoutErrors() {
         parseProgram("clean", 5_000)
         val errors = PsiTreeUtil.findChildrenOfType(myFixture.file, PsiErrorElement::class.java)

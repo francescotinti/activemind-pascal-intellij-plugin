@@ -1426,6 +1426,54 @@ The first draft of the import UI cost three deprecated-API usages (`Messages.sho
 removed two of them and produced the better design anyway, since the choices interact; the third became
 `ReadAction.nonBlocking().inSmartMode()`. The verifier is back to Compatible with no deprecated usage.
 
+## Corpus, third round (2026-07-27)
+
+Widening the corpus from the RTL to the **whole** installed FPC tree — packages included, 7 595 files
+and 3.06 M lines — immediately found what 1 636 files had not: `packages/winunits-jedi/src/jwasspi.pas`
+stalled the parser for minutes, and the per-file watchdog never fired, because the recursion never
+reached a cancellation point. In the IDE that is a frozen editor, not a slow one.
+
+A thread dump named the loop rather than leaving it to be guessed: `declaration → routineDecl →
+routineTail → definedRoutine → routineBody → declaration`, fourteen levels deep. The body guard treated
+a following `type` as proof of a local section, but in an `interface` section that `type` belongs to the
+unit — so every one of the 217 body-less declarations opened a speculative body containing all the
+declarations after it. Twenty-four synthetic pairs took minutes; eight took 31 ms.
+
+The guard no longer guesses at one token, and no longer scans a fixed window either — a window wide
+enough to be right made the guard itself quadratic, since it runs once per declaration. It now finds
+every `begin`/`asm`, `implementation` and routine **header** in one pass over the token stream, caches
+them on the builder, and answers by binary search. The rule: a `begin` reached past more than one
+intervening header belongs to somebody else. One header is what a routine whose body opens with a nested
+routine legitimately has; a run of declarations has many. That is also what separates an include fragment
+guarded by `{$ifdef INTERFACE}` — implementations in the same file, no `implementation` keyword anywhere
+— from a routine that really does have a body.
+
+Two things worth recording about the investigation:
+
+- A second file, `packages/cocoaint/src/foundation/InlineFunctions.inc`, *appeared* to stall the run.
+  It does not: in isolation it parses in 45 ms, with or without the fix. The observation came from a
+  progress file left by a run that had already been killed. The refinement it seemed to justify was kept
+  only after a **structural** test showed it does something real (declarations and bodies staying
+  siblings), and the timing test written for it was deleted.
+- Mutation testing then found the refinement's condition was dead code — the counter guarding it already
+  guaranteed it — and that one branch (`implementation` stopping the scan) is not load-bearing at all,
+  since the grammar rejects a body that is not there. That branch was kept, with a comment saying
+  plainly that no test can tell it from its absence and why it earns its place anyway.
+
+MacPascal files are now excluded **by mode** rather than only by directory. §3.1 makes macpas an explicit
+non-goal, and `{$ifc}`/`{$endc}`/`{$setc}` is a different language in the parts that matter; the 478
+files concerned are Apple's framework bindings under `univint`. Counting them measured the distance to a
+goal the project does not have. Note this *lowered* the clean share (42.4% → 41.0%): most of them parsed
+cleanly, and their 2 685 errors came with 312 clean files.
+
+One grammar gap closed in the same round: an operator may **name its result** —
+`operator + (const A, B: TV) R: TV;` — which fpc 3.2.3 accepts alongside the anonymous form. 480 errors,
+most of them in `packages/rtl-extra/src/inc/matrix.pp`, where every conversion operator uses it.
+
+Left in the queue, with numbers, so the next round starts from evidence rather than from a guess:
+`SysCall`/`location 'd1'` register bindings for Amiga and MorphOS (~700 errors, platform-specific),
+`packages/httpd13/src/ap_config.inc` (563), and the embedded ARM register maps (~470).
+
 ## Next steps
 
 - **Milestone 4, remaining stages**: declaration and member stubs plus their indices, then

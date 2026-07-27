@@ -218,7 +218,15 @@ private importDirectiveStart ::= FORWARD | <<contextualKeyword "external">>
 
 // The trailing `('.' IDENTIFIER)*` exists for Delphi's `function TList<T>.Get: T;`, where the
 // parameter list interrupts the qualified name. It is a no-op for every other heading.
-routineHeading ::= routineKind routineName parameterList? (':' typeRef)?
+routineHeading ::= routineKind routineName parameterList? routineResult?
+
+// An operator may name the variable it assigns its result to, in place of `Result`:
+// `operator + (const A, B: TV) R: TV;` — verified with fpc 3.2.3, which accepts the named and the
+// anonymous form alike. The name is optional here rather than in a rule of its own for operators
+// because nothing else can appear between a parameter list and a return type, so admitting it
+// everywhere costs no ambiguity — and `procedure P(X: Integer) stdcall;` still parses, since the
+// whole group fails and is skipped when no ':' follows.
+private routineResult ::= IDENTIFIER? ':' typeRef
 
 // An operator is named by a SYMBOL rather than an identifier — `operator + (…)`, `operator := (…)` —
 // verified with fpc 3.2.3. The alternative comes first because a symbol can never start a qualified

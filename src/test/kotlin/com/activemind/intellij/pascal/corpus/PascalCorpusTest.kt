@@ -58,6 +58,7 @@ class PascalCorpusTest : BasePlatformTestCase() {
         val failures = mutableListOf<String>()
         val oversized = mutableListOf<String>()
         val timedOut = mutableListOf<String>()
+        val outOfScope = mutableListOf<String>()
 
         val startedAt = System.nanoTime()
         var processed = 0
@@ -108,6 +109,16 @@ class PascalCorpusTest : BasePlatformTestCase() {
             // order an outside script would reproduce.
             Files.writeString(current, "$processed $path\n")
 
+            // MacPascal is an explicit non-goal (§3.1), and it is a different language in the parts that
+            // matter: `{$ifc}`/`{$endc}`/`{$setc}` instead of `{$ifdef}`, and its own dialect besides.
+            // The corpus already excludes the `macpas` directory; excluding the mode applies the same
+            // rule where it actually appears, which is Apple's framework bindings under `univint`.
+            // Counting them as failures would measure the distance to a goal the project does not have.
+            if (MACPAS_MODE.containsMatchIn(text)) {
+                outOfScope += path.toString()
+                return@forEach
+            }
+
             val lineCount = text.count { it == '\n' } + 1
             if (lineCount > MAX_LINES) {
                 oversized += "$path ($lineCount lines)"
@@ -129,7 +140,7 @@ class PascalCorpusTest : BasePlatformTestCase() {
             }
         }
 
-        writeReport(roots, outcomes, failures, oversized, timedOut)
+        writeReport(roots, outcomes, failures, oversized, timedOut, outOfScope)
 
         assertEquals(
             "the parser must not throw on any input (§8.4, §9.10):\n" +
@@ -165,6 +176,7 @@ class PascalCorpusTest : BasePlatformTestCase() {
         failures: List<String>,
         oversized: List<String>,
         timedOut: List<String>,
+        outOfScope: List<String>,
     ) {
         val report = Path.of("build", "reports", "corpus").also { Files.createDirectories(it) }
             .resolve("summary.txt")
@@ -181,6 +193,7 @@ class PascalCorpusTest : BasePlatformTestCase() {
             failures.forEach { appendLine("  FAIL $it") }
             appendLine("skipped as oversized (> $MAX_LINES lines): ${oversized.size}")
             oversized.forEach { appendLine("  SKIP $it") }
+            appendLine("out of scope, MacPascal mode (\u00a73.1): ${outOfScope.size}")
             appendLine("abandoned after ${PER_FILE_BUDGET_SECONDS}s: ${timedOut.size}")
             timedOut.forEach { appendLine("  SLOW $it") }
             appendLine()
@@ -274,6 +287,10 @@ class PascalCorpusTest : BasePlatformTestCase() {
          */
         const val MAX_LINES = 20_000
 
+        /** `{$mode macpas}`, in any casing and with any spacing the compiler accepts. */
+        val MACPAS_MODE = Regex("\\{\\$\\s*mode\\s+macpas\\s*\\}", RegexOption.IGNORE_CASE)
+
+
         /**
          * How long one file may take before the run gives up on it and moves on.
          *
@@ -293,11 +310,15 @@ class PascalCorpusTest : BasePlatformTestCase() {
         /**
          * The floor for the share of files parsing with zero error elements.
          *
-         * Baseline measured on 2026-07-27 over the FPC RTL: 1 636 files, 738 697 lines, **39.9% clean**,
-         * 5 769 error elements, zero exceptions, 25 seconds.
+         * Baseline measured on 2026-07-27 over the whole installed FPC source tree — RTL *and*
+         * packages: **7 595 files, 3 057 297 lines, 41.0% clean**, 21 080 error elements, zero
+         * exceptions, zero files abandoned, 22 seconds. An earlier baseline of 39.9% covered the RTL
+         * alone (1 636 files); the packages are where the dialect corners live, so the number is not
+         * comparable with it and the older one is kept only in docs/STATUS.md as history.
+         *
          * The floor sits a little under it. Raise it as triage lands; never lower it to make a run pass —
          * a threshold moved to accommodate a regression is a threshold that has stopped doing anything.
          */
-        const val CLEAN_SHARE_FLOOR = 0.38
+        const val CLEAN_SHARE_FLOOR = 0.39
     }
 }

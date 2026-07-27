@@ -37,6 +37,36 @@ class PascalRemainingConstructsTest : BasePlatformTestCase() {
         """.trimIndent()
     )
 
+    /**
+     * An operator may name its result instead of using `Result` (§3.3).
+     *
+     * `operator + (const A, B: TV) R: TV;` — the name sits between the parameter list and the return
+     * type. Both forms compile with fpc 3.2.3; the corpus found the named one 346 times in
+     * `packages/rtl-extra/src/inc/matrix.pp` alone, where every conversion operator uses it.
+     */
+    fun testOperatorWithANamedResult() = assertParses(
+        """
+        program O;
+        type
+          TV = record
+            X: Integer;
+          end;
+          TW = record
+            Y: Integer;
+          end;
+        operator + (const A, B: TV) R: TV;
+        begin
+          R.X := A.X + B.X;
+        end;
+        operator := (const V: TV) W: TW;
+        begin
+          W.Y := V.X;
+        end;
+        begin
+        end.
+        """.trimIndent()
+    )
+
     fun testExportsClause() = assertParses(
         """
         library L;

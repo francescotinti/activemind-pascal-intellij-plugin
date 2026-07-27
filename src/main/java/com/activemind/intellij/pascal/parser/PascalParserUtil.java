@@ -3,6 +3,7 @@ package com.activemind.intellij.pascal.parser;
 import com.activemind.intellij.pascal.psi.PascalTypes;
 import com.intellij.lang.PsiBuilder;
 import com.intellij.lang.parser.GeneratedParserUtilBase;
+import com.intellij.openapi.util.Key;
 import com.intellij.psi.tree.IElementType;
 
 /**
@@ -66,58 +67,170 @@ public class PascalParserUtil extends GeneratedParserUtilBase {
      * `ProgressIndicator` cannot cancel it, so in the IDE that is a frozen editor rather than a slow one.
      * Found by running the parser over the Free Pascal RTL.
      *
-     * Two steps, cheapest first:
+     * The question is decided by the **next few tokens that matter** after the declaration: a `begin` or
+     * `asm` means this routine has a body, an `implementation` means the declaration lives in an
+     * `interface` section and cannot have one. Everything else — directives, local sections, types — is
+     * irrelevant to the question and is skipped rather than interpreted.
      *
-     *  1. If the very next token opens a body or a local declaration section, the answer is yes — a
-     *     body-less declaration is never followed by `var`, since only a routine with a body has locals.
-     *  2. Otherwise scan ahead for `begin`/`asm`, stopping at `implementation` or end of file. This is
-     *     what separates the two cases that look identical at one token of lookahead: inside an
-     *     `interface` section there is no `begin` at all before `implementation`, while a routine with a
-     *     nested routine before its body does have one.
+     * One thing between is not irrelevant: another routine **header**. A routine whose body opens with
+     * nested routines has exactly one header before the first `begin` (the nested routine's own). A long
+     * run of body-less declarations has many. So a `begin` reached past more than one intervening header
+     * belongs to somebody else, and this declaration has no body. That is what distinguishes an include
+     * fragment guarded by `{$ifdef INTERFACE}` — where the implementations follow in the same file with
+     * no `implementation` keyword anywhere — from a routine that really does have a body.
      *
-     * Running out of window answers "no", which is the safe direction: the routine is parsed as a
-     * declaration, and a body that really was there becomes a local error rather than a hang.
+     * That is exact rather than heuristic, and both heuristics tried before it were wrong:
+     *
+     *  - "a following `var`/`type` means a local section, so there is a body" — in an `interface`
+     *    section that `type` belongs to the *unit*. `packages/winunits-jedi/src/jwasspi.pas` alternates
+     *    217 body-less declarations with `type` sections, and every one of them opened a speculative
+     *    body containing all the declarations after it: fourteen levels deep in a thread dump, minutes
+     *    to parse twenty-four pairs, and again uncancellable.
+     *  - "scan a fixed window for `begin`" — a window large enough to be right made the guard itself
+     *    quadratic, since it ran once per declaration.
+     *
+     * The positions are found in **one** pass over the token stream, cached on the builder, and answered
+     * afterwards by binary search. The scan uses raw token indices, which are constant-time, rather than
+     * `lookAhead`, which walks from the current position and turns any wide scan quadratic.
      */
     public static boolean routineHasBody(PsiBuilder builder, int level) {
         IElementType next = builder.lookAhead(0);
-        if (next == PascalTypes.BEGIN || next == PascalTypes.ASM || startsLocalSection(next)) {
+        if (next == PascalTypes.BEGIN || next == PascalTypes.ASM) {
             return true;
         }
 
-        for (int at = 0; at < MAX_BODY_LOOKAHEAD; at++) {
-            IElementType token = builder.lookAhead(at);
-            if (token == null || token == PascalTypes.IMPLEMENTATION) {
-                return false;
-            }
-            if (token == PascalTypes.BEGIN || token == PascalTypes.ASM) {
-                return true;
+        int[] markers = bodyMarkers(builder);
+        int from = builder.rawTokenIndex();
+
+        int at = firstMarkerAtOrAfter(markers, from);
+        int interveningHeaders = 0;
+        for (; at >= 0 && at < markers.length; at++) {
+            switch (markers[at] & KIND_MASK) {
+                case SECTION_END:
+                    // Not load-bearing: the grammar would reject a body that is not there anyway, and no
+                    // test can tell this branch from its absence. It is here because it stops the last
+                    // declaration of every interface section from opening a speculative body for nothing.
+                    return false;
+                case BODY_START:
+                    // At most one header can have been seen: the counter below returns before a second.
+                    return true;
+                default:
+                    if (++interveningHeaders > 1) {
+                        return false;
+                    }
             }
         }
         return false;
     }
 
-    private static boolean startsLocalSection(IElementType token) {
-        return token == PascalTypes.VAR
-                || token == PascalTypes.CONST
-                || token == PascalTypes.TYPE
-                || token == PascalTypes.LABEL
-                || token == PascalTypes.RESOURCESTRING
-                || token == PascalTypes.THREADVAR;
+    private static int firstMarkerAtOrAfter(int[] markers, int index) {
+        int low = 0;
+        int high = markers.length - 1;
+        int found = -1;
+        while (low <= high) {
+            int middle = (low + high) >>> 1;
+            if ((markers[middle] >> KIND_BITS) >= index) {
+                found = middle;
+                high = middle - 1;
+            } else {
+                low = middle + 1;
+            }
+        }
+        return found;
+    }
+
+    private static final int KIND_BITS = 2;
+    private static final int KIND_MASK = 0b11;
+    private static final int BODY_START = 0;
+    private static final int SECTION_END = 1;
+    private static final int ROUTINE_HEADER = 2;
+
+    private static final Key<int[]> BODY_MARKERS = Key.create("pascal.routineBodyMarkers");
+
+    /**
+     * Every `begin`/`asm`, `implementation` and routine header in the file, by raw token index, ascending.
+     *
+     * Each entry packs the index and its kind into one int, so the binary search above answers "what is
+     * the next thing that matters" with a single comparison. Built once per parse: the whole stream is
+     * walked from its start — reachable through negative raw offsets — because backtracking can ask the
+     * question again at an earlier position than the first call.
+     */
+    private static int[] bodyMarkers(PsiBuilder builder) {
+        int[] cached = builder.getUserDataUnprotected(BODY_MARKERS);
+        if (cached != null) {
+            return cached;
+        }
+
+        int current = builder.rawTokenIndex();
+        int[] markers = new int[64];
+        int size = 0;
+
+        for (int at = -current; ; at++) {
+            IElementType token = builder.rawLookup(at);
+            if (token == null) {
+                if (at >= 0) {
+                    break;
+                }
+                continue;
+            }
+            int kind;
+            if (token == PascalTypes.BEGIN || token == PascalTypes.ASM) {
+                kind = BODY_START;
+            } else if (token == PascalTypes.IMPLEMENTATION) {
+                kind = SECTION_END;
+            } else if (isRoutineHeaderAt(builder, at, token)) {
+                kind = ROUTINE_HEADER;
+            } else {
+                continue;
+            }
+            if (size == markers.length) {
+                markers = java.util.Arrays.copyOf(markers, size * 2);
+            }
+            markers[size++] = ((current + at) << KIND_BITS) | kind;
+        }
+
+        int[] result = java.util.Arrays.copyOf(markers, size);
+        builder.putUserDataUnprotected(BODY_MARKERS, result);
+        return result;
     }
 
     /**
-     * How far to look for a `begin`.
+     * Whether a routine keyword at this offset opens a **named** routine rather than a procedural type.
      *
-     * Small on purpose. The window only has to span the *header* of a nested routine — its own `begin`
-     * follows within a few dozen tokens — because every other shape of body is already answered by the
-     * one-token check above.
-     *
-     * A larger window is not free: the scan runs once per routine, so a window proportional to the
-     * section would make the guard itself quadratic. At 2 000 tokens, 800 declarations took 1 967 ms and
-     * the per-declaration cost was still climbing; the point of a guard is to remove a cost, not relocate
-     * it.
+     * `function Foo(...)` declares a routine; `T = function(...)` declares a type, and the two are told
+     * apart by what follows the keyword. Without the distinction a local `type TCallback = function(…)`
+     * would count as an intervening header and cost its routine the body it does have.
      */
-    private static final int MAX_BODY_LOOKAHEAD = 64;
+    private static boolean isRoutineHeaderAt(PsiBuilder builder, int at, IElementType token) {
+        if (token == PascalTypes.CONSTRUCTOR || token == PascalTypes.DESTRUCTOR
+                || token == PascalTypes.OPERATOR) {
+            return true;
+        }
+        if (token != PascalTypes.FUNCTION && token != PascalTypes.PROCEDURE) {
+            return false;
+        }
+        for (int ahead = at + 1; ahead < at + MAX_HEADER_PEEK; ahead++) {
+            IElementType next = builder.rawLookup(ahead);
+            if (next == null) {
+                return false;
+            }
+            if (isTrivia(next)) {
+                continue;
+            }
+            return next == PascalTypes.IDENTIFIER;
+        }
+        return false;
+    }
+
+    private static boolean isTrivia(IElementType token) {
+        return token == com.intellij.psi.TokenType.WHITE_SPACE
+                || token == PascalTypes.LINE_COMMENT
+                || token == PascalTypes.BLOCK_COMMENT
+                || token == PascalTypes.COMPILER_DIRECTIVE;
+    }
+
+    /** Enough to step over the whitespace and comments between a keyword and the name after it. */
+    private static final int MAX_HEADER_PEEK = 16;
 
     /** Longest plausible type-argument list, in tokens. A runaway scan must never be possible. */
     private static final int MAX_LOOKAHEAD = 48;
