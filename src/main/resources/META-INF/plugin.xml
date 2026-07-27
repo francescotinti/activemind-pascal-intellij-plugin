@@ -26,6 +26,12 @@
             implementation="com.activemind.intellij.pascal.stubs.PascalStubRegistryExtension"/>
 
         <stubIndex implementation="com.activemind.intellij.pascal.index.PascalUnitIndex"/>
+        <stubIndex implementation="com.activemind.intellij.pascal.index.PascalTypeIndex"/>
+        <stubIndex implementation="com.activemind.intellij.pascal.index.PascalRoutineIndex"/>
+        <stubIndex implementation="com.activemind.intellij.pascal.index.PascalConstantIndex"/>
+
+        <gotoSymbolContributor
+            implementation="com.activemind.intellij.pascal.navigation.PascalGotoSymbolContributor"/>
 
         <fileType
             name="Object Pascal"

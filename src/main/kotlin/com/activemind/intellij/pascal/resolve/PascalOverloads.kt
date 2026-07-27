@@ -29,8 +29,9 @@ object PascalOverloads {
     fun candidates(origin: PsiElement, name: String): List<PascalNamedElement> {
         val key = name.toPascalKey()
         val local = PascalScopes.visibleDeclarations(origin).filter { it.name?.toPascalKey() == key }
-        val imported = PascalImportedSymbols.importedDeclarations(origin)
-            .filter { it.name?.toPascalKey() == key }
+        // Looked UP by name, not enumerated and filtered: enumeration walks the PSI of every used
+        // unit, which put a full parse back on the resolution path.
+        val imported = PascalImportedSymbols.resolveAll(origin, name)
         val all = (local + imported).distinct().toList()
 
         val innermost = all.firstOrNull() ?: return emptyList()

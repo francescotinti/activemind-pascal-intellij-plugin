@@ -38,7 +38,14 @@ abstract class PascalStubbedNamedElementImpl<T : PascalNamedStub<*>> :
 
     override fun getNameIdentifier(): PsiElement? = PascalNamedElementSupport.nameIdentifierOf(node)
 
-    override fun getName(): String? = nameIdentifier?.text
+    /**
+     * The stub first — that is the whole point.
+     *
+     * Reading the name off the stub is what lets a cross-unit lookup answer without parsing the used
+     * unit. Falling back to the AST here would quietly undo the entire exercise, and nothing would
+     * fail: results would still be correct, just paid for with a parse per lookup.
+     */
+    override fun getName(): String? = greenStub?.names?.firstOrNull() ?: nameIdentifier?.text
 
     override fun setName(name: String): PsiElement =
         PascalNamedElementSupport.rename(this, nameIdentifier, name)

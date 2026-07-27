@@ -1,5 +1,9 @@
 package com.activemind.intellij.pascal.resolve
 
+import com.activemind.intellij.pascal.index.PascalConstantIndex
+import com.activemind.intellij.pascal.index.PascalDeclarationVisibility
+import com.activemind.intellij.pascal.index.PascalRoutineIndex
+import com.activemind.intellij.pascal.index.PascalTypeIndex
 import com.activemind.intellij.pascal.psi.PascalFile
 import com.activemind.intellij.pascal.psi.PascalImplementationSection
 import com.activemind.intellij.pascal.psi.PascalInterfaceSection
@@ -7,40 +11,109 @@ import com.activemind.intellij.pascal.psi.PascalNamedElement
 import com.activemind.intellij.pascal.psi.PascalUsesClause
 import com.activemind.intellij.pascal.psi.PascalUsesItem
 import com.activemind.intellij.pascal.util.toPascalKey
+import com.intellij.openapi.project.DumbService
+import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiElement
+import com.intellij.psi.search.GlobalSearchScope
+import com.intellij.psi.stubs.StubIndex
+import com.intellij.psi.stubs.StubIndexKey
+import com.intellij.psi.util.CachedValueProvider
+import com.intellij.psi.util.CachedValuesManager
+import com.intellij.psi.util.PsiModificationTracker
 import com.intellij.psi.util.PsiTreeUtil
 
 /**
  * Symbols a file can see through its `uses` clauses.
  *
- * Only the **interface** section of an imported unit is public: declarations in its
- * `implementation` are private to that unit and must never leak (CLAUDE.md §12.2). This is the
- * rule that makes Pascal visibility meaningful, so it is enforced here rather than left to
- * chance.
+ * Only the **interface** section of an imported unit is public: declarations in its `implementation`
+ * are private to that unit and must never leak (CLAUDE.md §12.2). That rule is enforced twice over —
+ * the stub records whether a declaration is interface-visible, and every query here filters on it.
+ *
+ * [resolve] is the hot path: it runs on every unresolved name during highlighting, so it is a keyed
+ * index lookup restricted to the used units. [importedDeclarations] enumerates instead of looking up,
+ * which no index can do cheaply, so it stays a PSI walk — but a cached one.
  */
 object PascalImportedSymbols {
 
-    fun resolve(context: PsiElement, name: String): PascalNamedElement? {
+    /**
+     * Resolves [name] against the units in scope.
+     *
+     * Answers from the stub indices, so the used unit is not parsed. Falls back to the walk in dumb
+     * mode, where content-based indexes are unavailable by design (§11.6) — degrading to slower is
+     * right; degrading to nothing would break navigation during every re-index.
+     */
+    fun resolve(context: PsiElement, name: String): PascalNamedElement? =
+        resolveAll(context, name).firstOrNull()
+
+    /**
+     * Every imported declaration named [name] — several only when they are routine overloads.
+     *
+     * Exists so that overload collection can look a name UP instead of enumerating everything and
+     * filtering, which is what used to drag a full PSI walk onto the resolution path.
+     */
+    fun resolveAll(context: PsiElement, name: String): List<PascalNamedElement> {
+        val file = context.containingFile as? PascalFile ?: return emptyList()
         val key = name.toPascalKey()
-        return importedDeclarations(context).firstOrNull { it.name?.toPascalKey() == key }
+
+        if (DumbService.isDumb(file.project)) return resolveByWalking(context, key)
+
+        val importedFiles = usedUnitVirtualFiles(file)
+        if (importedFiles.isEmpty()) return emptyList()
+
+        val scope = GlobalSearchScope.filesScope(file.project, importedFiles)
+        return INDEXES.flatMap { indexKey -> lookUp(indexKey, key, file, scope).toList() }
     }
 
+    private fun lookUp(
+        indexKey: StubIndexKey<String, PsiElement>,
+        key: String,
+        file: PascalFile,
+        scope: GlobalSearchScope,
+    ): Sequence<PascalNamedElement> =
+        StubIndex.getElements(indexKey, key, file.project, scope, PsiElement::class.java)
+            .asSequence()
+            .filter { PascalDeclarationVisibility.isInterfaceVisible(it) }
+            .filterIsInstance<PascalNamedElement>()
+
+    /** The pre-index behaviour, kept for dumb mode only. */
+    private fun resolveByWalking(context: PsiElement, key: String): List<PascalNamedElement> =
+        importedDeclarations(context).filter { it.name?.toPascalKey() == key }.toList()
+
+    /**
+     * Every public declaration of every used unit.
+     *
+     * Enumeration, not lookup: completion needs the whole set, and a name-keyed index cannot produce it
+     * without reading every key. So this remains a PSI walk — but cached per file, because it used to
+     * re-walk the full PSI of every used unit on **every miss**. Invalidation is the project-wide
+     * modification count, since editing any used unit changes the answer.
+     */
     fun importedDeclarations(context: PsiElement): Sequence<PascalNamedElement> {
         val file = context.containingFile as? PascalFile ?: return emptySequence()
-
-        return sequence {
-            usedUnitFiles(file).forEach { unit ->
-                yieldAll(publicDeclarationsOf(unit))
-            }
-        }
+        return CachedValuesManager.getCachedValue(file) {
+            CachedValueProvider.Result.create(
+                usedUnitFiles(file).flatMap(::publicDeclarationsOf),
+                PsiModificationTracker.MODIFICATION_COUNT,
+            )
+        }.asSequence()
     }
 
-    /** Files named by every `uses` clause of [file], resolved through the uses-item references. */
+    /** Virtual files of the used units, resolved through the uses-item references. */
+    private fun usedUnitVirtualFiles(file: PascalFile): Collection<VirtualFile> =
+        CachedValuesManager.getCachedValue(file) {
+            CachedValueProvider.Result.create(
+                usesItemsOf(file)
+                    .mapNotNull { (it.reference?.resolve() as? PascalFile)?.virtualFile }
+                    .distinct(),
+                PsiModificationTracker.MODIFICATION_COUNT,
+            )
+        }
+
     private fun usedUnitFiles(file: PascalFile): List<PascalFile> =
+        usesItemsOf(file).mapNotNull { it.reference?.resolve() as? PascalFile }.distinct()
+
+    private fun usesItemsOf(file: PascalFile): List<PascalUsesItem> =
         PsiTreeUtil.findChildrenOfType(file, PascalUsesClause::class.java)
             .flatMap { PsiTreeUtil.findChildrenOfType(it, PascalUsesItem::class.java) }
-            .mapNotNull { it.reference?.resolve() as? PascalFile }
-            .distinct()
 
     /** Declarations exported by a unit: its interface section only. */
     private fun publicDeclarationsOf(unit: PascalFile): List<PascalNamedElement> {
@@ -53,4 +126,18 @@ object PascalImportedSymbols {
             }
             .toList()
     }
+
+    /**
+     * Order matters: types first, then routines, then values.
+     *
+     * A name means at most one of these in well-formed Pascal, so the order only decides which wrong
+     * answer would win in broken code — and a type is the most likely intent in the positions where
+     * cross-unit resolution is asked.
+     */
+    @Suppress("UNCHECKED_CAST")
+    private val INDEXES: List<StubIndexKey<String, PsiElement>> = listOf(
+        PascalTypeIndex.KEY as StubIndexKey<String, PsiElement>,
+        PascalRoutineIndex.KEY as StubIndexKey<String, PsiElement>,
+        PascalConstantIndex.KEY,
+    )
 }

@@ -73,9 +73,9 @@
 
   // Declarations that introduce a name share one mixin, so rename/navigation behave identically
   // everywhere and no generated class is hand-edited (CLAUDE.md §9.4, §11.2).
-  implements("constDecl|typeDecl|varDecl|fieldDecl|propertyDecl|routineDecl|enumMember|parameter|typeParam|programHeader|libraryHeader")
+  implements("fieldDecl|propertyDecl|enumMember|parameter|typeParam|programHeader|libraryHeader")
     ="com.activemind.intellij.pascal.psi.PascalNamedElement"
-  mixin("constDecl|typeDecl|varDecl|fieldDecl|propertyDecl|routineDecl|enumMember|parameter|typeParam|programHeader|libraryHeader")
+  mixin("fieldDecl|propertyDecl|enumMember|parameter|typeParam|programHeader|libraryHeader")
     ="com.activemind.intellij.pascal.psi.impl.PascalNamedElementImpl"
 
   // Stub support. `fallbackStubElementType` is load-bearing: without it Grammar-Kit emits the
@@ -85,6 +85,17 @@
   implements("unitHeader")="com.activemind.intellij.pascal.psi.PascalNamedElement"
   stubClass("unitHeader")="com.activemind.intellij.pascal.stubs.PascalUnitHeaderStub"
   mixin("unitHeader")="com.activemind.intellij.pascal.psi.impl.PascalUnitHeaderMixin"
+
+  // Top-level declarations are stub-backed, so a cross-unit lookup answers without a parse.
+  implements("typeDecl|routineDecl|constDecl|varDecl")="com.activemind.intellij.pascal.psi.PascalNamedElement"
+  stubClass("typeDecl")="com.activemind.intellij.pascal.stubs.PascalTypeDeclStubImpl"
+  stubClass("routineDecl")="com.activemind.intellij.pascal.stubs.PascalRoutineDeclStubImpl"
+  stubClass("constDecl")="com.activemind.intellij.pascal.stubs.PascalConstDeclStubImpl"
+  stubClass("varDecl")="com.activemind.intellij.pascal.stubs.PascalVarDeclStubImpl"
+  mixin("typeDecl")="com.activemind.intellij.pascal.psi.impl.PascalTypeDeclMixin"
+  mixin("routineDecl")="com.activemind.intellij.pascal.psi.impl.PascalRoutineDeclMixin"
+  mixin("constDecl")="com.activemind.intellij.pascal.psi.impl.PascalConstDeclMixin"
+  mixin("varDecl")="com.activemind.intellij.pascal.psi.impl.PascalVarDeclMixin"
 
   // Reference-bearing elements resolve through their own mixin.
   mixin("referenceExpr")="com.activemind.intellij.pascal.psi.impl.PascalReferenceExprMixin"

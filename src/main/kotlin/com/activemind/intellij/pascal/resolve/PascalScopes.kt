@@ -14,6 +14,7 @@ import com.activemind.intellij.pascal.psi.PascalVarDecl
 import com.activemind.intellij.pascal.psi.PascalWithStatement
 import com.activemind.intellij.pascal.util.toPascalKey
 import com.intellij.psi.PsiElement
+import com.intellij.psi.PsiFile
 import com.intellij.psi.util.PsiTreeUtil
 
 /**
@@ -38,6 +39,13 @@ object PascalScopes {
             if (scope is PascalWithStatement) {
                 yieldAll(membersInjectedBy(scope, origin))
             }
+
+            // The file is the outermost Pascal scope. Climbing past it reaches the PsiDirectory, whose
+            // children are the sibling FILES — and `declarationsDirectlyIn` asks each child for its
+            // element type, which loads its AST. Resolving one unresolved name therefore parsed every
+            // Pascal file in the directory. Anything beyond the file comes from `uses`, through the
+            // indices, not from the tree.
+            if (scope is PsiFile) break
             scope = scope.parent
         }
     }

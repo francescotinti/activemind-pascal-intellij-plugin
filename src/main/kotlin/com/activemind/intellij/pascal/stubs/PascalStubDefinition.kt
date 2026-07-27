@@ -1,6 +1,21 @@
 package com.activemind.intellij.pascal.stubs
 
+import com.activemind.intellij.pascal.index.PascalConstantIndex
+import com.activemind.intellij.pascal.index.PascalDeclarationVisibility
+import com.activemind.intellij.pascal.index.PascalRoutineIndex
+import com.activemind.intellij.pascal.index.PascalTypeIndex
 import com.activemind.intellij.pascal.index.PascalUnitIndex
+import com.activemind.intellij.pascal.index.namesOf
+import com.activemind.intellij.pascal.psi.PascalConstDecl
+import com.activemind.intellij.pascal.psi.PascalRoutineDecl
+import com.activemind.intellij.pascal.psi.PascalTypeDecl
+import com.activemind.intellij.pascal.psi.PascalVarDecl
+import com.activemind.intellij.pascal.psi.impl.PascalConstDeclImpl
+import com.activemind.intellij.pascal.psi.impl.PascalRoutineDeclImpl
+import com.activemind.intellij.pascal.psi.impl.PascalTypeDeclImpl
+import com.activemind.intellij.pascal.psi.impl.PascalVarDeclImpl
+import com.intellij.psi.stubs.StubIndexKey
+import com.intellij.psi.tree.IElementType
 import com.activemind.intellij.pascal.psi.PascalTypes
 import com.activemind.intellij.pascal.psi.PascalUnitHeader
 import com.activemind.intellij.pascal.psi.impl.PascalUnitHeaderImpl
@@ -40,7 +55,7 @@ class PascalStubDefinition : LanguageStubDefinition {
      * Increment on ANY change to what is serialized or indexed — the field set, the key set, the
      * order. A stale index that is silently accepted resolves names to the wrong files.
      */
-    override val stubVersion: Int get() = 1
+    override val stubVersion: Int get() = 2
 
     override val builder: StubBuilder get() = PascalStubBuilder()
 }
@@ -54,6 +69,10 @@ class PascalStubRegistryExtension : StubRegistryExtension {
         // tree cannot be persisted, so the index silently stays empty.
         registry.registerStubSerializer(PascalParserDefinition.FILE, PascalFileStubSerializer)
         registry.registerStubSerializingFactory(PascalTypes.UNIT_HEADER, PascalUnitHeaderStubFactory)
+        registry.registerStubSerializingFactory(PascalTypes.TYPE_DECL, PascalTypeDeclStubFactory)
+        registry.registerStubSerializingFactory(PascalTypes.ROUTINE_DECL, PascalRoutineDeclStubFactory)
+        registry.registerStubSerializingFactory(PascalTypes.CONST_DECL, PascalConstDeclStubFactory)
+        registry.registerStubSerializingFactory(PascalTypes.VAR_DECL, PascalVarDeclStubFactory)
     }
 }
 
@@ -121,4 +140,92 @@ class PascalStubBuilder : DefaultStubBuilder() {
 
     override fun createStubForFile(file: PsiFile): StubElement<*> =
         PascalFileStub(file as PascalFile)
+}
+
+/**
+ * Shared serialization for top-level declaration stubs.
+ *
+ * They differ only in PSI type, element type, external id and target index, so the format lives in one
+ * place: a format defined per-rule would drift, and a drifting stub format is corruption that surfaces
+ * as wrong navigation rather than as an error.
+ *
+ * The external id is persisted, so it is spelled out literally rather than derived from a class name a
+ * refactoring could change.
+ */
+abstract class PascalDeclarationStubFactory<S : PascalDeclarationStub<P>, P : com.intellij.psi.PsiElement>(
+    private val externalId: String,
+    private val elementType: IElementType,
+) : StubSerializingElementFactory<S, P> {
+
+    protected abstract fun create(parent: StubElement<*>?, names: List<String>, visible: Boolean): S
+
+    protected abstract fun indexKeys(): List<StubIndexKey<String, out com.intellij.psi.PsiElement>>
+
+    override fun getExternalId(): String = externalId
+
+    override fun createStub(psi: P, parentStub: StubElement<*>?): S =
+        create(parentStub, namesOf(psi), PascalDeclarationVisibility.computeFromPsi(psi))
+
+    override fun serialize(stub: S, dataStream: StubOutputStream) {
+        dataStream.writeVarInt(stub.names.size)
+        stub.names.forEach { dataStream.writeName(it) }
+        dataStream.writeBoolean(stub.interfaceVisible)
+    }
+
+    override fun deserialize(dataStream: StubInputStream, parentStub: StubElement<*>?): S {
+        val count = dataStream.readVarInt()
+        val names = ArrayList<String>(count)
+        repeat(count) { dataStream.readNameString()?.let(names::add) }
+        return create(parentStub, names, dataStream.readBoolean())
+    }
+
+    /**
+     * Every name is indexed, including implementation-section ones: the stub records visibility and
+     * importers filter on it, so Go to Symbol can still reach a private declaration (§12.2 is about
+     * what an IMPORTER sees, not about what exists).
+     */
+    @Suppress("UNCHECKED_CAST")
+    override fun indexStub(stub: S, sink: IndexSink) {
+        val keys = indexKeys()
+        stub.names.forEach { name ->
+            val key = name.toPascalKey()
+            keys.forEach { sink.occurrence(it as StubIndexKey<String, com.intellij.psi.PsiElement>, key) }
+        }
+    }
+}
+
+object PascalTypeDeclStubFactory :
+    PascalDeclarationStubFactory<PascalTypeDeclStubImpl, PascalTypeDecl>("pascal.typeDecl", PascalTypes.TYPE_DECL) {
+    override fun create(parent: StubElement<*>?, names: List<String>, visible: Boolean) =
+        PascalTypeDeclStubImpl(parent, names, visible)
+    override fun indexKeys() = listOf(PascalTypeIndex.KEY)
+    override fun createPsi(stub: PascalTypeDeclStubImpl): PascalTypeDecl =
+        PascalTypeDeclImpl(stub, PascalTypes.TYPE_DECL)
+}
+
+object PascalRoutineDeclStubFactory :
+    PascalDeclarationStubFactory<PascalRoutineDeclStubImpl, PascalRoutineDecl>("pascal.routineDecl", PascalTypes.ROUTINE_DECL) {
+    override fun create(parent: StubElement<*>?, names: List<String>, visible: Boolean) =
+        PascalRoutineDeclStubImpl(parent, names, visible)
+    override fun indexKeys() = listOf(PascalRoutineIndex.KEY)
+    override fun createPsi(stub: PascalRoutineDeclStubImpl): PascalRoutineDecl =
+        PascalRoutineDeclImpl(stub, PascalTypes.ROUTINE_DECL)
+}
+
+object PascalConstDeclStubFactory :
+    PascalDeclarationStubFactory<PascalConstDeclStubImpl, PascalConstDecl>("pascal.constDecl", PascalTypes.CONST_DECL) {
+    override fun create(parent: StubElement<*>?, names: List<String>, visible: Boolean) =
+        PascalConstDeclStubImpl(parent, names, visible)
+    override fun indexKeys() = listOf(PascalConstantIndex.KEY)
+    override fun createPsi(stub: PascalConstDeclStubImpl): PascalConstDecl =
+        PascalConstDeclImpl(stub, PascalTypes.CONST_DECL)
+}
+
+object PascalVarDeclStubFactory :
+    PascalDeclarationStubFactory<PascalVarDeclStubImpl, PascalVarDecl>("pascal.varDecl", PascalTypes.VAR_DECL) {
+    override fun create(parent: StubElement<*>?, names: List<String>, visible: Boolean) =
+        PascalVarDeclStubImpl(parent, names, visible)
+    override fun indexKeys() = listOf(PascalConstantIndex.KEY)
+    override fun createPsi(stub: PascalVarDeclStubImpl): PascalVarDecl =
+        PascalVarDeclImpl(stub, PascalTypes.VAR_DECL)
 }

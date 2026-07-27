@@ -1,0 +1,85 @@
+package com.activemind.intellij.pascal.index
+
+import com.activemind.intellij.pascal.psi.PascalConstDecl
+import com.activemind.intellij.pascal.psi.PascalRoutineDecl
+import com.activemind.intellij.pascal.psi.PascalTypeDecl
+import com.activemind.intellij.pascal.psi.PascalVarDecl
+import com.activemind.intellij.pascal.stubs.PascalDeclarationStub
+import com.activemind.intellij.pascal.psi.PascalInterfaceSection
+import com.intellij.psi.PsiElement
+import com.intellij.psi.StubBasedPsiElement
+import com.intellij.psi.stubs.StringStubIndexExtension
+import com.intellij.psi.stubs.StubIndexKey
+import com.intellij.psi.util.PsiTreeUtil
+
+/** Top-level type declarations, by normalised name (CLAUDE.md §11.5). */
+class PascalTypeIndex : StringStubIndexExtension<PascalTypeDecl>() {
+    override fun getKey(): StubIndexKey<String, PascalTypeDecl> = KEY
+    override fun getVersion(): Int = 1
+
+    companion object {
+        val KEY: StubIndexKey<String, PascalTypeDecl> = StubIndexKey.createIndexKey("pascal.type.name")
+    }
+}
+
+/** Top-level routines, by normalised name. Overloads share a key, which is correct: they share a name. */
+class PascalRoutineIndex : StringStubIndexExtension<PascalRoutineDecl>() {
+    override fun getKey(): StubIndexKey<String, PascalRoutineDecl> = KEY
+    override fun getVersion(): Int = 1
+
+    companion object {
+        val KEY: StubIndexKey<String, PascalRoutineDecl> =
+            StubIndexKey.createIndexKey("pascal.routine.name")
+    }
+}
+
+/**
+ * Top-level constants **and** variables.
+ *
+ * §11.5 names only `PascalConstantIndex`, and one index serves both because callers always want the
+ * same thing from them — a value-carrying name visible from another unit — and never need to know
+ * which keyword declared it. A second index would double the on-disk cost to express a distinction
+ * no query makes.
+ */
+class PascalConstantIndex : StringStubIndexExtension<PsiElement>() {
+    override fun getKey(): StubIndexKey<String, PsiElement> = KEY
+    override fun getVersion(): Int = 1
+
+    companion object {
+        val KEY: StubIndexKey<String, PsiElement> = StubIndexKey.createIndexKey("pascal.constant.name")
+    }
+}
+
+/**
+ * Whether a declaration is visible to a unit that imports it (CLAUDE.md §12.2).
+ *
+ * Reads the stub when there is one — the point of the exercise, since it answers without a parse — and
+ * falls back to the PSI for a file that is already open, where the AST is present anyway.
+ */
+object PascalDeclarationVisibility {
+
+    fun isInterfaceVisible(declaration: PsiElement): Boolean {
+        (declaration as? StubBasedPsiElement<*>)?.stub?.let { stub ->
+            if (stub is PascalDeclarationStub<*>) return stub.interfaceVisible
+        }
+        return computeFromPsi(declaration)
+    }
+
+    /** Also used at stub-building time, when there is no stub yet by definition. */
+    fun computeFromPsi(declaration: PsiElement): Boolean =
+        PsiTreeUtil.getParentOfType(declaration, PascalInterfaceSection::class.java) != null
+}
+
+/** Every index key a declaration of the given kind contributes to. */
+internal fun namesOf(declaration: PsiElement): List<String> {
+    val named = declaration as? com.activemind.intellij.pascal.psi.PascalNamedElement
+    // A declaration list introduces several names (`A, B: Integer`); each must be its own key, or
+    // only the first would ever be found.
+    val identifiers = declaration.node
+        ?.findChildByType(com.activemind.intellij.pascal.psi.PascalTypes.IDENTIFIER_LIST)
+        ?.getChildren(null)
+        ?.filter { it.elementType == com.activemind.intellij.pascal.psi.PascalTypes.IDENTIFIER }
+        ?.map { it.text }
+        .orEmpty()
+    return identifiers.ifEmpty { listOfNotNull(named?.name) }
+}

@@ -23,3 +23,63 @@ class PascalUnitHeaderStubImpl(
     parent: StubElement<*>?,
     override val names: List<String>,
 ) : StubBase<PascalUnitHeader>(parent, PascalTypes.UNIT_HEADER), PascalUnitHeaderStub
+
+/**
+ * A top-level declaration's stub.
+ *
+ * [interfaceVisible] carries CLAUDE.md §12.2 into the index: only declarations inside a unit's
+ * `interface` section are public. Storing it here rather than deriving it at query time is the whole
+ * point — deriving it would need the section structure, i.e. a parse, which is what stubs exist to
+ * avoid.
+ *
+ * Implementation-section declarations ARE still indexed. They are real declarations that Go to Symbol
+ * should reach; it is importers that must filter, and this flag is what lets them.
+ */
+interface PascalDeclarationStub<T : PsiElement> : PascalNamedStub<T> {
+    val interfaceVisible: Boolean
+}
+
+/**
+ * Shared base for declaration stubs: they differ only in their PSI type and element type.
+ *
+ * `StubBase` needs the element type at construction, so each concrete stub supplies its own; nothing
+ * else varies.
+ */
+abstract class PascalDeclarationStubBase<T : PsiElement>(
+    parent: StubElement<*>?,
+    elementType: com.intellij.psi.tree.IElementType,
+    override val names: List<String>,
+    override val interfaceVisible: Boolean,
+) : StubBase<T>(parent, elementType), PascalDeclarationStub<T>
+
+class PascalTypeDeclStubImpl(
+    parent: StubElement<*>?,
+    names: List<String>,
+    interfaceVisible: Boolean,
+) : PascalDeclarationStubBase<com.activemind.intellij.pascal.psi.PascalTypeDecl>(
+    parent, PascalTypes.TYPE_DECL, names, interfaceVisible,
+)
+
+class PascalRoutineDeclStubImpl(
+    parent: StubElement<*>?,
+    names: List<String>,
+    interfaceVisible: Boolean,
+) : PascalDeclarationStubBase<com.activemind.intellij.pascal.psi.PascalRoutineDecl>(
+    parent, PascalTypes.ROUTINE_DECL, names, interfaceVisible,
+)
+
+class PascalConstDeclStubImpl(
+    parent: StubElement<*>?,
+    names: List<String>,
+    interfaceVisible: Boolean,
+) : PascalDeclarationStubBase<com.activemind.intellij.pascal.psi.PascalConstDecl>(
+    parent, PascalTypes.CONST_DECL, names, interfaceVisible,
+)
+
+class PascalVarDeclStubImpl(
+    parent: StubElement<*>?,
+    names: List<String>,
+    interfaceVisible: Boolean,
+) : PascalDeclarationStubBase<com.activemind.intellij.pascal.psi.PascalVarDecl>(
+    parent, PascalTypes.VAR_DECL, names, interfaceVisible,
+)

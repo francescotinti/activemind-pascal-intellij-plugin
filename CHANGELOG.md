@@ -46,6 +46,8 @@ Nothing released yet: `0.1.0-SNAPSHOT` is a development build, installable from
   applies: one active helper per type, and a helper hides a same-named member of the type it extends.
 - **Interface implementation markers** in the gutter, linking a member to the interface member it
   implements.
+- **Go to Symbol** for units, types, routines, constants and variables, served from indexes so typing
+  in the popup does not parse the project.
 
 ### Changed
 
@@ -55,6 +57,9 @@ Nothing released yet: `0.1.0-SNAPSHOT` is a development build, installable from
 
 ### Fixed
 
+- Resolving a name that was not declared locally parsed **every Pascal file in the same directory**,
+  on every highlighting pass. Units, types, routines, constants and variables now resolve through
+  indexes instead.
 - Namespaced units (`unit Models.Person;`) did not resolve from a `uses` clause, and a unit header
   reported only the last segment of its name as the unit name.
 
@@ -67,6 +72,6 @@ Nothing released yet: `0.1.0-SNAPSHOT` is a development build, installable from
   still parses without errors, so nothing is flagged as invalid; only that expression's structure is
   wrong. Distinguishing the two needs to know whether `Foo` is generic, which the parser cannot ask.
 - `asm … end` blocks are tokenized but not parsed.
-- Only unit names are indexed so far. Types, routines and members are still found by reading PSI, so
-  large projects will feel that before anything else.
+- Class and record *members* are not indexed yet, so completing after a `.` on a type from another
+  unit still parses that unit.
 - No Free Pascal build/run integration, Lazarus import, inspections or debugger yet.

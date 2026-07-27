@@ -568,17 +568,67 @@ parsing — which stub *indexing* legitimately triggers. A first attempt was wri
 vacuous, and deleted rather than kept as a test that passes for the wrong reason. The
 `StubIndex.getElements` round trip above replaces it and is stronger.
 
-### Still to do in Milestone 4
+## Milestone 4 — declaration stubs, indices and Go to Symbol (done)
 
-The remaining stages are unchanged in shape, and now cheap: the hard part was the file-stub wiring.
-- interface/implementation sections + `typeDecl`/`routineDecl`/`constDecl`/`varDecl` stubs and indices,
-  then rewriting `PascalImportedSymbols`, which still walks the full PSI of every used unit on every
-  miss, uncached — the actual hot path;
-- `classType`/`recordType`/`fieldDecl`/`propertyDecl`/`enumMember` + a member index;
-- `PascalGotoSymbolContributor` (§11.8).
+**207 tests green**; `verifyPlugin` **Compatible**. Stub version bumped to 2.
 
-`names: List<String>` is already the stub shape, so `A, B: Integer` declaring two names will not force
-a version bump.
+Stubs for `typeDecl`, `routineDecl`, `constDecl` and `varDecl`, three indices (`PascalTypeIndex`,
+`PascalRoutineIndex`, `PascalConstantIndex`), imported-symbol resolution rewired onto them, and
+`PascalGotoSymbolContributor`.
+
+### A serious defect this uncovered
+
+**Resolving one unresolved name parsed every Pascal file in the directory.**
+`PascalScopes.visibleDeclarations` climbed out of the `PsiFile` to its `PsiDirectory`, whose children
+are the sibling *files*, and `declarationsDirectlyIn` asked each child for its element type — which
+loads its AST. On every highlighting pass, for every name that was not local. The walk now stops at the
+file, which is also the semantically correct boundary: everything beyond it arrives through `uses`, via
+the indices.
+
+This is exactly what the plan hoped a performance assertion would catch, and it was caught by a
+*structural* one. The canary is `StubBasedPsiElement.getStub()`: it is non-null only while a file's AST
+has not been loaded, so asserting that a cross-unit resolution yields a **stub-backed** element proves
+no parse happened. It is public API, deterministic, and it names the regression instead of merely
+noticing a slowdown — which is why it beat the `isContentsLoaded` approach that §4.5 ruled out.
+
+### Design decisions worth recording
+
+- **No section stubs.** The plan called for stubbing `interfaceSection`/`implementationSection` so §12.2
+  would remain expressible. Instead each declaration stub stores an `interfaceVisible` flag, computed
+  once at stub-build time when the PSI is available. §12.2 is fully expressible, with one boolean
+  instead of two element types, two factories and two mixins.
+- **Implementation-section declarations ARE indexed**, and marked not-interface-visible. §12.2 governs
+  what an *importer* sees; Go to Symbol is the author asking about their own project, where a
+  unit-private declaration is a legitimate destination. Importers filter on the flag; the chooser does
+  not.
+- **One index for constants and variables.** §11.5 names only `PascalConstantIndex`, and every caller
+  wants the same thing from both — a value-carrying name visible from another unit — so a second index
+  would double the on-disk cost to express a distinction no query makes.
+- **`resolveAll` instead of enumerate-and-filter.** `PascalOverloads` used to pull every imported
+  declaration and filter by name, which dragged a full PSI walk back onto the resolution path. It now
+  looks the name up. `importedDeclarations` still enumerates — completion genuinely needs the whole set
+  and no name-keyed index can produce it cheaply — but it is cached per file now, where it used to
+  re-walk every used unit on **every miss**.
+- **`ChooseByNameContributorEx`**, not the older `ChooseByNameContributor`: the extended form streams
+  names and elements through processors, so the popup never materialises every symbol in the project to
+  show ten of them.
+
+### Two mistakes of mine, for the record
+
+A fixture declared `unit Library;` — and `library` is a **reserved word**, so the file did not parse and
+four index tests failed as though the index were broken. The same shape as the earlier `const Label`
+fixture: when an index looks empty, suspect the fixture before the index.
+
+`getName()` on the stub-backed base had been left reading the AST during the abandoned spike. That
+silently defeats the entire point — results stay correct, paid for with a parse per lookup — and it was
+caught only because the stub-backed assertion is ordered before anything that could load the AST.
+
+### Still open in Milestone 4
+
+Member-level stubs (`classType`/`recordType`/`fieldDecl`/`propertyDecl`/`enumMember`) and a
+`PascalMemberIndex`. Member resolution still reads PSI, so a `TSomething.` completion parses the
+declaring unit. `names: List<String>` is already the stub shape, so multi-name declarations will not
+force a version bump when that lands.
 
 ## Next steps
 
