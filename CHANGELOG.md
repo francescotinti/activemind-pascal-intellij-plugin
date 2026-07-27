@@ -29,6 +29,11 @@ Nothing released yet: `0.1.0-SNAPSHOT` is a development build, installable from
   and members, including across units and through inheritance; `with` statements inject the
   receiver's members into scope; visibility is honoured, so private members are not offered outside
   their type.
+- **Conditional compilation**: `{$IFDEF}` and friends are evaluated against the project's defines, and
+  branches this configuration excludes are greyed out — while staying fully editable.
+- **Include navigation**: Ctrl+Click on `{$I file.inc}` opens the fragment.
+- **More of the language parses**: operator overloading, `exports`, numeric labels, escaped identifiers
+  such as `&begin`, and `asm … end` blocks.
 - **Type-aware completion**: in an assignment or a variable initialiser, candidates of the expected type
   are ranked first — without ever hiding the others.
 - **Completion** for keywords, compiler builtins (`WriteLn`, `Integer`, `Length`, …), local scope,
@@ -87,7 +92,6 @@ Nothing released yet: `0.1.0-SNAPSHOT` is a development build, installable from
 - In Delphi mode, `Foo(A < B, C > (D))` is read as a generic call rather than two comparisons. It
   still parses without errors, so nothing is flagged as invalid; only that expression's structure is
   wrong. Distinguishing the two needs to know whether `Foo` is generic, which the parser cannot ask.
-- `asm … end` blocks are tokenized but not parsed.
 - Completing after a `.` on a type from another unit still parses that unit: listing *all* members of a
   type cannot be answered by a name-keyed index. Looking a single member up does not.
 - No Lazarus project import or debugger yet.

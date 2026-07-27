@@ -99,6 +99,11 @@ import static com.activemind.intellij.pascal.psi.PascalTypes.*;
 WHITE_SPACE_CHAR = [\ \t\f\r\n]
 IDENT            = [a-zA-Z_][a-zA-Z0-9_]*
 
+// `&begin` — the escape that lets a reserved word be used as an identifier. Verified with fpc 3.2.3.
+// It shares its opener with the octal literal below: "&777" is a number, "&begin" is a name, and the
+// rules are ordered so the identifier is tried first.
+ESCAPED_IDENT    = "&" [a-zA-Z_][a-zA-Z0-9_]*
+
 DIGITS           = [0-9]+
 HEX_LITERAL      = "$" [0-9a-fA-F]+
 BIN_LITERAL      = "%" [01]+
@@ -127,6 +132,9 @@ LINE_COMMENT_TXT = "//" [^\r\n]*
   "{"                   { tokenStart = zzStartRead; yybegin(BRACE_COMMENT); }
   "(*$"                 { tokenStart = zzStartRead; yybegin(PAREN_DIRECTIVE); }
   "(*"                  { tokenStart = zzStartRead; yybegin(PAREN_COMMENT); }
+
+  // Before the numeric rules: an escaped identifier and an octal literal share the '&' opener.
+  {ESCAPED_IDENT}       { return IDENTIFIER; }
 
   {REAL}                { return REAL_LITERAL; }
   {DIGITS}              { return INTEGER_LITERAL; }

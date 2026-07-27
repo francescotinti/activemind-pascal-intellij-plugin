@@ -1055,6 +1055,61 @@ list, which is a different problem, and a half-right answer there would demote t
 Mutation-checked: removing the priority boost breaks the two ranking tests while the "still offered" ones
 stay green, which is exactly the split that proves ranking and availability are independent.
 
+## Remaining constructs, conditional compilation and include navigation
+
+**353 tests green** (6 skipped); `verifyPlugin` **Compatible**. Every construct below was compiled with
+fpc 3.2.3 before a grammar rule was written for it.
+
+### The five constructs that were tokenized but not parsed
+
+- **Operator overloading** — `operator + (…)`, `operator := (…)`. A routine named by a *symbol* rather than
+  an identifier, which `qualifiedName` could never match.
+- **`exports` clause**, including the `name 'X'` / `index N` qualifiers, which are contextual keywords.
+- **Numeric labels** — `label 1; … 1:`. Labels could only be identifiers, and a labelled statement had no
+  rule at all.
+- **Escaped identifiers** — `&begin`, which lets a reserved word be used as a name. It shares its opener
+  with the `&777` octal literal, so the lexer rules are ordered to try the identifier first; a test uses
+  `&end := &777` to pin both down in one line.
+- **`asm … end`**, as an **opaque** block. The body is consumed token by token via a new
+  `consumeAnyToken` external rule. The plugin has no business parsing assembly, but it does need to know
+  where the block ends — and a test asserts the statement *after* an `asm` block still parses, which is
+  the whole point.
+
+### §20.4 phase 2 — conditional compilation
+
+`{$IFDEF}`, `{$IFNDEF}`, `{$ELSE}`, `{$ENDIF}`, `{$DEFINE}` and `{$UNDEF}` are evaluated against the
+project's defines, and inactive branches are greyed out.
+
+**Nothing is removed from the PSI**, as §20.4 requires: the excluded code stays parsed, editable and
+navigable, and a test asserts exactly that. Removing it would be the easy implementation and the wrong
+one — the user could no longer edit the branch this configuration does not build.
+
+`{$DEFINE}` and `{$UNDEF}` inside a file are honoured in source order on top of the project's, which is
+what makes a unit that sets its own flags behave. A conditional nested inside a dead branch is dead
+whatever it says, and is reported once rather than twice.
+
+Two deliberate limits: `{$IF <expression>}` is **not** evaluated — that is phase 3, and an unrecognised
+conditional leaves everything after it *active*, because showing code as live when it might not be is the
+safer error. And the compiler's own target-dependent symbols are **not** invented; guessing them would
+grey out real code on a mismatch.
+
+The defines come from the toolchain configuration rather than a second list of their own: a symbol that
+changes what FPC compiles and a symbol that changes what the editor greys out must be the same symbol, or
+the editor is lying.
+
+### §20.5 phase 1 — include navigation
+
+`{$I file.inc}` and `{$INCLUDE file.inc}` are Ctrl+Click-able, with the reference covering the path only so
+a click lands where the user aimed. Resolution is relative to the including file, which is what FPC tries
+first; the configured include paths are deliberately not consulted yet, since a wrong guess navigates to
+the wrong file — worse than not navigating.
+
+`{$I+}` and `{$I-}` are the I/O-checking switch, not includes, and there is a test for that overlap.
+
+Composing an include's declarations into the including unit remains a later phase, and §20.5's rule stands:
+an include is never implemented by pasting text into the document, because the same fragment can be
+included from several units with different meanings.
+
 ## Next steps
 
 - **Milestone 4, remaining stages**: declaration and member stubs plus their indices, then

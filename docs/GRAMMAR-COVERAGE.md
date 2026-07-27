@@ -32,7 +32,7 @@ Foundational lexer/parser decisions for all tranches are fixed in `docs/GRAMMAR-
 | simple calls & references | ✅ | ✅ | ✅ | ⬜ | ⬜ | ✅ | done |
 | comments `{ }` `(* *)` `//` | ✅ | — | ✅ | — | — | ✅ | done |
 | compiler directives `{$…}` (as tokens) | ✅ | — | ✅ | — | — | ✅ | done |
-| `{$I include}` navigation | ⬜ | — | ⬜ | ⬜ | — | ⬜ | planned |
+| `{$I include}` navigation | ✅ | — | ✅ | ✅ | — | ✅ | done — Ctrl+Click reaches the fragment; composing its declarations is a later phase |
 | string / number literals | ✅ | — | ✅ | — | — | ✅ | done |
 
 ### Tranche B — types & members
@@ -44,7 +44,7 @@ Foundational lexer/parser decisions for all tranches are fixed in `docs/GRAMMAR-
 | visibility (strict private…published) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | done (enforced in completion) |
 | inheritance (base class) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | done (incl. cross-unit) |
 | interface implementation | ✅ | ✅ | ✅ | ✅ | — | ✅ | partial (heritage split + gutter marker; interface→implementors needs an index) |
-| enum / set / array / pointer types | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | planned |
+| enum / set / array / pointer types | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | done |
 | aliases & distinct types | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | done (resolution follows aliases) |
 
 ### Tranche C — control flow
@@ -54,8 +54,8 @@ Foundational lexer/parser decisions for all tranches are fixed in `docs/GRAMMAR-
 | if / case / for / while / repeat | ✅ | ✅ | ✅ | — | — | ✅ | done |
 | with | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | done (members injected into scope) |
 | try/except/finally, raise | ✅ | ✅ | ✅ | — | — | ✅ | done |
-| nested routines | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | planned |
-| goto / label | ⬜ | ⬜ | ⬜ | ⬜ | — | ⬜ | planned |
+| nested routines | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | done |
+| goto / label (numeric and identifier) | ✅ | ✅ | ✅ | ⬜ | — | ✅ | done |
 
 ### Tranche D — advanced
 
@@ -64,18 +64,18 @@ Foundational lexer/parser decisions for all tranches are fixed in `docs/GRAMMAR-
 | generics — FPC `generic`/`specialize` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | done — params, constraints (`class`/`record`, NOT `constructor`), nested, generic routines, specialized ancestors; substitution applied per specialization |
 | generics — Delphi `<T>` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | done behind a balanced lookahead + follow-token discriminator; **one documented residual ambiguity**: `Foo(A < B, C > (D))` reads as a generic call (no parse error, wrong interpretation only) |
 | class/record/type helpers | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | done — `helper` is contextual; **one** active helper per type; all three spellings (`class`/`record`/`type helper for`), verified against fpc 3.2.3 |
-| operator overloading | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | planned |
+| operator overloading | ✅ | ✅ | ✅ | ⬜ | ⬜ | ✅ | parses (`operator +`, `operator :=`); resolution of operator calls not done |
 | advanced compiler directives | ⬜ | — | ⬜ | — | — | ⬜ | planned |
-| conditional compilation eval | ⬜ | — | ⬜ | — | — | ⬜ | planned |
+| conditional compilation eval | ✅ | — | ✅ | — | — | ✅ | `{$IFDEF}`/`{$IFNDEF}`/`{$ELSE}`/`{$ENDIF}`/`{$DEFINE}`/`{$UNDEF}` evaluated; inactive branches greyed, never removed. `{$IF expr}` is phase 3 |
 
 ### Tranche E — rare / dialect edges
 
 | Construct | Lexer | Parser | PSI | Resolve | Completion | Tests | Status |
 |---|---|---|---|---|---|---|---|
-| `asm … end` | ✅ (token) | ❌ | — | — | — | — | **not parsed**: ASM is lexed but no rule uses it, so asm blocks do not parse and `asm`/`end` is excluded from brace matching |
-| packages / exports | ⬜ | ⬜ | ⬜ | ⬜ | — | ⬜ | planned |
-| dotted unit names | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | planned |
-| escaped identifiers (per dialect) | ⬜ | ⬜ | ⬜ | ⬜ | — | ⬜ | planned |
+| `asm … end` | ✅ | ✅ | ✅ | — | — | ✅ | parses as an OPAQUE block: the body is consumed token by token, which is enough to know where it ends. The plugin does not interpret assembly |
+| exports clause | ✅ | ✅ | ✅ | ⬜ | — | ✅ | done (`exports Foo, Foo name 'Bar';`); `package` files still planned |
+| dotted unit names | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | done — indexed under the full name |
+| escaped identifiers (`&begin`) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | done — distinguished from the `&777` octal literal |
 
 ## Dialect scope reminder (CLAUDE.md §3.1)
 

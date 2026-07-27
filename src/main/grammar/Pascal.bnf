@@ -155,10 +155,10 @@ private usesRecover ::= !(';' | INTERFACE | IMPLEMENTATION | declarationStart | 
 // ============================================================================
 
 declaration ::= constSection | typeSection | varSection | threadVarSection
-              | resourceStringSection | labelSection | routineDecl
+              | resourceStringSection | labelSection | exportsClause | routineDecl
               { recoverWhile=declarationRecover }
 
-private declarationStart ::= CONST | TYPE | VAR | THREADVAR | RESOURCESTRING | LABEL
+private declarationStart ::= CONST | TYPE | VAR | THREADVAR | RESOURCESTRING | LABEL | EXPORTS
                            | PROCEDURE | FUNCTION | CONSTRUCTOR | DESTRUCTOR | OPERATOR
                            | GENERIC
 private declarationRecover ::= !(declarationStart | INTERFACE | IMPLEMENTATION
@@ -181,7 +181,15 @@ varDecl ::= identifierList ':' typeRef ('=' expr)? ';' { pin=2 recoverWhile=memb
 resourceStringSection ::= RESOURCESTRING resourceStringDecl* { pin=1 }
 resourceStringDecl ::= IDENTIFIER '=' expr ';' { pin=2 recoverWhile=memberRecover }
 
-labelSection ::= LABEL identifierList ';' { pin=1 }
+// A label may be a NUMBER as well as an identifier — `label 1;` then `1:` — verified with fpc 3.2.3.
+labelSection ::= LABEL labelName (',' labelName)* ';' { pin=1 }
+private labelName ::= IDENTIFIER | INTEGER_LITERAL
+
+// `exports Foo, Foo name 'Bar';` in a library. The trailing clauses (`name`, `index`) are contextual
+// keywords, so they are matched as plain identifiers followed by their argument.
+exportsClause ::= EXPORTS exportsItem (',' exportsItem)* ';' { pin=1 }
+exportsItem ::= qualifiedName exportsQualifier*
+private exportsQualifier ::= IDENTIFIER (STRING_LITERAL | INTEGER_LITERAL | qualifiedName)
 
 // Recovery after a declaration must stop at IDENTIFIER: that is where the NEXT declaration in the
 // same section begins. Without it the recovery would swallow the following declaration, because
@@ -199,8 +207,13 @@ routineDecl ::= GENERIC? routineHeading ';' routineDirective* routineBody? { pin
 
 // The trailing `('.' IDENTIFIER)*` exists for Delphi's `function TList<T>.Get: T;`, where the
 // parameter list interrupts the qualified name. It is a no-op for every other heading.
-routineHeading ::= routineKind qualifiedName typeParamList? ('.' IDENTIFIER)* parameterList?
-                   (':' typeRef)?
+routineHeading ::= routineKind routineName parameterList? (':' typeRef)?
+
+// An operator is named by a SYMBOL rather than an identifier — `operator + (…)`, `operator := (…)` —
+// verified with fpc 3.2.3. The alternative comes first because a symbol can never start a qualified
+// name, so there is nothing to disambiguate.
+private routineName ::= operatorSymbol | qualifiedName typeParamList? ('.' IDENTIFIER)*
+private operatorSymbol ::= '+' | '-' | '*' | '/' | '=' | '<>' | '<' | '>' | '<=' | '>=' | ':='
 private routineKind ::= PROCEDURE | FUNCTION | CONSTRUCTOR | DESTRUCTOR | OPERATOR
 
 routineDirective ::= (FORWARD | INLINE | IDENTIFIER) ';'
@@ -301,6 +314,7 @@ block ::= BEGIN statementList? END { pin=1 }
 statementList ::= statement (';' statement?)*
 
 statement ::= block
+            | asmStatement
             | ifStatement
             | caseStatement
             | forStatement
@@ -311,6 +325,7 @@ statement ::= block
             | raiseStatement
             | gotoStatement
             | inheritedStatement
+            | labelledStatement
             | assignmentOrCall
             { recoverWhile=statementRecover }
 
@@ -335,6 +350,15 @@ private finallyPart ::= FINALLY statementList?
 raiseStatement ::= RAISE expr? { pin=1 }
 gotoStatement ::= GOTO (IDENTIFIER | INTEGER_LITERAL) { pin=1 }
 inheritedStatement ::= INHERITED (qualifiedName argumentList?)? { pin=1 }
+
+// `asm … end` — the contents are another language, so they are consumed token by token rather than
+// parsed. The plugin only needs to know where the block ends; pretending to understand assembly would be
+// worse than admitting it does not.
+asmStatement ::= ASM asmElement* END { pin=1 }
+private asmElement ::= !END <<consumeAnyToken>>
+
+// `1: WriteLn(...)` / `Done: ...` — a statement may be preceded by a label.
+labelledStatement ::= (IDENTIFIER | INTEGER_LITERAL) ':' statement?
 
 assignmentOrCall ::= expr (':=' expr)?
 

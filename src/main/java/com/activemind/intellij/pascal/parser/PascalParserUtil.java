@@ -40,6 +40,21 @@ public class PascalParserUtil extends GeneratedParserUtilBase {
         return true;
     }
 
+    /**
+     * Consumes exactly one token, whatever it is.
+     *
+     * Exists for `asm … end`, whose contents are a different language. The plugin has no business parsing
+     * assembly, but it does need to know where the block ends, so the body is swallowed token by token up
+     * to `end`. Always advances, so a rule built on it cannot loop.
+     */
+    public static boolean consumeAnyToken(PsiBuilder builder, int level) {
+        if (builder.eof()) {
+            return false;
+        }
+        builder.advanceLexer();
+        return true;
+    }
+
     /** Longest plausible type-argument list, in tokens. A runaway scan must never be possible. */
     private static final int MAX_LOOKAHEAD = 48;
 

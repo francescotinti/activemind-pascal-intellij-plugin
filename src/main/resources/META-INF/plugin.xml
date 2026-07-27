@@ -96,6 +96,14 @@
         <configurationType
             implementation="com.activemind.intellij.pascal.run.PascalRunConfigurationType"/>
 
+        <psi.referenceContributor
+            language="Object Pascal"
+            implementation="com.activemind.intellij.pascal.directives.PascalIncludeReferenceContributor"/>
+
+        <annotator
+            language="Object Pascal"
+            implementationClass="com.activemind.intellij.pascal.directives.PascalInactiveBranchAnnotator"/>
+
         <gotoSymbolContributor
             implementation="com.activemind.intellij.pascal.navigation.PascalGotoSymbolContributor"/>
 
