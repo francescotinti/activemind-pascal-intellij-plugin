@@ -7,6 +7,25 @@ All notable, user-visible changes to the Object Pascal plugin. Format based on
 Engineering detail — decisions, verified facts and things deliberately left out — lives in
 `docs/STATUS.md`. This file records only what a user of the plugin would notice.
 
+## [1.4.0] — 2026-07-27
+
+### Added
+
+- **Pressing Enter after `begin` closes the block.** The matching `end;` appears below, lined up with
+  its `begin`, and the caret waits indented between them. Silent where it would be wrong: a `begin` that
+  already has its `end`, and one inside a comment or a string.
+
+### Fixed
+
+- **Renaming a routine now renames both of its halves.** A unit declares a routine in its `interface`
+  and defines it in its `implementation`; a class declares a method and defines it as `TPerson.Describe`.
+  Those are two declarations, not a declaration and a reference, so renaming one used to leave a unit
+  that no longer compiled while looking as though the refactoring had worked. Procedures, functions,
+  methods, constructors and destructors, in both directions. Overloads are matched on name *and* arity,
+  so a two-parameter routine never drags along its three-parameter namesake.
+- **The class in `procedure TPerson.Describe;` is now a real reference to the type**: Ctrl+Click reaches
+  it, Find Usages lists it, and renaming the class updates every implementation.
+
 ## [1.3.1] — 2026-07-27
 
 ### Fixed

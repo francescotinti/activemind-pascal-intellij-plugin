@@ -56,15 +56,32 @@ class PascalIdentifierReference(
      */
     override fun getVariants(): Array<Any> = emptyArray()
 
+    /** The IDENTIFIER leaf the reference range points at, wherever it sits in the subtree. */
+    private fun identifierAtRange(): com.intellij.lang.ASTNode? {
+        val start = element.textRange.startOffset + rangeInElement.startOffset
+        return com.intellij.psi.util.PsiTreeUtil.findChildrenOfType(element, com.intellij.psi.PsiElement::class.java)
+            .asSequence()
+            .map { it.node }
+            .filter { it != null && it.elementType == PascalTypes.IDENTIFIER }
+            .firstOrNull { it.textRange.startOffset == start }
+    }
+
+
     /**
      * Updates the text of THIS reference when its target is renamed.
      *
-     * The identifier is replaced with a freshly parsed node, so the tree stays well formed. Only
-     * the identifier inside the reference range is touched — comments and string literals that
-     * happen to contain the same word are never rewritten.
+     * The identifier is located by the reference's own **range**, not by taking the first one under the
+     * element. That distinction is load-bearing: on `procedure TPerson.Describe;` the reference covers
+     * the qualifier, which is neither the first identifier the old search reached nor a direct child of
+     * anything it looked at — so renaming the class silently changed nothing at all.
+     *
+     * The identifier is replaced with a freshly parsed node, so the tree stays well formed. Only the
+     * identifier inside the range is touched — comments and string literals holding the same word are
+     * never rewritten.
      */
     override fun handleElementRename(newElementName: String): PsiElement {
-        val identifier = element.node.findChildByType(PascalTypes.IDENTIFIER)
+        val identifier = identifierAtRange()
+            ?: element.node.findChildByType(PascalTypes.IDENTIFIER)
             ?: element.node.getChildren(null)
                 .firstNotNullOfOrNull { it.findChildByType(PascalTypes.IDENTIFIER) }
             ?: return element

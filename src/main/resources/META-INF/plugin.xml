@@ -160,6 +160,9 @@
         <colorSettingsPage
             implementation="com.activemind.intellij.pascal.editor.colors.PascalColorSettingsPage"/>
 
+        <enterHandlerDelegate
+            implementation="com.activemind.intellij.pascal.editor.PascalAutoEndHandler"/>
+
         <lang.commenter
             language="Object Pascal"
             implementationClass="com.activemind.intellij.pascal.editor.PascalCommenter"/>

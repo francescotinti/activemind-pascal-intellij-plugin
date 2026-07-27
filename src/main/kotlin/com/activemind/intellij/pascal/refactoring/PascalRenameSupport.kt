@@ -3,6 +3,7 @@ package com.activemind.intellij.pascal.refactoring
 import com.activemind.intellij.pascal.PascalBundle
 import com.activemind.intellij.pascal.psi.PascalFile
 import com.activemind.intellij.pascal.psi.PascalNamedElement
+import com.activemind.intellij.pascal.psi.PascalRoutineDecl
 import com.activemind.intellij.pascal.psi.PascalUnitHeader
 import com.activemind.intellij.pascal.resolve.PascalDeclaredNames
 import com.activemind.intellij.pascal.resolve.PascalScopes
@@ -42,6 +43,25 @@ class PascalRenameInputValidator : RenameInputValidator {
 class PascalRenameProcessor : RenamePsiElementProcessor() {
 
     override fun canProcessElement(element: PsiElement): Boolean = element is PascalNamedElement
+
+    /**
+     * Renames the other half of a routine along with the one under the caret (§20.6).
+     *
+     * A unit declares a routine in its `interface` and defines it in its `implementation`, and a class
+     * declares a method in its body and defines it as `TPerson.Describe`. Those are two declarations,
+     * not a declaration and a reference, so nothing brings the second one along by itself — and a rename
+     * that moves only one leaves a unit that no longer compiles while looking as though it worked.
+     *
+     * Works in both directions, and pairs by name, arity and owning type so an overload is left alone.
+     */
+    override fun prepareRenaming(
+        element: PsiElement,
+        newName: String,
+        allRenames: MutableMap<PsiElement, String>,
+    ) {
+        val routine = element as? PascalRoutineDecl ?: return
+        PascalRoutinePairs.counterpartsOf(routine).forEach { allRenames[it] = newName }
+    }
 
     override fun findExistingNameConflicts(
         element: PsiElement,

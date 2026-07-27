@@ -21,6 +21,16 @@ abstract class PascalTypeDeclMixin : PascalStubbedNamedElementImpl<PascalTypeDec
 abstract class PascalRoutineDeclMixin : PascalStubbedNamedElementImpl<PascalRoutineDeclStubImpl> {
     constructor(node: ASTNode) : super(node)
     constructor(stub: PascalRoutineDeclStubImpl, nodeType: IElementType) : super(stub, nodeType)
+
+    /**
+     * The type in `procedure TPerson.Describe;`.
+     *
+     * A declaration usually refers to nothing, but a method implementation names the type it belongs
+     * to, and that name is a genuine mention of it: without this, Ctrl+Click on it went nowhere and
+     * renaming the class left every implementation pointing at a type that no longer existed.
+     */
+    override fun getReference(): com.intellij.psi.PsiReference? =
+        com.activemind.intellij.pascal.resolve.PascalTypeNameReferences.ownerSegmentOf(this)
 }
 
 abstract class PascalConstDeclMixin : PascalStubbedNamedElementImpl<PascalConstDeclStubImpl> {
