@@ -92,8 +92,14 @@ a line is not.
   only. §22.7 asks for Windows and macOS, which differ in separators, executable suffixes and conventions.
 - **A corpus baseline in CI**, so a grammar change cannot quietly regress the numbers. They are measured
   by hand today.
-- **The Marketplace package**: icon, description, screenshots, signing, compatibility matrix — §26.1,
-  almost entirely outstanding.
+- **The Marketplace package**, mostly done in 1.11.0: the plugin has a name that will not be confused
+  with its neighbours, an icon, a listing description, vendor contacts, and release notes generated from
+  the changelog; signing and publishing are configured and inert until their credentials exist. What is
+  left is not in the repository — **screenshots, category and tags, and the first upload**, which creates
+  the listing and fixes the plugin ID forever.
+- **Decide `until-build`.** It is unset, so the plugin claims compatibility with every future IDE while
+  the verifier has checked exactly one build. Either bound it or widen the verification matrix; leaving
+  both as they are is the one combination that is simply untrue.
 - **Two sandbox checks that no light test can stand in for**, both recorded rather than hidden: that the
   synthetic library really lands in the project's search scope, and that a project created by the wizard
   really comes up with a live module. Both links broke at some point precisely because only the pieces

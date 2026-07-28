@@ -1961,6 +1961,32 @@ added on the strength of a plausible theory, shown by mutation to alter nothing,
 "because it is the right API" — until the verifier reported `Compatible. 1 usage of deprecated API`. A
 line that demonstrably changes nothing is not neutral; it is a claim that cannot be supported.
 
+## Marketplace readiness (1.11.0)
+
+The mechanical half of publishing, done; the half that needs decisions, listed rather than guessed.
+
+Renamed to **Active Mind Object Pascal**, decided by the project owner: "Object Pascal" is generic enough
+to be confused with the other Pascal plugins already on the Marketplace, and JetBrains can refuse a name
+on that ground. The plugin ID is untouched — it is the permanent identity and was already correct.
+
+Added: `META-INF/pluginIcon.svg` and its dark variant (the icons under `icons/` are the *file type's*
+and were never the listing's); a real description, which **is** the listing page and therefore states
+what the plugin does not do as plainly as what it does; vendor email and URL, which the Marketplace uses
+to reach the author; and release notes generated from `CHANGELOG.md` by a small transform in the build,
+rather than maintained a second time in the descriptor where the two would eventually disagree.
+
+`signPlugin` and `publishPlugin` are configured and read their credentials from the environment, so an
+ordinary build neither signs nor publishes and neither task needs to be conditionally registered.
+
+**Still outstanding, and all of it needs a person, not a commit:** screenshots, category and tags, and
+the first upload — which creates the listing and fixes the ID forever. Plus one decision this file has
+carried for a while and should not carry further: `until-build` is unset, so the plugin claims
+compatibility with every future IDE while the verifier checks exactly one build. Either bound it or widen
+the matrix; leaving both as they are is the one combination that is untrue.
+
+Gates: 616 tests green; `verifyPluginStructure` and `verifyPlugin` `Compatible`; both icons confirmed
+present in the built jar under `META-INF/`.
+
 ## Next steps
 
 ### Reported after 1.9.0

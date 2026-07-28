@@ -2,12 +2,73 @@
     <!-- Must not contain "intellij" (Plugin Verifier: TemplateWordInPluginId). Permanent
          identity once published; kept in sync with `pluginId` in gradle.properties. -->
     <id>com.activemind.pascal</id>
-    <name>Object Pascal</name>
-    <vendor>Active Mind</vendor>
+    <name>Active Mind Object Pascal</name>
 
+    <!--
+        This text IS the Marketplace listing. Keep it factual and keep the "not yet" paragraph honest:
+        a plugin that oversells its coverage is reported as broken rather than as incomplete.
+    -->
     <description><![CDATA[
-        Native Object Pascal and Free Pascal language support
-        for IntelliJ IDEA.
+        <p>
+            Native <b>Object Pascal</b> and <b>Free Pascal</b> support for IntelliJ IDEA, built on the
+            platform's own PSI, references and indices &mdash; not on a language server and not on
+            syntax highlighting alone. The parser tolerates incomplete code, so the editor stays useful
+            while you are still typing a declaration.
+        </p>
+
+        <h3>The standard library, indexed</h3>
+        <p>
+            The Free Pascal sources are read as a read-only library, so <code>SysUtils</code>,
+            <code>Classes</code>, <code>Math</code>, <code>contnrs</code> and the rest complete, resolve
+            and navigate like any other unit &mdash; including the declarations they reach through
+            <code>{$i}</code>, which is most of what <code>SysUtils</code> exports. The path is detected;
+            if nothing is found, install your distribution's FPC source package.
+        </p>
+
+        <h3>Editing</h3>
+        <ul>
+            <li>Completion of keywords, builtins, locals, imported symbols and members after
+                <code>.</code>, ranked by the expected type, showing each routine's parameters and
+                result.</li>
+            <li>Names from the standard library you have not imported yet &mdash; accepting one writes
+                the <code>uses</code> clause.</li>
+            <li>Parameter Info as soon as you type <code>(</code>, with overloads and the
+                <code>const</code>/<code>var</code>/<code>out</code> mode of each parameter.</li>
+            <li>Quick Documentation, live templates, Optimize Imports, folding, and brace matching that
+                pairs <code>end</code> with the block that actually opened it.</li>
+            <li>A formatter that honours the Code Style page, and a Structure View showing a type's kind,
+                a field's type, a method's directives and the visibility sections you wrote.</li>
+        </ul>
+
+        <h3>Navigation, refactoring, analysis</h3>
+        <ul>
+            <li>Go to Declaration across units, Go to Symbol, Find Usages and semantic Rename &mdash; all
+                case-insensitive, as Pascal requires.</li>
+            <li>Cross-unit lookups are served from stub indices, so opening a declaration does not parse
+                the unit that holds it.</li>
+            <li>Six inspections with quick fixes: unresolved reference, duplicate and unused
+                <code>uses</code> entries, unit/file name mismatch, a routine declared but never
+                implemented, and an unused local.</li>
+            <li><code>{$IFDEF}</code> is evaluated against the project's defines and inactive branches are
+                greyed out while staying editable; <code>{$I file.inc}</code> is navigable.</li>
+        </ul>
+
+        <h3>Building, running, Lazarus</h3>
+        <p>
+            Point the plugin at an <code>fpc</code> executable in <b>Settings | Tools | Free Pascal</b>,
+            test it with one click, and run a program in the IDE console. Compiler errors, warnings,
+            notes and hints are parsed and the ones carrying a position are clickable.
+            <b>Tools | Import Lazarus Project&hellip;</b> reads a <code>.lpi</code> and offers its main
+            source, search paths, defines and target as additions to your settings, per build mode,
+            showing exactly what will change before it changes &mdash; and never writing the Lazarus
+            files. A <i>Lazarus (lazbuild)</i> run configuration builds with <code>lazbuild</code>.
+        </p>
+
+        <h3>Not yet</h3>
+        <p>
+            No debugger, and the heavier refactorings (Change Signature, Extract Routine, Safe Delete)
+            are not implemented. Delphi's own toolchain and the visual form designers are out of scope.
+        </p>
     ]]></description>
 
     <!-- Minimal dependency: general platform only, no Java plugin (verified current). -->

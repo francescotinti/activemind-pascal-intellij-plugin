@@ -27,6 +27,8 @@ val platformVersion = providers.gradleProperty("platformVersion")
 val pluginId = providers.gradleProperty("pluginId")
 val pluginName = providers.gradleProperty("pluginName")
 val pluginVendor = providers.gradleProperty("pluginVendor")
+val pluginVendorEmail = providers.gradleProperty("pluginVendorEmail")
+val pluginVendorUrl = providers.gradleProperty("pluginVendorUrl")
 val pluginSinceBuild = providers.gradleProperty("pluginSinceBuild")
 
 dependencies {
@@ -65,7 +67,26 @@ intellijPlatform {
 
         vendor {
             name = pluginVendor
+            email = pluginVendorEmail
+            url = pluginVendorUrl
         }
+
+        // The "What's new" tab, taken from the changelog rather than maintained twice. A release whose
+        // notes were written by hand into the descriptor is a release whose notes eventually disagree
+        // with the changelog, and the Marketplace shows the one nobody reviewed.
+        changeNotes = providers.provider { latestChangeNotes() }
+    }
+
+    // Both read their credentials from the environment and do nothing without them, so an ordinary
+    // build neither signs nor publishes and neither task has to be conditionally registered.
+    signing {
+        certificateChain = providers.environmentVariable("CERTIFICATE_CHAIN")
+        privateKey = providers.environmentVariable("PRIVATE_KEY")
+        password = providers.environmentVariable("PRIVATE_KEY_PASSWORD")
+    }
+
+    publishing {
+        token = providers.environmentVariable("PUBLISH_TOKEN")
     }
 
     pluginVerification {
@@ -283,3 +304,55 @@ tasks.register<Test>("corpusTest") {
         "copies the IntelliJ Platform test harness's JVM argument providers, which are not cacheable"
     )
 }
+
+/**
+ * The most recent release section of `CHANGELOG.md`, as the HTML the Marketplace expects.
+ *
+ * A deliberately small transform over the handful of constructs the changelog actually uses — headings
+ * become paragraphs, bullets become list items, `**bold**` and `` `code` `` become tags. Anything more
+ * would be a Markdown renderer, and a Markdown renderer in a build script is a dependency and a source
+ * of surprises for a page nobody proof-reads.
+ */
+fun latestChangeNotes(): String {
+    val changelog = layout.projectDirectory.file("CHANGELOG.md").asFile
+    if (!changelog.exists()) return ""
+
+    val lines = changelog.readLines()
+    val start = lines.indexOfFirst { it.startsWith("## [") }
+    if (start < 0) return ""
+    val end = lines.drop(start + 1).indexOfFirst { it.startsWith("## [") }
+        .let { if (it < 0) lines.size else start + 1 + it }
+
+    val html = StringBuilder()
+    var inList = false
+    lines.subList(start, end).forEach { raw ->
+        val line = raw.trim()
+        when {
+            line.isEmpty() -> Unit
+            line.startsWith("## ") -> html.append("<p><b>").append(inline(line.removePrefix("## "))).append("</b></p>")
+            line.startsWith("### ") -> {
+                if (inList) { html.append("</ul>"); inList = false }
+                html.append("<p><b>").append(inline(line.removePrefix("### "))).append("</b></p>")
+            }
+            line.startsWith("- ") -> {
+                if (!inList) { html.append("<ul>"); inList = true }
+                html.append("<li>").append(inline(line.removePrefix("- "))).append("</li>")
+            }
+            // A wrapped continuation of the bullet above it.
+            inList -> html.setLength(html.length - "</li>".length).also {
+                html.append(' ').append(inline(line)).append("</li>")
+            }
+            else -> html.append("<p>").append(inline(line)).append("</p>")
+        }
+    }
+    if (inList) html.append("</ul>")
+    return html.toString()
+}
+
+/** Inline markdown, and only the three spellings the changelog uses. */
+fun inline(text: String): String = text
+    .replace("&", "&amp;")
+    .replace("<", "&lt;")
+    .replace(">", "&gt;")
+    .replace(Regex("""\*\*(.+?)\*\*"""), "<b>$1</b>")
+    .replace(Regex("""`(.+?)`"""), "<code>$1</code>")

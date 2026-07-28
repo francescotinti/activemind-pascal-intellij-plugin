@@ -1,4 +1,4 @@
-# Object Pascal for IntelliJ IDEA
+# Active Mind Object Pascal
 
 Native Object Pascal / Free Pascal language support for IntelliJ IDEA — a PSI-based language plugin,
 not an LSP wrapper and not a syntax highlighter. Free Pascal remains the final authority for

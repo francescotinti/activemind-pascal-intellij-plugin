@@ -7,6 +7,21 @@ All notable, user-visible changes to the Object Pascal plugin. Format based on
 Engineering detail — decisions, verified facts and things deliberately left out — lives in
 `docs/STATUS.md`. This file records only what a user of the plugin would notice.
 
+## [1.11.0] — 2026-07-28
+
+### Changed
+
+- **The plugin is now called Active Mind Object Pascal.** "Object Pascal" was generic enough to be
+  confused with the other Pascal plugins on the Marketplace. The plugin ID is unchanged, so this is a
+  rename and not a new plugin.
+
+### Added
+
+- A plugin icon, a real Marketplace description, vendor contact details, and release notes generated
+  from this changelog — the four things that make the listing page a page rather than a placeholder.
+- Signing and publishing are configured and read their credentials from the environment, so an ordinary
+  build neither signs nor publishes.
+
 ## [1.10.3] — 2026-07-28
 
 ### Fixed
