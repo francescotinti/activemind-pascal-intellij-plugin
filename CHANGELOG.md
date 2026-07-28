@@ -7,6 +7,30 @@ All notable, user-visible changes to the Object Pascal plugin. Format based on
 Engineering detail — decisions, verified facts and things deliberately left out — lives in
 `docs/STATUS.md`. This file records only what a user of the plugin would notice.
 
+## [1.7.0] — 2026-07-28
+
+### Fixed
+
+- **One unrecognised line no longer erases a whole class.** `default;` — the marker that makes an
+  indexed property the class's default — was not parsed, and because a class body is optional the parser
+  abandoned the entire body: the methods were thrown out to the level of the `interface` section, the
+  type declarations after it broke, and the Structure panel and the formatter both showed the wreckage.
+  `default;` now parses, and a member the parser cannot read costs that member alone. Corpus: 43.5% of
+  Free Pascal's own files parse with no errors at all, up from 42.6%.
+- **Reformatting a class.** The visibility markers sit with `class` and `end` and the members they govern
+  one level in, as every Pascal editor lays them out. A declaration split across lines — a property with
+  its accessors underneath, a `specialize` on the next line, a call with one argument per line — has its
+  continuation set in, and a closing bracket left on its own line returns to the level of the line that
+  opened it. `TList < Integer >` becomes `TList<Integer>`, which is also the only form that compiles.
+- **Methods appear inside their class in the Structure panel**, along with fields and properties, instead
+  of beside it. A generic type is listed under its own name rather than under the word `generic`.
+
+### Added
+
+- **Parameter info opens when you type `(`.** It could always answer; nothing asked it. It also
+  understands a qualified call now — `Archivio.Add(` shows what `Add` takes on that receiver, which is
+  most of the calls in object-oriented Pascal.
+
 ## [1.6.0] — 2026-07-28
 
 ### Added

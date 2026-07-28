@@ -44,6 +44,11 @@ class PascalFormattingModelBuilder : FormattingModelBuilder {
             // or type-argument list `<` and `>` are brackets, not comparison operators. Without
             // these four rules the operator spacing below turns `TList<Integer>` into
             // `TList < Integer >`, which does not compile.
+            // The gap between a name and its `<` is a pair of (identifier, TYPE_ARGUMENTS), not a pair
+            // involving `<` at all: the bracket is inside the argument list, so a rule keyed on the
+            // token never sees this boundary and `TArchivio < TCliente >` kept its left-hand space.
+            .before(PascalTypes.TYPE_ARGUMENTS).none()
+            .before(PascalTypes.TYPE_PARAM_LIST).none()
             .aroundInside(PascalTypes.LT, PascalTypes.TYPE_PARAM_LIST).none()
             .aroundInside(PascalTypes.GT, PascalTypes.TYPE_PARAM_LIST).none()
             .aroundInside(PascalTypes.LT, PascalTypes.TYPE_ARGUMENTS).none()
@@ -98,13 +103,30 @@ class PascalBlock(
         // The keywords that frame a construct sit at the construct's own level; what they enclose
         // indents once. Listing them is what keeps `finally` and `until` from drifting right along with
         // the statements they close.
-        if (FRAMING_KEYWORDS.contains(type)) return Indent.getNoneIndent()
+        if (FRAMING_KEYWORDS.contains(type) || isVisibilityMarker()) return Indent.getNoneIndent()
+
+        if (parentType != null && CONTINUING_PARENTS.contains(parentType)) {
+            return Indent.getContinuationWithoutFirstIndent()
+        }
 
         return if (parentType != null && INDENTING_PARENTS.contains(parentType)) {
             Indent.getNormalIndent()
         } else {
             Indent.getNoneIndent()
         }
+    }
+
+    /**
+     * Whether this block is a member that says nothing but `private` or `public`.
+     *
+     * The marker is wrapped in a `MEMBER_DECL` like every other member, so testing the node's own type
+     * would never see it — which is why adding the visibility section to the framing set alone left the
+     * markers indented alongside the members they govern.
+     */
+    private fun isVisibilityMarker(): Boolean {
+        if (myNode.elementType == PascalTypes.VISIBILITY_SECTION) return true
+        if (myNode.elementType != PascalTypes.MEMBER_DECL) return false
+        return myNode.firstChildNode?.elementType == PascalTypes.VISIBILITY_SECTION
     }
 
     override fun getChildAttributes(newChildIndex: Int): ChildAttributes =
@@ -123,13 +145,18 @@ class PascalBlock(
     private companion object {
 
         /**
-         * Keywords that belong to the level of the construct they open, close or divide.
+         * Nodes that belong to the level of the construct they open, close or divide.
          *
          * `else`, `finally`, `except` and `until` are the ones that matter: each is a child of the
          * statement whose body indents, so without this they would be pushed in alongside the body and
          * a reformat would produce something no Pascal programmer writes.
+         *
+         * A visibility marker is here for the same reason and by the same convention every Pascal
+         * editor follows: `private` sits with `class` and `end`, and the members it governs sit one
+         * level in from it.
          */
         val FRAMING_KEYWORDS = com.intellij.psi.tree.TokenSet.create(
+            PascalTypes.VISIBILITY_SECTION,
             PascalTypes.BEGIN, PascalTypes.END,
             PascalTypes.INTERFACE, PascalTypes.IMPLEMENTATION,
             PascalTypes.INITIALIZATION, PascalTypes.FINALIZATION,
@@ -143,6 +170,9 @@ class PascalBlock(
             PascalTypes.IF, PascalTypes.THEN, PascalTypes.ELSE,
             PascalTypes.WHILE, PascalTypes.FOR, PascalTypes.WITH, PascalTypes.DO,
             PascalTypes.ON,
+            // A closing bracket left on its own line belongs to the line that opened it, not to the
+            // arguments in between.
+            PascalTypes.RPAREN, PascalTypes.RBRACKET,
         )
 
         /**
@@ -173,6 +203,20 @@ class PascalBlock(
             // CASE_ITEM is deliberately absent: a branch's statement almost always sits on the same
             // line as its label, and indenting the item's children put the label itself two levels in.
             PascalTypes.EXCEPT_HANDLER,
+        )
+
+        /**
+         * Constructs whose continuation lines indent, while their first line does not.
+         *
+         * A declaration split over several lines — a property whose accessors are written underneath
+         * it, a type alias whose `specialize` sits on the next line — reads as one thing only if the
+         * continuation is set in. `getContinuationWithoutFirstIndent` is the platform's expression of
+         * exactly that: the first line keeps the declaration's own indent, the rest step in.
+         */
+        val CONTINUING_PARENTS = com.intellij.psi.tree.TokenSet.create(
+            PascalTypes.TYPE_DECL,
+            PascalTypes.PROPERTY_DECL,
+            PascalTypes.ARGUMENT_LIST,
         )
     }
 }

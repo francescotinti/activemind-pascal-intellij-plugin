@@ -201,6 +201,10 @@
             language="Object Pascal"
             implementationClass="com.activemind.intellij.pascal.completion.PascalCompletionContributor"/>
 
+        <!-- Typing `(` is when the parameters are wanted; nothing else asks for them. -->
+        <typedHandler
+            implementation="com.activemind.intellij.pascal.completion.PascalTypedHandler"/>
+
         <codeInsight.parameterInfo
             language="Object Pascal"
             implementationClass="com.activemind.intellij.pascal.completion.PascalParameterInfoHandler"/>

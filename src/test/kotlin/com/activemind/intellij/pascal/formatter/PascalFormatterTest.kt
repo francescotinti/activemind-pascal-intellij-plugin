@@ -336,4 +336,78 @@ class PascalFormatterTest : BasePlatformTestCase() {
         end.
         """.trimIndent()
     )
+
+    /**
+     * A class body, laid out the way every Pascal editor lays one out.
+     *
+     * The visibility markers sit with `class` and `end`; the members they govern sit one level in.
+     */
+    fun testAClassBodyIsIndentedWithItsVisibilityMarkers() {
+        val formatted = format(
+            """
+            unit U;
+            interface
+            type
+            TThing = class(TObject)
+            private
+            FValue: Integer;
+            public
+            procedure Run;
+            end;
+            implementation
+            end.
+            """.trimIndent()
+        )
+
+        // Two levels in: the interface section indents its contents, and the type section indents again.
+        assertTrue("the class must sit under type:\n$formatted", formatted.contains("type\n    TThing = class"))
+        assertTrue("private must sit with the class:\n$formatted", formatted.contains("\n    private\n      FValue"))
+        assertTrue("public must sit with the class:\n$formatted", formatted.contains("\n    public\n      procedure Run;"))
+        assertTrue("end must close at the class's level:\n$formatted", formatted.contains("\n    end;"))
+    }
+
+    /**
+     * A declaration split over several lines reads as one thing only if its continuation is set in.
+     * Both shapes come from a real unit.
+     */
+    fun testContinuationLinesAreIndented() {
+        val formatted = format(
+            """
+            unit U;
+            interface
+            type
+              TThing = class
+                function GetItem(I: Integer): Integer;
+                property Items[I: Integer]: Integer
+                read GetItem;
+                default;
+              end;
+              TAlias =
+              specialize TList<Integer>;
+            implementation
+            end.
+            """.trimIndent()
+        )
+
+        assertTrue("the accessor must be set in under its property:\n$formatted",
+            formatted.contains("property Items[I: Integer]: Integer\n          read GetItem;"))
+        assertTrue("the alias continuation must be set in:\n$formatted",
+            formatted.contains("TAlias =\n        specialize"))
+    }
+
+    /** `TList < Integer >` does not compile as written; the brackets bind to the name. */
+    fun testGenericBracketsBindToTheName() {
+        val formatted = format(
+            """
+            unit U;
+            interface
+            type
+              TAlias = specialize TList < Integer >;
+            implementation
+            end.
+            """.trimIndent()
+        )
+
+        assertTrue("no space before the bracket:\n$formatted", formatted.contains("TList<Integer>"))
+    }
 }

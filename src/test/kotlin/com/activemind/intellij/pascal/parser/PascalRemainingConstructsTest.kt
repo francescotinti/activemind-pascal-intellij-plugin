@@ -520,4 +520,77 @@ class PascalRemainingConstructsTest : BasePlatformTestCase() {
         end.
         """.trimIndent()
     )
+
+    /**
+     * `default;` after an indexed property — the marker that makes it the class's default property.
+     *
+     * It is written after the property's own semicolon, so to the class body it is a separate member,
+     * and an unrecognised member used to be fatal: `memberDecl*` stopped, `END` failed, and the body —
+     * being optional — was abandoned whole. One line of a real unit erased its entire class, threw the
+     * methods out into the interface section and broke the type declarations after it.
+     */
+    fun testIndexedPropertyWithDefaultMarker() = assertParses(
+        """
+        unit U;
+        interface
+        type
+          generic TArchivio<T> = class(TObject)
+          private
+            FItems: array of T;
+            function GetItem(AIndex: SizeInt): T;
+            procedure SetItem(AIndex: SizeInt; const AValue: T);
+          public
+            property Items[AIndex: SizeInt]: T
+              read GetItem
+              write SetItem;
+              default;
+          end;
+        implementation
+        end.
+        """.trimIndent()
+    )
+
+    /** The Delphi spelling, where `default` carries a value and sits inside the property. */
+    fun testPropertyWithDefaultValue() = assertParses(
+        """
+        unit U;
+        interface
+        type
+          TThing = class
+            FColour: Integer;
+            property Colour: Integer read FColour write FColour default 0;
+          end;
+        implementation
+        end.
+        """.trimIndent()
+    )
+
+    /**
+     * A stray semicolon between members costs the semicolon, not the class.
+     *
+     * Tolerance rather than permission: §9.8 requires a broken declaration to leave the rest of the PSI
+     * standing, and before this the body stopped dead at anything it could not start a member with.
+     */
+    fun testAStraySemicolonDoesNotDestroyTheClass() {
+        val text = """
+            unit U;
+            interface
+            type
+              TThing = class
+                A: Integer;
+                ;
+                procedure Run;
+              end;
+            implementation
+            end.
+        """.trimIndent()
+        val file = myFixture.configureByText("t.pas", text)
+        val classType = com.intellij.psi.util.PsiTreeUtil
+            .findChildOfType(file, com.activemind.intellij.pascal.psi.PascalClassType::class.java)
+        assertNotNull("the class must survive", classType)
+
+        val members = com.intellij.psi.util.PsiTreeUtil
+            .findChildrenOfType(classType, com.activemind.intellij.pascal.psi.PascalRoutineDecl::class.java)
+        assertEquals("the method after the stray semicolon must still belong to the class", 1, members.size)
+    }
 }

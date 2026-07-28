@@ -4,6 +4,7 @@ import com.activemind.intellij.pascal.psi.PascalArgumentList
 import com.activemind.intellij.pascal.psi.PascalParameter
 import com.activemind.intellij.pascal.psi.PascalRoutineDecl
 import com.activemind.intellij.pascal.psi.PascalTypes
+import com.activemind.intellij.pascal.resolve.PascalMemberResolution
 import com.activemind.intellij.pascal.resolve.PascalOverloads
 import com.activemind.intellij.pascal.resolve.PascalScopes
 import com.activemind.intellij.pascal.util.toPascalKey
@@ -77,21 +78,33 @@ class PascalParameterInfoHandler : ParameterInfoHandler<PascalArgumentList, Pasc
      * presented rather than one arbitrarily chosen signature (CLAUDE.md §12.6).
      */
     private fun candidateRoutines(argumentList: PascalArgumentList): List<PascalRoutineDecl> {
-        val callee = calleeNameOf(argumentList) ?: return emptyList()
+        val callee = calleeLeafOf(argumentList) ?: return emptyList()
         // The SAME collector the references use, so Parameter Info and Ctrl+Click can never
         // disagree about what the call might target. No arity filtering here on purpose: while
         // typing, the argument list is incomplete, and the whole overload set is what the user
         // needs to see (CLAUDE.md §12.6).
-        return PascalOverloads.candidates(argumentList, callee)
+        // A qualified call is a different question: `Archivio.Add(` asks what `Add` means *on that
+        // receiver*, and the scope collector cannot answer it — a method is not in scope at the call
+        // site. Without this branch Parameter Info was silent on every method call, which is most of
+        // the calls in object-oriented Pascal.
+        val dot = PsiTreeUtil.prevVisibleLeaf(callee)
+        if (dot?.node?.elementType == PascalTypes.DOT) {
+            val receiver = PsiTreeUtil.prevVisibleLeaf(dot) ?: return emptyList()
+            return PascalMemberResolution.membersOfReceiver(receiver)
+                .filterIsInstance<PascalRoutineDecl>()
+                .filter { it.name.equals(callee.text, ignoreCase = true) }
+        }
+
+        return PascalOverloads.candidates(argumentList, callee.text)
             .filterIsInstance<PascalRoutineDecl>()
     }
 
-    private fun calleeNameOf(argumentList: PascalArgumentList): String? {
+    /** The identifier naming the routine: the leaf before the argument list, skipping its `(`. */
+    private fun calleeLeafOf(argumentList: PascalArgumentList): PsiElement? {
         var previous = PsiTreeUtil.prevVisibleLeaf(argumentList)
-        // Skip the '(' if the leaf walk lands on it.
         if (previous?.node?.elementType == PascalTypes.LPAREN) {
             previous = PsiTreeUtil.prevVisibleLeaf(previous)
         }
-        return previous?.takeIf { it.node.elementType == PascalTypes.IDENTIFIER }?.text
+        return previous?.takeIf { it.node.elementType == PascalTypes.IDENTIFIER }
     }
 }

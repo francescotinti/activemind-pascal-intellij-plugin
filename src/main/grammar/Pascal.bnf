@@ -283,7 +283,12 @@ recordType ::= PACKED? RECORD helperSuffix? memberDecl* END { pin=2 }
 // error, and in generated bindings there are hundreds of them inside a single `type` section: the
 // resulting recovery cascade is what made one 119k-line RTL file dominate an entire corpus run.
 classType ::= PACKED? classKind helperSuffix? classHeritage? classBody? { pin=2 }
-private classBody ::= memberDecl* END
+// A stray `;` is accepted between members. Not because Pascal has empty members, but because the
+// alternative is catastrophic: `memberDecl*` stops at the first token it cannot start with, `END` then
+// fails, and the whole body — being optional — is abandoned. One unrecognised member used to erase the
+// entire class, throw its methods out to the enclosing section and, further out, break the type section
+// after it. §9.8 requires a broken declaration to cost the declaration, not everything around it.
+private classBody ::= (memberDecl | ';')* END
 private classKind ::= CLASS | OBJECT | INTERFACE
 
 // `TFoo = class helper for TBar` — injects members into an already-declared type.
@@ -321,7 +326,13 @@ private memberDeclRecover ::= !(END | ';' | declarationStart | PROPERTY | IDENTI
 // field, a list, an initialiser or a call instead.
 visibilitySection ::= IDENTIFIER !(':' | ',' | '=' | '(')
 fieldDecl ::= identifierList ':' typeRef ';' { pin=2 }
-propertyDecl ::= PROPERTY IDENTIFIER propertyIndex? (':' typeRef)? propertyAccessor* ';' { pin=1 }
+// The trailing `default;` marks an indexed property as the class's default one — `A[I]` for
+// `A.Items[I]` — and is written AFTER the property's semicolon, so it is a second statement as far as
+// the class body is concerned. It is a contextual keyword: `default clWhite` inside a property is a
+// default VALUE and is already read as an accessor.
+propertyDecl ::= PROPERTY IDENTIFIER propertyIndex? (':' typeRef)? propertyAccessor* ';' propertyDefault?
+               { pin=1 }
+private propertyDefault ::= <<contextualKeyword "default">> ';'
 private propertyIndex ::= '[' parameter (';' parameter)* ']'
 private propertyAccessor ::= IDENTIFIER (qualifiedName | INTEGER_LITERAL)?
 

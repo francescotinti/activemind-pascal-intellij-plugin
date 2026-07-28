@@ -8,10 +8,12 @@ import com.activemind.intellij.pascal.psi.PascalFieldDecl
 import com.activemind.intellij.pascal.psi.PascalFile
 import com.activemind.intellij.pascal.psi.PascalImplementationSection
 import com.activemind.intellij.pascal.psi.PascalInterfaceSection
+import com.activemind.intellij.pascal.psi.PascalMemberDecl
 import com.activemind.intellij.pascal.psi.PascalPropertyDecl
 import com.activemind.intellij.pascal.psi.PascalRecordType
 import com.activemind.intellij.pascal.psi.PascalRoutineDecl
 import com.activemind.intellij.pascal.psi.PascalTypeDecl
+import com.activemind.intellij.pascal.psi.PascalTypeRef
 import com.activemind.intellij.pascal.psi.PascalTypeSection
 import com.activemind.intellij.pascal.psi.PascalVarDecl
 import com.activemind.intellij.pascal.psi.PascalVarSection
@@ -99,13 +101,13 @@ private class PascalStructureElement(private val element: PsiElement) : Structur
     private fun describe(element: PsiElement): String = when (element) {
         is PascalFile -> element.name
         is PascalRoutineDecl -> element.routineHeading?.text?.collapseSpaces() ?: "routine"
-        is PascalTypeDecl -> element.firstChild?.text ?: "type"
+        // The NAME, not the first child: for `generic TArchivio<T> = class`, the first child is the
+        // word `generic`, which is how the tree came to show a node called "generic".
+        is PascalTypeDecl -> element.name ?: element.firstChild?.text ?: "type"
         is PascalConstDecl -> element.firstChild?.text ?: "const"
         is PascalVarDecl -> element.firstChild?.text?.collapseSpaces() ?: "var"
         is PascalFieldDecl -> element.firstChild?.text?.collapseSpaces() ?: "field"
         is PascalPropertyDecl -> element.text.collapseSpaces().take(60)
-        is PascalClassType -> "class"
-        is PascalRecordType -> "record"
         is PascalInterfaceSection -> "interface"
         is PascalImplementationSection -> "implementation"
         else -> element.text.lineSequence().first().take(40)
@@ -121,11 +123,17 @@ private class PascalStructureElement(private val element: PsiElement) : Structur
      */
     private fun PsiElement.isTransparentSection(): Boolean =
         this is PascalDeclaration || this is PascalConstSection ||
-            this is PascalTypeSection || this is PascalVarSection
+            this is PascalTypeSection || this is PascalVarSection ||
+            // A member is wrapped in a `memberDecl`, so without descending through it a class shows
+            // nothing at all inside. The class and record bodies are transparent too: the reader wants
+            // `TArchivio` to open onto its methods, not onto a node called "class" that opens onto them.
+            this is PascalMemberDecl || this is PascalClassType || this is PascalRecordType ||
+            // A type declaration holds its class through a `typeRef`, so without this the descent
+            // stopped one node short of the body and every class looked empty.
+            this is PascalTypeRef
 
     private fun PsiElement.isStructural(): Boolean =
         this is PascalRoutineDecl || this is PascalTypeDecl || this is PascalConstDecl ||
             this is PascalVarDecl || this is PascalFieldDecl || this is PascalPropertyDecl ||
-            this is PascalClassType || this is PascalRecordType ||
             this is PascalInterfaceSection || this is PascalImplementationSection
 }

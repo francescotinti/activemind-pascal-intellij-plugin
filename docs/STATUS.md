@@ -1694,6 +1694,45 @@ field genuinely named `Public` stays a name. That negative case is a test, not a
 
 Gates: 569 tests green; corpus unchanged; `verifyPlugin` `Compatible`.
 
+## One line of a real unit (1.7.0)
+
+Three complaints — the formatter still does nothing, the Structure panel puts methods beside their class,
+parameter info never appears — and the first two had a single cause, found by parsing the reporter's own
+file rather than reasoning about it.
+
+`unit001.pas` contained, at line 53, `default;`: the marker that makes an indexed property the class's
+default. It was not in the grammar, and `classBody ::= memberDecl* END` cannot survive a member it cannot
+read — the loop stops, `END` fails, and the body, being optional, is dropped whole. So the class lost its
+entire contents, its methods reappeared at the level of the `interface` section, the type declarations
+after it broke, and both the Structure panel and the formatter faithfully displayed the wreckage. Five
+error elements, one root.
+
+Two changes: `default;` is parsed as what it is, and a stray `;` between members is tolerated. The second
+is not permission — Pascal has no empty members — but §9.8's requirement that a broken declaration cost
+the declaration and not everything around it. Corpus improved on both counts: 43.46% of files now parse
+with no errors at all, up from 42.62%, and error elements fell from 19 011 to 18 959.
+
+**The Structure panel needed two more fixes of its own**, which the parse bug had been hiding. The
+builder never descended through `memberDecl`, the wrapper the grammar puts around every class member, nor
+through the `typeRef` that holds a class inside its type declaration — so even a perfectly parsed class
+would have shown as an empty node. And a type was labelled from its first child, which for
+`generic TArchivio<T> = …` is the word `generic`, which is where the panel's mysterious "generic" entry
+came from. Class and record bodies are now transparent as well: the reader wants `TArchivio` to open onto
+its methods, not onto a node called "class" that opens onto them.
+
+**The formatter** gained the conventions the reporter's file made obvious: visibility markers level with
+`class` and `end`, continuation lines set in for split declarations, closing brackets back at the level of
+the line that opened them, and no space between a name and its generic brackets — `TList < Integer >` does
+not compile.
+
+**Parameter info could always answer; nothing asked it.** It appears by itself only when a language
+schedules it, so a `TypedHandlerDelegate` now does, on `(`. While testing that, a real gap surfaced: a
+qualified call was not recognised at all, because the candidate collector looks names up in scope and a
+method is not in scope at its call site. `Archivio.Add(` now resolves through the receiver — most of the
+calls in object-oriented Pascal.
+
+Gates: 581 tests green; corpus 7 595 files, 43.46% clean, 18 959 error elements, 0 exceptions.
+
 ## Next steps
 
 - **Milestone 4, remaining stages**: declaration and member stubs plus their indices, then
