@@ -1,14 +1,15 @@
 # Roadmap
 
-What a 2.0 would need, why, and what it would cost. Written 2026-07-28, with 1.9.1 shipped.
+What a 2.0 would need, why, and what it would cost. Written 2026-07-28; last revised with 1.10.3
+shipped.
 
 `CHANGELOG.md` records what a user would notice in each release; `docs/STATUS.md` records how the current
 state was reached and what remains unproven. This file is the only forward-looking document, and it is
 opinionated on purpose: a list of everything possible would help nobody choose.
 
-## Where 1.9.1 stands
+## Where 1.10.3 stands
 
-- 592 tests green; Plugin Verifier reports `Compatible` with no deprecated, experimental or internal API.
+- 616 tests green; Plugin Verifier reports `Compatible` with no deprecated, experimental or internal API.
 - Corpus: **43.5 % of Free Pascal's own 7 595 source files parse with zero error elements**, at a density
   of **6.2 error elements per 1000 lines** over 3.06 M lines, with zero exceptions and zero files
   abandoned.
@@ -54,16 +55,19 @@ documented.
 - `class` members are not distinguished from instance members when resolving;
 - there is no interface→implementors index, so that navigation only works in one direction.
 
-## Cheap and immediately visible
+## Cheap and immediately visible — done in 1.10.0
 
-Small, self-contained, noticed on the first day.
+All three shipped, and the third turned out to be a defect rather than an addition:
 
-- **Optimize Imports.** An unused `uses` entry is not reported and cannot be removed in bulk
-  (`CLAUDE.md` §17.1 item 8). It is the shortcut every JetBrains user presses by reflex.
-- **Live templates and postfix completion.** `class`, `try/finally`, `for`, `property`; `.if`, `.for`,
-  `.begin` on an expression. These are tables of data, not architecture.
-- **Formatter: the Code Style page.** Blank lines, spacing and indentation options exposed in the UI,
-  where today only indentation is configurable.
+- **Optimize Imports** removes unused and duplicated `uses` entries, deciding by name rather than by
+  resolution so that a failed lookup can never become a suggestion to delete an import the compiler
+  needs.
+- **Sixteen live templates**, expanding in code and staying ordinary words in comments and strings.
+- **The Code Style page** had offered spacing switches since Milestone 3 and the formatter ignored every
+  one of them. They are honoured now.
+
+What remains in this class: **postfix completion** (`.if`, `.for`, `.begin` on an expression), which is
+the same kind of data-driven addition and was simply not reached.
 
 ## Worth doing, but not cheap — do not let the grouping fool you
 
@@ -90,9 +94,10 @@ a line is not.
   by hand today.
 - **The Marketplace package**: icon, description, screenshots, signing, compatibility matrix — §26.1,
   almost entirely outstanding.
-- **Ten minutes, closing a known hole**: a sandbox check that the synthetic library really does land in
-  the project's search scope. It is the only link in the standard-library chain no automated test covers,
-  and that is recorded rather than hidden.
+- **Two sandbox checks that no light test can stand in for**, both recorded rather than hidden: that the
+  synthetic library really lands in the project's search scope, and that a project created by the wizard
+  really comes up with a live module. Both links broke at some point precisely because only the pieces
+  on either side of them were covered.
 
 ## Deliberately not planned
 
@@ -105,5 +110,5 @@ a line is not.
 
 1. Debugger — Linux/GDB, breakpoints through locals.
 2. Conditional compilation in the indices — the correctness debt, in the same cycle.
-3. Optimize Imports, live templates, Code Style page — the contour that gets noticed immediately.
+3. ~~Optimize Imports, live templates, Code Style page~~ — done in 1.10.0.
 4. Everything else, in a 2.1.

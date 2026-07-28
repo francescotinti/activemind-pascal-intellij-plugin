@@ -1932,6 +1932,35 @@ and plain settings can be touched from the wizard itself.
 
 Gates: 616 tests green; `verifyPlugin` `Compatible`.
 
+## What these sessions taught, in one place
+
+Four reports over two days, each of which named the wrong subsystem, and the corrections are worth
+stating as rules rather than as history. They are recorded as binding items 9–11 of `CLAUDE.md` §0-bis
+and, abstracted away from Pascal, in the `intellij-plugin-development` skill.
+
+**The stub version is coupled to the grammar, not only to the serialized format.** A stub tree records
+which AST nodes carried stubs; changing a parser rule invalidates every persisted tree. Nothing in the
+build could notice, because the two files have no compile-time relationship — so a test now makes one,
+and the grammar is an input of the test task, or the guard reports UP-TO-DATE and never runs.
+
+**The wizard's `setupProject` is not a project.** Anything needing the project model belongs in a
+`ProjectActivity`. From the wizard, only the filesystem and plain settings.
+
+**A project without a module indexes nothing**, and the resulting failure shape — single-file features
+working, everything index-backed silently empty — reads as a broken feature and never as a broken
+project. It is now the first thing to check for any "X does nothing across files" report.
+
+**The evidence for an unreproducible report is on the user's machine, and it is all readable.** The
+installed build, a rival plugin claiming the same extensions, whether the file on disk actually changed,
+whether the project has a module, and above all `idea.log` — which twice named the cause outright
+(`Plugin to blame:` above a stub mismatch, `Cannot find module entity` above a module written to disk
+without existing) while the report's words pointed elsewhere.
+
+**When mutation shows a change makes no difference, delete the change.** A dot-triggered member popup was
+added on the strength of a plausible theory, shown by mutation to alter nothing, and kept briefly
+"because it is the right API" — until the verifier reported `Compatible. 1 usage of deprecated API`. A
+line that demonstrably changes nothing is not neutral; it is a claim that cannot be supported.
+
 ## Next steps
 
 ### Reported after 1.9.0

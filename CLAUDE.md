@@ -62,6 +62,30 @@ originale dove differiscono:
      una stringa; i test differenziali FPC vanno eseguiti idealmente su entrambe (3.2.2 e 3.2.3);
    - se la 3.2.4 finale esce prima della Milestone 8, rivalutare la baseline in una PR dedicata.
 
+9. **Stub version e grammatica sono legati** (scoperto 2026-07-28, v1.10.1). Un albero di stub registra
+   *quali nodi dell'AST portavano uno stub*: cambiare una regola di `Pascal.bnf` cambia la forma
+   dell'albero, quindi ogni stub persistito diventa incoerente. Il sintomo non assomiglia alla causa —
+   `Stub count (N) doesn't match stubbed node length (M)` lanciato dentro un contributor di
+   completamento, che abbatte l'intera sessione e lascia un popup vuoto senza spiegazione. Regola:
+   **`PascalStubDefinition.stubVersion` va incrementata a ogni modifica di `Pascal.bnf`**, non solo
+   quando cambia il formato serializzato. `PascalStubVersionTest` confronta un'impronta della grammatica
+   e fallisce altrimenti; `Pascal.bnf` è dichiarato input del task `test`, senza di che il guard
+   risulterebbe UP-TO-DATE e non girerebbe mai.
+
+10. **Il `setupProject` del wizard non è un progetto** (scoperto 2026-07-28, v1.10.3). In quella fase il
+    progetto è ancora in costruzione e il workspace model non può contenere un modulo: `newModule`
+    scrive `.iml` e `modules.xml`, restituisce un *bridge* senza entità dietro, e la configurazione dei
+    root fallisce con `Cannot find module entity for ModuleId(...)`. I file esistono sul disco e il
+    modulo non esiste — indistinguibile, dall'esterno, dal non aver fatto nulla. Regola: dal wizard si
+    toccano solo **filesystem e impostazioni semplici**; tutto ciò che richiede il project model —
+    moduli, root, indici — va registrato e svolto da una `ProjectActivity` a progetto aperto.
+
+11. **Un progetto senza modulo non indicizza nulla** (stessa sessione). Senza modulo non c'è content
+    root; senza content root nessun file entra negli indici. La forma del guasto è insidiosa: tutto ciò
+    che opera su un singolo file continua a funzionare, mentre ogni funzione basata sugli indici tace.
+    Il wizard crea quindi sempre un modulo, e per una segnalazione del tipo "la funzione X non fa nulla
+    fra file diversi" il primo controllo è `.idea/modules.xml` e il `.iml`.
+
 Vincolo d'ambiente: la sessione remota di sviluppo non può scaricare la piattaforma
 (`*.jetbrains.com` bloccato); build e validazione avvengono in locale (`docs/VERIFICATION.md` §7).
 

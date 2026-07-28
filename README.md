@@ -12,6 +12,11 @@ compilation; the plugin provides the interactive IDE experience around it.
 
 ## What it does
 
+**The standard library.** The Free Pascal sources are indexed as a read-only library, so `SysUtils`,
+`Classes`, `Math`, `contnrs` and the rest complete, resolve and navigate like any other unit — including
+the declarations they reach through `{$i}`, which is most of what `SysUtils` exports. The path is
+detected; if nothing is found, install your distribution's FPC source package.
+
 **Language.** `.pas`, `.pp`, `.p`, `.lpr`, `.dpr`, `.dpk`, `.inc` are recognised as Object Pascal, with
 an error-tolerant parser: a broken declaration does not discard the rest of the file. Both `objfpc` and
 `delphi` spellings are accepted, including generics in either form (`generic`/`specialize` and Delphi's
@@ -23,13 +28,16 @@ Pascal requires. Cross-unit lookups are served from stub indices, so opening a d
 parse the unit that holds it.
 
 **Editing.** Completion (keywords, compiler builtins, locals, imported symbols, members after `.`,
-ranked by expected type), Parameter Info with overloads, Quick Documentation, a formatter with Pascal
-code style, folding, Structure View, and brace matching that pairs `end` with the block that actually
-opened it.
+ranked by expected type) showing each routine's parameters and result, and offering names from the
+standard library you have not imported yet — accepting one writes the `uses` clause. Parameter Info
+opens when you type `(`. Also Quick Documentation, sixteen live templates, Optimize Imports, a
+formatter that honours the Code Style page, folding, brace matching that pairs `end` with the block that
+actually opened it, and a Structure View that shows a type's kind, a field's type, a method's directives
+and the visibility sections their author wrote.
 
-**Analysis.** Five inspections — unresolved reference, duplicate `uses` entry, unit/file name mismatch,
-routine declared but never implemented, unused local — each with quick fixes where a fix can be applied
-without changing meaning. `{$IFDEF}` and friends are evaluated against the project's defines and
+**Analysis.** Six inspections — unresolved reference, duplicate `uses` entry, unused `uses` entry,
+unit/file name mismatch, routine declared but never implemented, unused local — each with quick fixes
+where a fix can be applied without changing meaning. `{$IFDEF}` and friends are evaluated against the project's defines and
 excluded branches are greyed out while staying fully editable; `{$I file.inc}` is navigable.
 
 **Building and running.** Point the plugin at an `fpc` executable in **Settings → Tools → Free
@@ -43,7 +51,8 @@ change before it changes, never removing what you configured by hand, and never 
 files. A *Lazarus (lazbuild)* run configuration builds the project with `lazbuild`, with clickable
 diagnostics.
 
-Not yet: a debugger, and the heavier refactorings. See `CHANGELOG.md` under "Known gaps".
+Not yet: a debugger, and the heavier refactorings. `ROADMAP.md` says what a 2.0 would need and what it
+would cost.
 
 ## Installing
 
