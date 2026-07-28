@@ -1861,6 +1861,45 @@ more session time than the fix.
 
 Gates: 613 tests green; `verifyPlugin` `Compatible`.
 
+## The wizard never created a module (1.10.2)
+
+Reported again after 1.10.1 did not fix it, with an instruction to look at the project itself. That was
+the right instruction: the answer was in `pascal001/.idea`, not in the completion code.
+
+Everything else was eliminated first, and the eliminations are worth recording because each was a
+plausible cause: a fixture shaped like the report passed; a test built from the reporter's four real
+files passed; the same test with the real `SysUtils` and its fragments in the graph passed; five caret
+positions through the real program all passed; the installed build was current (12:07, minutes before
+the report); the log held no exception after that install; and the user's completion settings were at
+their defaults.
+
+`pascal001/.idea` contains `misc.xml`, `pascal.xml` and `workspace.xml`. **There is no `modules.xml` and
+no `.iml`.** The project has no module, therefore no content root, therefore nothing in it is indexed.
+`PascalNewProjectWizard.setupProject` laid out the sources, wrote the toolchain settings, created a run
+configuration and refreshed the VFS — and never created a module.
+
+That produces the hardest failure shape to read from the outside. Single-file features keep working,
+because they need only the PSI of the file in the editor: highlighting, formatting, and completion
+inside the unit that declares a type. Everything index-backed goes quiet: cross-unit resolution, Find
+Usages, Go to Symbol, and member completion from any other file. It also explains why the standard
+library worked throughout — a synthetic library is attached to the project, not to a module.
+
+The wizard now creates a module rooted at the project directory with the source directory marked as a
+source root, using the platform's generic module type (a Java module would demand a JDK and a compiler
+output layout that mean nothing here). It is idempotent: a project that already has modules is left
+alone, because the user may have arranged them deliberately.
+
+**Not fixed by this, and said plainly:** an existing project created by an earlier wizard still has no
+module, and no plugin update can retroactively give it one without editing project files behind the
+user's back while the IDE holds them open. The repair is *File | Project Structure | Modules | +*.
+
+A dot scheduling the member popup was investigated as a candidate cause and **is not one**: an
+end-to-end auto-popup test passes with and without the call, because the platform already opens the
+popup after a dot. The only overload that expresses it is deprecated, so it was removed rather than kept
+— a line that changes nothing is not worth `Compatible. 1 usage of deprecated API` on the verdict.
+
+Gates: 615 tests green; `verifyPlugin` `Compatible`.
+
 ## Next steps
 
 ### Reported after 1.9.0

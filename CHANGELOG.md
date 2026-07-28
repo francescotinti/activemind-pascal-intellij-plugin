@@ -7,6 +7,18 @@ All notable, user-visible changes to the Object Pascal plugin. Format based on
 Engineering detail — decisions, verified facts and things deliberately left out — lives in
 `docs/STATUS.md`. This file records only what a user of the plugin would notice.
 
+## [1.10.2] — 2026-07-28
+
+### Fixed
+
+- **A project created by the New Project wizard had no module, so nothing in it was indexed.** Without a
+  module there is no content root, and without a content root the IDE indexes no files at all. The
+  result is the hardest kind of failure to notice: everything that works on one file keeps working —
+  highlighting, formatting, completion inside the unit that declares a type — while everything that
+  crosses a file boundary is silently empty. Reported as member completion working only in the declaring
+  unit. New projects now get a module with the source directory marked as a source root; a project that
+  already has modules is left exactly as it is.
+
 ## [1.10.1] — 2026-07-28
 
 ### Fixed

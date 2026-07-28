@@ -131,4 +131,5 @@ class PascalCrossUnitMemberCompletionTest : BasePlatformTestCase() {
         val items = myFixture.lookupElementStrings.orEmpty()
         assertTrue("Id must be offered, got $items", items.contains("Id"))
     }
+
 }
