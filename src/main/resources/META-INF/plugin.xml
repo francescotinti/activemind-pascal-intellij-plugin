@@ -73,6 +73,28 @@
             level="ERROR"
             implementationClass="com.activemind.intellij.pascal.inspections.PascalUnresolvedReferenceInspection"/>
 
+        <!-- Live templates: the abbreviations that make a language feel supported (§13.1 level 1). -->
+        <liveTemplateContext
+            contextId="OBJECT_PASCAL"
+            implementation="com.activemind.intellij.pascal.editor.PascalTemplateContextType"/>
+
+        <defaultLiveTemplates file="/liveTemplates/Pascal.xml"/>
+
+        <lang.importOptimizer
+            language="Object Pascal"
+            implementationClass="com.activemind.intellij.pascal.inspections.PascalImportOptimizer"/>
+
+        <localInspection
+            language="Object Pascal"
+            shortName="PascalUnusedUses"
+            bundle="messages.PascalBundle"
+            key="inspection.unusedUses.name"
+            groupBundle="messages.PascalBundle"
+            groupKey="inspection.group"
+            enabledByDefault="true"
+            level="WEAK WARNING"
+            implementationClass="com.activemind.intellij.pascal.inspections.PascalUnusedUsesInspection"/>
+
         <localInspection
             language="Object Pascal"
             shortName="PascalDuplicateUses"

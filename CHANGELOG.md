@@ -7,6 +7,32 @@ All notable, user-visible changes to the Object Pascal plugin. Format based on
 Engineering detail — decisions, verified facts and things deliberately left out — lives in
 `docs/STATUS.md`. This file records only what a user of the plugin would notice.
 
+## [1.10.0] — 2026-07-28
+
+### Added
+
+- **Optimize Imports** (Ctrl+Alt+O). Removes the units a file imports and never names, and the
+  duplicates within a clause, in one command. A clause left with nothing in it is removed entirely
+  rather than becoming `uses ;`. Nothing is reordered: alphabetising a `uses` clause is not safe in
+  Pascal, where initialization sections run in dependency order and a later import can shadow an
+  earlier one.
+- **An inspection for an unused unit**, greyed out like any unused symbol. It decides by *name*, not by
+  resolution, and stays silent wherever it cannot be sure: a file containing `{$I}`, a unit that exports
+  an operator, a unit whose source cannot be read. A unit imported only for what its `initialization`
+  does will still be reported — which is why it is a weak warning and why the removal is offered rather
+  than applied.
+- **Live templates**: `beg`, `ifb`, `fori`, `whileb`, `repeat`, `casof`, `tryf`, `trye`, `proc`, `func`,
+  `cls`, `rec`, `prop`, `propro`, `unit`, `wr`. They expand in code and stay ordinary words inside a
+  comment or a string.
+
+### Fixed
+
+- **The Code Style page's spacing switches now do something.** They were offered and ignored — the
+  spacing was fixed in the formatter, so turning off "space around assignment operators" changed
+  nothing. Every option shown is now honoured, except around generic brackets, where a space would stop
+  the code compiling. A colon defaults to tight on the left, as Pascal writes it, rather than to the
+  platform's Java-shaped default of a space on both sides.
+
 ## [1.9.1] — 2026-07-28
 
 ### Fixed

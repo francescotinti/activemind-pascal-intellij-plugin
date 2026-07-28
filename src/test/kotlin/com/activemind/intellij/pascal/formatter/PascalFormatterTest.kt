@@ -410,4 +410,62 @@ class PascalFormatterTest : BasePlatformTestCase() {
 
         assertTrue("no space before the bracket:\n$formatted", formatted.contains("TList<Integer>"))
     }
+
+    /**
+     * The Code Style page's switches must do something.
+     *
+     * They were offered and ignored: the spacing was fixed in the builder, so a user could turn
+     * "space around assignment operators" off and watch nothing happen. A setting that is shown and
+     * inert is worse than one that is not offered, because it costs the page its credibility.
+     */
+    fun testTheSpacingSettingsAreHonoured() {
+        val source = """
+            program P;
+            var I: Integer;
+            begin
+              I := 1 + 2;
+            end.
+        """.trimIndent()
+
+        assertTrue("spaces by default", format(source).contains("I := 1 + 2;"))
+
+        val settings = com.intellij.psi.codeStyle.CodeStyleSettingsManager.getInstance(project).currentSettings
+            .getCommonSettings(com.activemind.intellij.pascal.lang.PascalLanguage)
+        val assignment = settings.SPACE_AROUND_ASSIGNMENT_OPERATORS
+        val additive = settings.SPACE_AROUND_ADDITIVE_OPERATORS
+        try {
+            settings.SPACE_AROUND_ASSIGNMENT_OPERATORS = false
+            settings.SPACE_AROUND_ADDITIVE_OPERATORS = false
+
+            val tightened = format(source)
+            assertTrue("both switches must take effect:\n$tightened", tightened.contains("I:=1+2;"))
+        } finally {
+            settings.SPACE_AROUND_ASSIGNMENT_OPERATORS = assignment
+            settings.SPACE_AROUND_ADDITIVE_OPERATORS = additive
+        }
+    }
+
+    /** Generic brackets are not relational operators, whatever the operator setting says. */
+    fun testTheGenericBracketsIgnoreTheOperatorSetting() {
+        val settings = com.intellij.psi.codeStyle.CodeStyleSettingsManager.getInstance(project).currentSettings
+            .getCommonSettings(com.activemind.intellij.pascal.lang.PascalLanguage)
+        val relational = settings.SPACE_AROUND_RELATIONAL_OPERATORS
+        try {
+            settings.SPACE_AROUND_RELATIONAL_OPERATORS = true
+
+            val formatted = format(
+                """
+                unit U;
+                interface
+                type
+                  TAlias = specialize TList<Integer>;
+                implementation
+                end.
+                """.trimIndent()
+            )
+            assertTrue("a space here would not compile:\n$formatted", formatted.contains("TList<Integer>"))
+        } finally {
+            settings.SPACE_AROUND_RELATIONAL_OPERATORS = relational
+        }
+    }
 }

@@ -26,6 +26,8 @@ class PascalLanguageCodeStyleSettingsProvider : LanguageCodeStyleSettingsProvide
                 "SPACE_AROUND_MULTIPLICATIVE_OPERATORS",
                 "SPACE_AFTER_COMMA",
                 "SPACE_BEFORE_COMMA",
+                "SPACE_AFTER_COLON",
+                "SPACE_BEFORE_COLON",
             )
         }
     }
@@ -38,6 +40,11 @@ class PascalLanguageCodeStyleSettingsProvider : LanguageCodeStyleSettingsProvide
         commonSettings: CommonCodeStyleSettings,
         indentOptions: CommonCodeStyleSettings.IndentOptions,
     ) {
+        // The platform's default is Java's, where `?:` wants a space on both sides. In Pascal a colon
+        // separates a name from its type and is written tight: `Name: Integer`, never `Name : Integer`.
+        commonSettings.SPACE_BEFORE_COLON = false
+        commonSettings.SPACE_AFTER_COLON = true
+
         indentOptions.INDENT_SIZE = 2
         indentOptions.CONTINUATION_INDENT_SIZE = 4
         indentOptions.TAB_SIZE = 2

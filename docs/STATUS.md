@@ -1783,6 +1783,41 @@ what the unit exports.
 
 Gates: 590 tests green; `verifyPlugin` `Compatible`.
 
+## Optimize Imports, live templates, and settings that were lying (1.10.0)
+
+The three items `ROADMAP.md` lists as cheap and immediately visible, taken in order.
+
+**Optimize Imports** decides by *name*, not by resolution, and the reasoning is the whole design.
+Resolution fails for reasons unrelated to the import — an unindexed dependency, a construct the parser
+does not cover — and each of those failures would become a suggestion to delete an import the compiler
+needs. Matching names over-approximates use, which errs the only safe way. Three false-positive classes
+are excluded outright rather than argued about: a file containing `{$I}` is not judged at all, since the
+justifying name may be in the fragment; a unit exporting an operator is never reported, because `A + B`
+names nothing; and a unit whose source cannot be read is left alone. What remains — a unit imported for
+its `initialization` side effects — is not solvable this way, hence a weak warning and an offered fix.
+The inspection and the optimizer share one decision function: two answers to "is this import used?"
+would eventually disagree, and the one that deletes code is the wrong one to get wrong.
+
+Nothing is reordered. Alphabetising a `uses` clause is unsafe in Pascal: initialization sections run in
+dependency order and a later import can shadow an earlier one.
+
+**Live templates** are data, and data with a typo in its context id is silently inert — the abbreviation
+simply never expands and nothing reports why — so the set is asserted by test. The first version of the
+context test was wrong in an instructive way: it constructed `PascalTemplateContextType()` directly and
+asserted on it, but the context id comes from the extension point, so the object under test was not the
+one the IDE consults. Rewritten as behaviour: the abbreviation expands in code and stays a word inside a
+comment or a string.
+
+**The Code Style page was lying.** It has offered spacing switches since Milestone 3, and the formatter
+ignored every one of them: the spacing was fixed in the builder. A setting that is shown and inert is
+worse than one not offered, because it costs the whole page its credibility. All of them are now honoured
+except around generic brackets, where a space would stop the code compiling — those stay fixed and the
+test says so. Wiring them surfaced a second thing: `SPACE_BEFORE_COLON` defaults to true, because the
+platform's default is Java's, where `?:` wants space on both sides. Pascal writes `Name: Integer`, so the
+language now sets its own default.
+
+Gates: 608 tests green; `verifyPlugin` `Compatible`.
+
 ## Next steps
 
 ### Reported after 1.9.0

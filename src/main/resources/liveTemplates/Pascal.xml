@@ -1,0 +1,103 @@
+<templateSet group="Object Pascal">
+
+  <template name="beg" value="begin&#10;  $END$&#10;end;"
+            description="begin … end block" toReformat="true" toShortenFQNames="false">
+    <context><option name="OBJECT_PASCAL" value="true"/></context>
+  </template>
+
+  <template name="ifb" value="if $CONDITION$ then&#10;begin&#10;  $END$&#10;end;"
+            description="if with a begin … end branch" toReformat="true" toShortenFQNames="false">
+    <variable name="CONDITION" expression="" defaultValue="&quot;True&quot;" alwaysStopAt="true"/>
+    <context><option name="OBJECT_PASCAL" value="true"/></context>
+  </template>
+
+  <template name="fori" value="for $VAR$ := $FROM$ to $TO$ do&#10;begin&#10;  $END$&#10;end;"
+            description="for loop over a range" toReformat="true" toShortenFQNames="false">
+    <variable name="VAR" expression="" defaultValue="&quot;I&quot;" alwaysStopAt="true"/>
+    <variable name="FROM" expression="" defaultValue="&quot;0&quot;" alwaysStopAt="true"/>
+    <variable name="TO" expression="" defaultValue="&quot;Count - 1&quot;" alwaysStopAt="true"/>
+    <context><option name="OBJECT_PASCAL" value="true"/></context>
+  </template>
+
+  <template name="whileb" value="while $CONDITION$ do&#10;begin&#10;  $END$&#10;end;"
+            description="while loop" toReformat="true" toShortenFQNames="false">
+    <variable name="CONDITION" expression="" defaultValue="&quot;True&quot;" alwaysStopAt="true"/>
+    <context><option name="OBJECT_PASCAL" value="true"/></context>
+  </template>
+
+  <template name="repeat" value="repeat&#10;  $END$&#10;until $CONDITION$;"
+            description="repeat … until" toReformat="true" toShortenFQNames="false">
+    <variable name="CONDITION" expression="" defaultValue="&quot;True&quot;" alwaysStopAt="true"/>
+    <context><option name="OBJECT_PASCAL" value="true"/></context>
+  </template>
+
+  <template name="casof" value="case $VALUE$ of&#10;  $END$&#10;end;"
+            description="case statement" toReformat="true" toShortenFQNames="false">
+    <variable name="VALUE" expression="" defaultValue="&quot;Value&quot;" alwaysStopAt="true"/>
+    <context><option name="OBJECT_PASCAL" value="true"/></context>
+  </template>
+
+  <template name="tryf" value="try&#10;  $END$&#10;finally&#10;  &#10;end;"
+            description="try … finally" toReformat="true" toShortenFQNames="false">
+    <context><option name="OBJECT_PASCAL" value="true"/></context>
+  </template>
+
+  <template name="trye" value="try&#10;  $END$&#10;except&#10;  on E: Exception do&#10;    ;&#10;end;"
+            description="try … except with a handler" toReformat="true" toShortenFQNames="false">
+    <context><option name="OBJECT_PASCAL" value="true"/></context>
+  </template>
+
+  <template name="proc" value="procedure $NAME$($PARAMS$);&#10;begin&#10;  $END$&#10;end;"
+            description="procedure with a body" toReformat="true" toShortenFQNames="false">
+    <variable name="NAME" expression="" defaultValue="&quot;DoSomething&quot;" alwaysStopAt="true"/>
+    <variable name="PARAMS" expression="" defaultValue="&quot;&quot;" alwaysStopAt="true"/>
+    <context><option name="OBJECT_PASCAL" value="true"/></context>
+  </template>
+
+  <template name="func" value="function $NAME$($PARAMS$): $TYPE$;&#10;begin&#10;  Result := $END$;&#10;end;"
+            description="function with a body" toReformat="true" toShortenFQNames="false">
+    <variable name="NAME" expression="" defaultValue="&quot;Compute&quot;" alwaysStopAt="true"/>
+    <variable name="PARAMS" expression="" defaultValue="&quot;&quot;" alwaysStopAt="true"/>
+    <variable name="TYPE" expression="" defaultValue="&quot;Integer&quot;" alwaysStopAt="true"/>
+    <context><option name="OBJECT_PASCAL" value="true"/></context>
+  </template>
+
+  <template name="cls" value="$NAME$ = class($ANCESTOR$)&#10;private&#10;  $END$&#10;public&#10;end;"
+            description="class declaration" toReformat="true" toShortenFQNames="false">
+    <variable name="NAME" expression="" defaultValue="&quot;TThing&quot;" alwaysStopAt="true"/>
+    <variable name="ANCESTOR" expression="" defaultValue="&quot;TObject&quot;" alwaysStopAt="true"/>
+    <context><option name="OBJECT_PASCAL" value="true"/></context>
+  </template>
+
+  <template name="rec" value="$NAME$ = record&#10;  $END$&#10;end;"
+            description="record declaration" toReformat="true" toShortenFQNames="false">
+    <variable name="NAME" expression="" defaultValue="&quot;TThing&quot;" alwaysStopAt="true"/>
+    <context><option name="OBJECT_PASCAL" value="true"/></context>
+  </template>
+
+  <template name="prop" value="property $NAME$: $TYPE$ read F$NAME$ write F$NAME$;"
+            description="property backed by a field" toReformat="true" toShortenFQNames="false">
+    <variable name="NAME" expression="" defaultValue="&quot;Value&quot;" alwaysStopAt="true"/>
+    <variable name="TYPE" expression="" defaultValue="&quot;Integer&quot;" alwaysStopAt="true"/>
+    <context><option name="OBJECT_PASCAL" value="true"/></context>
+  </template>
+
+  <template name="propro" value="property $NAME$: $TYPE$ read F$NAME$;"
+            description="read-only property" toReformat="true" toShortenFQNames="false">
+    <variable name="NAME" expression="" defaultValue="&quot;Count&quot;" alwaysStopAt="true"/>
+    <variable name="TYPE" expression="" defaultValue="&quot;Integer&quot;" alwaysStopAt="true"/>
+    <context><option name="OBJECT_PASCAL" value="true"/></context>
+  </template>
+
+  <template name="unit" value="unit $NAME$;&#10;&#10;{$$mode objfpc}{$$H+}&#10;&#10;interface&#10;&#10;$END$&#10;&#10;implementation&#10;&#10;end."
+            description="unit skeleton" toReformat="false" toShortenFQNames="false">
+    <variable name="NAME" expression="" defaultValue="&quot;MyUnit&quot;" alwaysStopAt="true"/>
+    <context><option name="OBJECT_PASCAL" value="true"/></context>
+  </template>
+
+  <template name="wr" value="WriteLn($END$);"
+            description="WriteLn" toReformat="true" toShortenFQNames="false">
+    <context><option name="OBJECT_PASCAL" value="true"/></context>
+  </template>
+
+</templateSet>

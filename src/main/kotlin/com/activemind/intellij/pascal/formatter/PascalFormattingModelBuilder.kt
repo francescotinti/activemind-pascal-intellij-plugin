@@ -29,21 +29,32 @@ class PascalFormattingModelBuilder : FormattingModelBuilder {
         )
     }
 
-    private fun createSpacingBuilder(settings: CodeStyleSettings): SpacingBuilder =
-        SpacingBuilder(settings, PascalLanguage)
-            // No space before the separators, one after — the ordinary Pascal convention.
+    /**
+     * Spacing, taken from the Code Style page rather than fixed here.
+     *
+     * The page already offered these switches; the builder ignored them, so every one of them was
+     * decorative. A setting that is shown and does nothing is worse than one that is not offered: the
+     * user changes it, sees no effect, and stops trusting the page.
+     */
+    private fun createSpacingBuilder(settings: CodeStyleSettings): SpacingBuilder {
+        val common = settings.getCommonSettings(PascalLanguage)
+
+        return SpacingBuilder(settings, PascalLanguage)
+            // Separators. A space before `;` or `,` is wrong in every Pascal style guide there is, so
+            // only the ones the page offers are configurable.
             .before(PascalTypes.SEMI).none()
-            .before(PascalTypes.COMMA).none()
-            .after(PascalTypes.COMMA).spaces(1)
-            .before(PascalTypes.COLON).none()
-            .after(PascalTypes.COLON).spaces(1)
-            .around(PascalTypes.ASSIGN).spaces(1)
-            .around(PascalTypes.EQ).spaces(1)
-            .around(PascalTypes.NEQ).spaces(1)
+            .before(PascalTypes.COMMA).spaceIf(common.SPACE_BEFORE_COMMA)
+            .after(PascalTypes.COMMA).spaceIf(common.SPACE_AFTER_COMMA)
+            .before(PascalTypes.COLON).spaceIf(common.SPACE_BEFORE_COLON)
+            .after(PascalTypes.COLON).spaceIf(common.SPACE_AFTER_COLON)
+            .around(PascalTypes.ASSIGN).spaceIf(common.SPACE_AROUND_ASSIGNMENT_OPERATORS)
+            .around(PascalTypes.EQ).spaceIf(common.SPACE_AROUND_EQUALITY_OPERATORS)
+            .around(PascalTypes.NEQ).spaceIf(common.SPACE_AROUND_EQUALITY_OPERATORS)
             // Generic brackets FIRST: `SpacingBuilder` is first-match-wins, and in a type-parameter
             // or type-argument list `<` and `>` are brackets, not comparison operators. Without
-            // these four rules the operator spacing below turns `TList<Integer>` into
-            // `TList < Integer >`, which does not compile.
+            // these the operator spacing below turns `TList<Integer>` into `TList < Integer >`,
+            // which does not compile — so they are not configurable either.
+            //
             // The gap between a name and its `<` is a pair of (identifier, TYPE_ARGUMENTS), not a pair
             // involving `<` at all: the bracket is inside the argument list, so a rule keyed on the
             // token never sees this boundary and `TArchivio < TCliente >` kept its left-hand space.
@@ -53,14 +64,14 @@ class PascalFormattingModelBuilder : FormattingModelBuilder {
             .aroundInside(PascalTypes.GT, PascalTypes.TYPE_PARAM_LIST).none()
             .aroundInside(PascalTypes.LT, PascalTypes.TYPE_ARGUMENTS).none()
             .aroundInside(PascalTypes.GT, PascalTypes.TYPE_ARGUMENTS).none()
-            .around(PascalTypes.LT).spaces(1)
-            .around(PascalTypes.GT).spaces(1)
-            .around(PascalTypes.LE).spaces(1)
-            .around(PascalTypes.GE).spaces(1)
-            .around(PascalTypes.PLUS).spaces(1)
-            .around(PascalTypes.MINUS).spaces(1)
-            .around(PascalTypes.STAR).spaces(1)
-            .around(PascalTypes.SLASH).spaces(1)
+            .around(PascalTypes.LT).spaceIf(common.SPACE_AROUND_RELATIONAL_OPERATORS)
+            .around(PascalTypes.GT).spaceIf(common.SPACE_AROUND_RELATIONAL_OPERATORS)
+            .around(PascalTypes.LE).spaceIf(common.SPACE_AROUND_RELATIONAL_OPERATORS)
+            .around(PascalTypes.GE).spaceIf(common.SPACE_AROUND_RELATIONAL_OPERATORS)
+            .around(PascalTypes.PLUS).spaceIf(common.SPACE_AROUND_ADDITIVE_OPERATORS)
+            .around(PascalTypes.MINUS).spaceIf(common.SPACE_AROUND_ADDITIVE_OPERATORS)
+            .around(PascalTypes.STAR).spaceIf(common.SPACE_AROUND_MULTIPLICATIVE_OPERATORS)
+            .around(PascalTypes.SLASH).spaceIf(common.SPACE_AROUND_MULTIPLICATIVE_OPERATORS)
             .after(PascalTypes.LPAREN).none()
             .before(PascalTypes.RPAREN).none()
             .after(PascalTypes.LBRACKET).none()
@@ -68,6 +79,7 @@ class PascalFormattingModelBuilder : FormattingModelBuilder {
             // '.' and '^' bind tightly to their operand.
             .around(PascalTypes.DOT).none()
             .before(PascalTypes.CARET).none()
+    }
 }
 
 /**

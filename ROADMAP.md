@@ -1,0 +1,109 @@
+# Roadmap
+
+What a 2.0 would need, why, and what it would cost. Written 2026-07-28, with 1.9.1 shipped.
+
+`CHANGELOG.md` records what a user would notice in each release; `docs/STATUS.md` records how the current
+state was reached and what remains unproven. This file is the only forward-looking document, and it is
+opinionated on purpose: a list of everything possible would help nobody choose.
+
+## Where 1.9.1 stands
+
+- 592 tests green; Plugin Verifier reports `Compatible` with no deprecated, experimental or internal API.
+- Corpus: **43.5 % of Free Pascal's own 7 595 source files parse with zero error elements**, at a density
+  of **6.2 error elements per 1000 lines** over 3.06 M lines, with zero exceptions and zero files
+  abandoned.
+- Editing, navigation, completion (including the standard library), refactoring, inspections, FPC build
+  and run, and read-only Lazarus import all work. There is no debugger.
+
+## The headline of a 2.0: the debugger
+
+It is the one thing that separates *an editor that can compile* from *an IDE*. Today you can write,
+navigate, complete and run; you cannot stop on a line and look inside a variable. Milestone 12 of
+`CLAUDE.md` was deliberately left last because its preconditions — build, run, source mapping, toolchain
+configuration — are all satisfied now.
+
+Realistic scope for 2.0: **Linux x86_64 with GDB**, against DWARF produced by `fpc -g`. Breakpoints by
+file and line, continue, step over / into / out, call stack, locals, watches.
+
+The risks are known and are not in the plumbing:
+
+- FPC's mangled names, which decide whether a frame is readable at all;
+- pretty printers for the types that are not scalars — `AnsiString`, dynamic arrays, records, objects —
+  without which the user reads pointers instead of values;
+- macOS/LLDB and Windows, which should follow in a minor release rather than hold this one up.
+
+This is the largest item here. On its own it justifies the major version.
+
+## The correctness debt to settle in the same cycle
+
+**Conditional compilation lies to the indices.** Inactive branches are greyed out in the editor, but the
+stubs index *both* branches: a symbol that exists only under `{$IFDEF WINDOWS}` still resolves when
+building for Linux. On real code — and the RTL is full of it — the symbol table asserts things that are
+false. This is the one place where the plugin can make a user *wrong* rather than merely unhelped, and
+`CLAUDE.md` §34 names it as a top risk. Fixing it means teaching the stub builder about the project's
+active defines, and versioning the indices on that configuration.
+
+**The parser's long tail.** 43.5 % clean is honest but not a 2.0 number. Much of the remainder is out of
+scope by specification — Objective-C bridge bindings, Amiga/MorphOS platform code, generated ARM register
+maps — but not all of it. Target above 70 % by attacking the generic clusters and leaving the exotic ones
+documented.
+
+**Three mapped resolution gaps**, all small and well bounded, from `docs/GRAMMAR-COVERAGE.md`:
+
+- `goto` labels do not resolve, so there is no navigation from a jump to its label;
+- `class` members are not distinguished from instance members when resolving;
+- there is no interface→implementors index, so that navigation only works in one direction.
+
+## Cheap and immediately visible
+
+Small, self-contained, noticed on the first day.
+
+- **Optimize Imports.** An unused `uses` entry is not reported and cannot be removed in bulk
+  (`CLAUDE.md` §17.1 item 8). It is the shortcut every JetBrains user presses by reflex.
+- **Live templates and postfix completion.** `class`, `try/finally`, `for`, `property`; `.if`, `.for`,
+  `.begin` on an expression. These are tables of data, not architecture.
+- **Formatter: the Code Style page.** Blank lines, spacing and indentation options exposed in the UI,
+  where today only indentation is configurable.
+
+## Worth doing, but not cheap — do not let the grouping fool you
+
+The remaining refactorings of §14.4 share infrastructure with Rename and Introduce Variable, which
+exist, but each needs its own analysis and its own safety net:
+
+- **Safe Delete** needs usage search plus a conflict UI;
+- **Change Signature** needs to rewrite every call site *and* both halves of a routine;
+- **Extract Routine** needs data-flow analysis to decide parameters and results;
+- **Override Methods** needs the ancestor hierarchy walked and filtered by what is already overridden;
+- **Generate accessors** is the cheapest of the five and could ride along with the group above.
+
+**Formatter wrapping and alignment** belongs here too: exposing options is cheap, deciding where to break
+a line is not.
+
+## Before it can be published
+
+- **Confirm the CI actually runs.** `build.yml` and `compatibility.yml` exist and `docs/STATUS.md` records
+  them as never executed — no authenticated access was available. Now that everything is pushed, the
+  Actions tab settles it. Green there would be the first time this code was built by anyone but us.
+- **Cross-platform.** Toolchain detection, run configuration and path handling are exercised on Linux
+  only. §22.7 asks for Windows and macOS, which differ in separators, executable suffixes and conventions.
+- **A corpus baseline in CI**, so a grammar change cannot quietly regress the numbers. They are measured
+  by hand today.
+- **The Marketplace package**: icon, description, screenshots, signing, compatibility matrix — §26.1,
+  almost entirely outstanding.
+- **Ten minutes, closing a known hole**: a sandbox check that the synthetic library really does land in
+  the project's search scope. It is the only link in the standard-library chain no automated test covers,
+  and that is recorded rather than hidden.
+
+## Deliberately not planned
+
+- **LFM/DFM awareness and a form designer** (P4). A separate product, not a feature.
+- **The Delphi toolchain** (`dcc32`/`dcc64`). Out of scope by §3.1 and unchanged.
+- **Writing Lazarus project files** (§16.7). Frozen until round-trip tests, a diff preview and backups
+  exist. It is the only place the plugin could damage files it did not create.
+
+## Suggested order
+
+1. Debugger — Linux/GDB, breakpoints through locals.
+2. Conditional compilation in the indices — the correctness debt, in the same cycle.
+3. Optimize Imports, live templates, Code Style page — the contour that gets noticed immediately.
+4. Everything else, in a 2.1.

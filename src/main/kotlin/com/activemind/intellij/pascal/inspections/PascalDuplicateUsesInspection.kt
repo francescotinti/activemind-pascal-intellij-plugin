@@ -50,7 +50,7 @@ class PascalDuplicateUsesInspection : LocalInspectionTool() {
 }
 
 /**
- * Deletes the duplicated item, and the separator that would otherwise be left dangling.
+ * Deletes the item, and the separator that would otherwise be left dangling.
  *
  * Removing the item alone would leave `uses A, , B;` — syntactically broken code produced by a quick fix,
  * which is worse than the warning it resolved (§17.2: a fix must preserve semantics).
@@ -61,12 +61,27 @@ class PascalRemoveUsesItemFix : LocalQuickFix {
 
     override fun applyFix(project: Project, descriptor: ProblemDescriptor) {
         val item = descriptor.psiElement as? PascalUsesItem ?: return
+        PascalUsesRemoval.removeItem(item)
+    }
+}
+
+/** Removing an entry from a `uses` clause, shared by the quick fixes and by Optimize Imports. */
+object PascalUsesRemoval {
+
+    fun removeItem(item: PascalUsesItem) {
+        val clause = PsiTreeUtil.getParentOfType(item, PascalUsesClause::class.java)
 
         // Prefer the comma BEFORE the item: removing the one after would swallow the separator that the
         // following item needs, and the last item in a list has no comma after it at all.
         val separator = previousComma(item) ?: nextComma(item)
         separator?.delete()
         item.delete()
+
+        // A clause that has lost its last item is not an empty clause, it is `uses ;` — which does not
+        // compile. The whole clause goes.
+        if (clause != null && PsiTreeUtil.findChildrenOfType(clause, PascalUsesItem::class.java).isEmpty()) {
+            clause.delete()
+        }
     }
 
     private fun previousComma(item: PsiElement): PsiElement? =

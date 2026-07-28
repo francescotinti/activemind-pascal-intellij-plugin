@@ -107,7 +107,7 @@ object PascalImportedSymbols {
      * the unit itself, `SysUtils` is walked once and stays walked until `SysUtils` changes, which for a
      * file inside a read-only library is never.
      */
-    private fun publicDeclarationsCached(unit: PascalFile): List<PascalNamedElement> =
+    fun publicDeclarationsCached(unit: PascalFile): List<PascalNamedElement> =
         CachedValuesManager.getCachedValue(unit) {
             val included = PascalIncludes.transitiveIncludes(unit)
             // Depend on the fragments too: editing one must be reflected in the unit that includes it.
