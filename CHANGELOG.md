@@ -7,6 +7,16 @@ All notable, user-visible changes to the Object Pascal plugin. Format based on
 Engineering detail — decisions, verified facts and things deliberately left out — lives in
 `docs/STATUS.md`. This file records only what a user of the plugin would notice.
 
+## [1.9.1] — 2026-07-28
+
+### Fixed
+
+- **Sorting the Structure panel no longer swaps the two halves of a unit.** With *Sort by name* on,
+  `implementation` appeared above `interface`, because the sorter is applied to every parent including
+  the file itself and "implementation" precedes "interface" alphabetically. The sections are not two
+  names to be put in order — they are one order, fixed by the language. Everything inside each of them
+  still sorts, and a program's declarations still sort.
+
 ## [1.9.0] — 2026-07-28
 
 ### Added

@@ -1785,35 +1785,36 @@ Gates: 590 tests green; `verifyPlugin` `Compatible`.
 
 ## Next steps
 
-### Reported after 1.9.0, not yet fixed
+### Reported after 1.9.0
 
-**1. Alphabetical sorting reorders the sections themselves.** With *Sort by name* on, `implementation`
-appears above `interface`, because the sorter is applied to every parent including the file, and
-"implementation" precedes "interface" alphabetically. The file's two sections have a logical order that
-is not alphabetical and never changes, so they must keep it whatever the sorter is set to; sorting is
-meant for the declarations *within* each section.
+**1. Alphabetical sorting reordered the sections — fixed in 1.9.1.** With *Sort by name* on,
+`implementation` appeared above `interface`: the sorter is applied to every parent, the file included,
+and "implementation" precedes "interface" alphabetically. The sections are not two names to be ordered;
+they are one order, fixed by the language. They are now keyed on their start offset — zero-padded, since
+the comparison is on strings — which leaves them where the file puts them while everything inside each
+of them still sorts. Verified by mutation: removing the branch fails
+`testSortingNeverReordersTheSections` and nothing else.
 
-Candidate fix, cheapest first: give the section elements an `getAlphaSortKey` that encodes source order
-(`"0"` for interface, `"1"` for implementation) — the key is used only for comparison and never shown,
-so nothing else changes. If that reads as too much of a trick, the alternative is a custom `Sorter` that
-delegates to `ALPHA_SORTER` except when both operands are sections. Either way the regression test
-belongs next to `testInterfaceAndImplementationSortSeparately`, which asserts the complementary property
-and passes today.
+**2. "The implementation section is still unformatted and Reformat Code does not work" — not
+reproducible on 1.9.0.** Investigated before changing anything, and the investigation is the answer:
 
-**2. The implementation section is reported as still unformatted, and Reformat Code as not working.**
-This contradicts what was measured here, so the next session starts by establishing which of the two is
-wrong rather than by changing code:
+- **A second Pascal plugin is installed**: *Pascal Flow* 5.0.0 (`dev.meanmail.pascal`), which registers
+  the same extensions — `.pas`, `.pp`, `.lpr`, `.dpr`, `.dpk`, `.inc` — and supplies its own formatter.
+  Two plugins claiming one extension is a real way for a formatter to appear dead. **It is not the cause
+  here**: `disabled_plugins.txt` has held `dev.meanmail.pascal` since 26 July 22:17, before any of the
+  formatting reports. Worth knowing it is there, and worth checking first in any similar report.
+- The plugin installed under `~/.local/share/JetBrains/IntelliJIdea2026.2/object-pascal-intellij` is
+  **1.9.0, installed 28 July 02:51** — minutes *after* the report was written, and the fix for this went
+  in with 1.7.0.
+- `unit001.pas` on disk is **byte-identical to the version examined yesterday** (mtime 28 July 01:42),
+  its `uses` clause still flush left. It has never been successfully reformatted and saved.
+- Running the current code over that exact file: **0 error elements, the implementation section is
+  present in the PSI, `reformat` changes the text**, and the result is correctly indented.
 
-- confirm the **installed** plugin version (*Settings | Plugins | Installed*). Everything below was fixed
-  in 1.7.0; before it, `default;` made the parser abandon the class body and recovery swallowed the rest
-  of the file, `implementation` included — the section did not exist in the PSI, so nothing there could
-  be indented. Reproduced deliberately: with the pre-1.7.0 grammar the reporter's `unit001.pas` yields
-  5 errors and `PascalImplementationSection` is absent; with 1.7.0 it yields 0 errors and the section
-  formats.
-- get the **exact current file**, since `unit001.pas` as it stands on disk formats correctly under 1.9.0.
-- if the version is current and the file still fails, the next thing to check is whether the file parses
-  clean: the formatter can only indent structure the parser produced, so any construct that fails takes
-  the surrounding section down with it. Dump `PsiErrorElement`s first, as was done for `default;`.
+So the state that produced the report was a build older than 1.7.0, where `default;` made the parser
+abandon the class body and recovery swallowed everything after it, `implementation` included — the
+section did not exist, so nothing in it could be indented. Nothing further to fix without a fresh
+observation on 1.9.1.
 
 ### Standing work
 

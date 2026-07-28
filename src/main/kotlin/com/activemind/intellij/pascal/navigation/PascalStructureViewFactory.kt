@@ -90,10 +90,22 @@ private class PascalStructureElement(private val element: PsiElement) :
      * Without this the platform falls back to the label, so `procedure Add` sorted under *p* and every
      * routine in the file ended up filed under its keyword — an alphabetical order in which nothing is
      * where you would look for it.
+     *
+     * The two halves of a unit are the exception. `interface` and `implementation` are not two names to
+     * be put in order; they are one order, fixed by the language, and sorting them alphabetically puts
+     * the implementation first. Keying them on their position leaves them where the file says they go
+     * while everything inside each of them still sorts.
      */
-    override fun getAlphaSortKey(): String =
-        (element as? com.intellij.psi.PsiNamedElement)?.name
+    override fun getAlphaSortKey(): String {
+        if (element is PascalInterfaceSection || element is PascalImplementationSection) {
+            return sourceOrderKey()
+        }
+        return (element as? com.intellij.psi.PsiNamedElement)?.name
             ?: PascalStructureText.describe(element)
+    }
+
+    /** Zero-padded so it compares as a number would: the sort is a string comparison. */
+    private fun sourceOrderKey(): String = element.textRange.startOffset.toString().padStart(10, '0')
 
     override fun navigate(requestFocus: Boolean) {
         (element as? NavigatablePsiElement)?.navigate(requestFocus)

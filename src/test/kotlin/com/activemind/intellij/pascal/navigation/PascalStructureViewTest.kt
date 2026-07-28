@@ -378,4 +378,47 @@ class PascalStructureViewTest : BasePlatformTestCase() {
             icons["procedure Guard virtual abstract"],
         )
     }
+
+    /**
+     * The file's sections have a logical order, and sorting is not allowed to touch it.
+     *
+     * The sorter is applied to every parent, the file included, and "implementation" precedes
+     * "interface" alphabetically — so turning on *Sort by name* put the two halves of a unit in the
+     * wrong order. Sorting is meant for the declarations *within* each section.
+     */
+    fun testSortingNeverReordersTheSections() {
+        val root = rootOf(
+            """
+            unit U;
+            interface
+            procedure Alpha;
+            implementation
+            procedure Alpha;
+            begin
+            end;
+            end.
+            """.trimIndent()
+        )
+
+        assertEquals(listOf("interface", "implementation"), sortedChildLabels(root))
+    }
+
+    /** The same must hold for a program, whose declarations do sort. */
+    fun testAProgramStillSortsItsDeclarations() {
+        val root = rootOf(
+            """
+            program P;
+            procedure Zulu;
+            begin
+            end;
+            procedure Alpha;
+            begin
+            end;
+            begin
+            end.
+            """.trimIndent()
+        )
+
+        assertEquals(listOf("procedure Alpha", "procedure Zulu"), sortedChildLabels(root))
+    }
 }
