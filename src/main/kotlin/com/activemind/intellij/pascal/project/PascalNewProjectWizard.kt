@@ -89,9 +89,10 @@ class PascalNewProjectWizard : LanguageGeneratorNewProjectWizard {
                 null
             }
 
-            // Before anything else that depends on the project being indexed: without a module there
-            // is no content root, and without a content root nothing is indexed at all.
-            PascalProjectModule.ensureExists(project, root, root.resolve(layout.sourceDirectory))
+            // Requested, not created: at this point the project is still being assembled and the
+            // workspace model cannot yet hold a module. See PascalPendingFile.moduleRequest.
+            PascalPendingFile.getInstance(project).moduleRequest =
+                root to root.resolve(layout.sourceDirectory)
 
             val settings = PascalToolchainSettings.getInstance(project)
             PascalProjectScaffold.configure(settings.state, root, name, layout)

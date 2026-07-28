@@ -23,13 +23,25 @@ class PascalPendingFile {
     @Volatile
     var path: Path? = null
 
+    /**
+     * The module the wizard asked for, if it asked for one.
+     *
+     * Recorded rather than acted on for the same reason as [path], and for a sharper one: creating a
+     * module while `setupProject` runs writes the `.iml` and then fails with
+     * `Cannot find module entity for ModuleId(...)`, because the workspace model has no entity behind
+     * the module bridge yet. The files appear on disk and the module does not exist — which is exactly
+     * what it looks like when nothing works and nothing is reported.
+     */
+    @Volatile
+    var moduleRequest: Pair<Path, Path?>? = null
+
     companion object {
         fun getInstance(project: Project): PascalPendingFile = project.service()
     }
 }
 
 /**
- * Opens the file the new-project wizard generated, once there is somewhere to open it.
+ * Finishes what the new-project wizard could not: creates the module, then opens the generated file.
  *
  * A startup activity rather than `StartupManager.runAfterOpened`, which is marked internal and therefore
  * ruled out by CLAUDE.md §0.6.
@@ -38,6 +50,14 @@ class PascalGeneratedFileOpener : ProjectActivity {
 
     override suspend fun execute(project: Project) {
         val pending = PascalPendingFile.getInstance(project)
+
+        // The module first: everything else in the project is invisible to the IDE until it has a
+        // content root, so this is what decides whether the project that just appeared is usable.
+        pending.moduleRequest?.let { (root, sources) ->
+            pending.moduleRequest = null
+            PascalProjectModule.ensureExists(project, root, sources)
+        }
+
         val path = pending.path ?: return
         pending.path = null
 

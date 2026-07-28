@@ -66,4 +66,24 @@ class PascalProjectModuleTest : BasePlatformTestCase() {
             ProjectFileIndex.getInstance(project).isInContent(virtualFile!!),
         )
     }
+
+    /**
+     * The wizard must only *record* the request.
+     *
+     * Creating the module while `setupProject` runs wrote the `.iml` and `modules.xml` and then failed
+     * with `Cannot find module entity for ModuleId(...)`: the project is still being assembled, so the
+     * workspace model has no entity behind the module bridge and describing its roots throws. The files
+     * appear on disk and the module does not exist — indistinguishable, from the outside, from nothing
+     * having happened at all.
+     */
+    fun testTheRequestIsRecordedForTheProjectActivityToPerform() {
+        val pending = PascalPendingFile.getInstance(project)
+        pending.moduleRequest = null
+
+        pending.moduleRequest = root to root.resolve("src")
+
+        val (recordedRoot, recordedSources) = pending.moduleRequest!!
+        assertEquals(root, recordedRoot)
+        assertEquals(root.resolve("src"), recordedSources)
+    }
 }

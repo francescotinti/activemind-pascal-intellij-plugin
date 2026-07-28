@@ -1900,6 +1900,38 @@ popup after a dot. The only overload that expresses it is deprecated, so it was 
 
 Gates: 615 tests green; `verifyPlugin` `Compatible`.
 
+## The module was written to disk without existing (1.10.3)
+
+1.10.2 was wrong in a way its own tests could not see. Reported as "the module is not created and neither
+is modules.xml"; the filesystem said otherwise — `pascal001.iml` and `.idea/modules.xml` were both there,
+a minute old — and the log said why:
+
+```
+SEVERE - Cannot find module entity for ModuleId(name=pascal001).
+         Bridge: 'Module: 'pascal001''. Store: …workspace.storage…
+  at ModifiableRootModelBridgeImpl.<init>
+  at ModuleRootComponentBridge.getModifiableModelForMultiCommit
+```
+
+`ModuleManager.newModule` during `setupProject` writes the files and hands back a module *bridge*, but
+the project is still being assembled and the workspace model holds no entity behind it. Describing the
+module's roots then throws, so the module never comes alive: the configuration exists on disk and the
+IDE has no module. From the outside that is indistinguishable from nothing having happened — which is
+precisely how it was reported.
+
+The fix is the shape this file already used for a related problem: the wizard **records** the request and
+a `ProjectActivity` performs it once the project is open, exactly as it already defers opening the
+generated file, and for the same underlying reason — `setupProject` runs before the project exists in
+the sense that matters. Creating the module and configuring its roots are also now two transactions
+rather than one nested inside a write action of ours: `updateModel` takes its own, and the entity must be
+committed before its roots can be described.
+
+**Recorded because it will happen again:** the wizard's `setupProject` is not a project. Anything that
+needs the project model — modules, roots, indices — belongs in a `ProjectActivity`; only the filesystem
+and plain settings can be touched from the wizard itself.
+
+Gates: 616 tests green; `verifyPlugin` `Compatible`.
+
 ## Next steps
 
 ### Reported after 1.9.0

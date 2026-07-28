@@ -7,6 +7,17 @@ All notable, user-visible changes to the Object Pascal plugin. Format based on
 Engineering detail — decisions, verified facts and things deliberately left out — lives in
 `docs/STATUS.md`. This file records only what a user of the plugin would notice.
 
+## [1.10.3] — 2026-07-28
+
+### Fixed
+
+- **The module 1.10.2 promised was written to disk but never came alive.** It was created while the
+  wizard was still assembling the project, at which point the IDE's workspace model has nothing behind
+  the module yet: the `.iml` and `modules.xml` appeared, configuring the module's roots failed with
+  `Cannot find module entity`, and the project ended up exactly as before — which from the outside looks
+  like nothing happened at all. The wizard now records the request and creates the module once the
+  project is open, the same way it already waits to open the generated file.
+
 ## [1.10.2] — 2026-07-28
 
 ### Fixed
