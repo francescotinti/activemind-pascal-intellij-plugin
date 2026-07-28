@@ -7,6 +7,20 @@ All notable, user-visible changes to the Object Pascal plugin. Format based on
 Engineering detail — decisions, verified facts and things deliberately left out — lives in
 `docs/STATUS.md`. This file records only what a user of the plugin would notice.
 
+## [1.8.0] — 2026-07-28
+
+### Added
+
+- **The Structure panel now says what it is looking at.** A type is labelled with its kind —
+  `TCliente (record)`, `TArchivio (class)`, and `object` or `interface` where that is what was written.
+  A field shows its type (`Id: Integer`), a property its signature without the accessors, and a method
+  the directives that change what it is: `procedure Describe override`,
+  `procedure Guard virtual abstract`.
+- **Members are grouped under the visibility sections their author wrote** — `private`, `strict
+  protected`, `public`, `published` — and clicking a heading goes to the keyword. A type with no
+  sections gets none invented for it: the default visibility depends on the mode and on `{$M+}`, so a
+  heading there would sometimes be a lie about the code.
+
 ## [1.7.0] — 2026-07-28
 
 ### Fixed

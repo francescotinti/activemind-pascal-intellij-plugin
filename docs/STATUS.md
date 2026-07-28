@@ -1733,6 +1733,30 @@ calls in object-oriented Pascal.
 
 Gates: 581 tests green; corpus 7 595 files, 43.46% clean, 18 959 error elements, 0 exceptions.
 
+## The Structure panel, in detail (1.8.0)
+
+Asked for after 1.7.0 made the panel show the right *shape*: say what kind of type it is, show a field's
+type, distinguish a procedure from a function from a constructor, show `override`, and group by
+visibility.
+
+Grouping was the only decision worth putting to the project owner, because it changes the tree's shape
+rather than its labels: sections as nodes, or visibility as a badge on each member as IntelliJ does for
+Java. Sections as nodes was chosen — the division is one the author made, and the panel exists to show
+the shape of the code.
+
+One rule follows from that and is worth recording: **a type with no visibility sections gets no groups
+invented for it.** Members written before any section take the compiler's default visibility, which
+depends on the mode and on `{$M+}`; labelling them `public` would be asserting something the source does
+not say. They are listed directly under the type instead.
+
+`strict private` is two markers to the parser and one section to a reader, so the two are merged into one
+heading. The kind of a type is read from the tree rather than the PSI class, since `classKind` is a single
+rule covering `class`, `object` and `interface` — a `PascalClassType` is as likely to be an interface.
+Directives are filtered to the ones that change what a method *is*; a calling convention would only bury
+the name.
+
+Gates: 586 tests green; `verifyPlugin` `Compatible`.
+
 ## Next steps
 
 - **Milestone 4, remaining stages**: declaration and member stubs plus their indices, then
