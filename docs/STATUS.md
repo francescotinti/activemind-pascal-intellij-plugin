@@ -1785,5 +1785,37 @@ Gates: 590 tests green; `verifyPlugin` `Compatible`.
 
 ## Next steps
 
+### Reported after 1.9.0, not yet fixed
+
+**1. Alphabetical sorting reorders the sections themselves.** With *Sort by name* on, `implementation`
+appears above `interface`, because the sorter is applied to every parent including the file, and
+"implementation" precedes "interface" alphabetically. The file's two sections have a logical order that
+is not alphabetical and never changes, so they must keep it whatever the sorter is set to; sorting is
+meant for the declarations *within* each section.
+
+Candidate fix, cheapest first: give the section elements an `getAlphaSortKey` that encodes source order
+(`"0"` for interface, `"1"` for implementation) — the key is used only for comparison and never shown,
+so nothing else changes. If that reads as too much of a trick, the alternative is a custom `Sorter` that
+delegates to `ALPHA_SORTER` except when both operands are sections. Either way the regression test
+belongs next to `testInterfaceAndImplementationSortSeparately`, which asserts the complementary property
+and passes today.
+
+**2. The implementation section is reported as still unformatted, and Reformat Code as not working.**
+This contradicts what was measured here, so the next session starts by establishing which of the two is
+wrong rather than by changing code:
+
+- confirm the **installed** plugin version (*Settings | Plugins | Installed*). Everything below was fixed
+  in 1.7.0; before it, `default;` made the parser abandon the class body and recovery swallowed the rest
+  of the file, `implementation` included — the section did not exist in the PSI, so nothing there could
+  be indented. Reproduced deliberately: with the pre-1.7.0 grammar the reporter's `unit001.pas` yields
+  5 errors and `PascalImplementationSection` is absent; with 1.7.0 it yields 0 errors and the section
+  formats.
+- get the **exact current file**, since `unit001.pas` as it stands on disk formats correctly under 1.9.0.
+- if the version is current and the file still fails, the next thing to check is whether the file parses
+  clean: the formatter can only indent structure the parser produced, so any construct that fails takes
+  the surrounding section down with it. Dump `PsiErrorElement`s first, as was done for `default;`.
+
+### Standing work
+
 - **Milestone 4, remaining stages**: declaration and member stubs plus their indices, then
   `PascalImportedSymbols` — still the hot path, walking the full PSI of every used unit on every miss.
