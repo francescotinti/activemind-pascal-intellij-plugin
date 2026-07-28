@@ -10,6 +10,7 @@ import com.activemind.intellij.pascal.lang.PascalFileType
 import com.activemind.intellij.pascal.psi.PascalFile
 import com.activemind.intellij.pascal.psi.PascalInterfaceSection
 import com.activemind.intellij.pascal.psi.PascalUnitHeader
+import com.activemind.intellij.pascal.resolve.PascalIncludes
 import com.activemind.intellij.pascal.psi.PascalUsesClause
 import com.activemind.intellij.pascal.util.toPascalKey
 import com.intellij.codeInspection.LocalQuickFix
@@ -71,13 +72,42 @@ object PascalUnitProvider {
      */
     fun declaringUnitName(declaration: PsiElement): String? {
         val file = declaration.containingFile as? PascalFile ?: return null
-        PsiTreeUtil.findChildOfType(file, PascalUnitHeader::class.java)?.let { return it.name }
-
-        // No header: an include fragment. Which unit exports it is decided by whoever includes it —
-        // most of the RTL's public interface is written this way (§20.5).
-        val unit = com.activemind.intellij.pascal.resolve.PascalIncludes.declaringUnit(file) ?: return null
-        return PsiTreeUtil.findChildOfType(unit, PascalUnitHeader::class.java)?.name
+        val owner = if (isFragment(file)) PascalIncludes.declaringUnit(file) ?: return null else file
+        return unitNameOf(owner)
     }
+
+    /**
+     * The unit's name, read from its stub rather than by parsing it.
+     *
+     * The obvious implementation — find the `unit` header in the PSI — loads the file's whole AST, and
+     * this runs once per candidate offered by library completion. Against the RTL that meant parsing
+     * files of a quarter of a megabyte while the user typed. Worse, forcing the AST is what surfaced a
+     * stale stub tree as `Stub count doesn't match stubbed node length`, thrown from inside a completion
+     * contributor, which took the entire completion session with it.
+     *
+     * A keyed stub lookup answers the same question without a parse. It is keyed on the file name
+     * because that is what Free Pascal resolves units by, and the declared name is then read from the
+     * stub, so the casing shown is the one the author wrote. A unit whose header disagrees with its file
+     * name — legal only for a namespaced unit — falls back to the file name, which is still what a
+     * `uses` clause has to say.
+     */
+    private fun unitNameOf(file: PascalFile): String? {
+        val virtualFile = file.viewProvider.virtualFile ?: return null
+        val fileName = virtualFile.nameWithoutExtension
+        if (DumbService.isDumb(file.project)) return fileName
+
+        return StubIndex.getElements(
+            PascalUnitIndex.KEY,
+            fileName.toPascalKey(),
+            file.project,
+            GlobalSearchScope.fileScope(file.project, virtualFile),
+            PascalUnitHeader::class.java,
+        ).firstOrNull()?.name ?: fileName
+    }
+
+    /** A fragment is an include: it declares no unit of its own, so its owner is whoever includes it. */
+    private fun isFragment(file: PascalFile): Boolean =
+        file.viewProvider.virtualFile?.extension.equals("inc", ignoreCase = true)
 
     private fun importedUnitKeys(file: PascalFile): Set<String> =
         PsiTreeUtil.findChildrenOfType(file, PascalUsesClause::class.java)

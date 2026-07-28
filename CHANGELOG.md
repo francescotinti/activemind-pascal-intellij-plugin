@@ -7,6 +7,21 @@ All notable, user-visible changes to the Object Pascal plugin. Format based on
 Engineering detail — decisions, verified facts and things deliberately left out — lives in
 `docs/STATUS.md`. This file records only what a user of the plugin would notice.
 
+## [1.10.1] — 2026-07-28
+
+### Fixed
+
+- **Code completion could die outright, leaving an empty popup with no explanation.** The stub index on
+  disk had been built by an older grammar: 1.6.0 and 1.7.0 changed how some constructs parse without the
+  stub version moving, so the stored trees no longer matched what the parser produced. Touching an
+  affected library file — `pparser.pp` in the reported case — threw
+  `Stub count doesn't match stubbed node length` from inside a completion contributor and took the whole
+  session with it. Most visibly this made member completion look confined to the unit declaring the
+  type. **The index rebuilds itself once on first start after this update.**
+- **Completion no longer parses whole library files to read their names.** Working out which unit a
+  candidate came from loaded the file's syntax tree — a quarter of a megabyte, once per candidate, while
+  you type. It now comes from the index, with the unit's own spelling preserved.
+
 ## [1.10.0] — 2026-07-28
 
 ### Added

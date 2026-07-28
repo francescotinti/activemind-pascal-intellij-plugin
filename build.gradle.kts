@@ -116,6 +116,11 @@ tasks {
 
     test {
         useJUnit()
+        // The grammar is an input, so a change to it alone still re-runs the suite. Without this the
+        // one test that guards against a grammar change outrunning the stub version — the failure that
+        // silently corrupts every persisted stub tree — is reported UP-TO-DATE and never runs.
+        inputs.file("src/main/grammar/Pascal.bnf")
+            .withPathSensitivity(org.gradle.api.tasks.PathSensitivity.RELATIVE)
         // The fpc integration tests opt IN through this variable, so the ordinary suite never depends on
         // a compiler being installed (CLAUDE.md §22.4).
         System.getenv("FPC_EXECUTABLE")?.let { environment("FPC_EXECUTABLE", it) }

@@ -60,10 +60,21 @@ import com.intellij.psi.stubs.StubSerializingElementFactory
 class PascalStubDefinition : LanguageStubDefinition {
 
     /**
-     * Increment on ANY change to what is serialized or indexed — the field set, the key set, the
-     * order. A stale index that is silently accepted resolves names to the wrong files.
+     * Increment on ANY change to what is serialized or indexed — **and on any change to the grammar.**
+     *
+     * The grammar clause is the one that was learned the hard way. A stub tree records which AST nodes
+     * carried stubs; change a rule and the same text parses into a different shape, so a stub tree built
+     * by the old grammar no longer lines up with the new parse. The platform then throws
+     * `Stub count (N) doesn't match stubbed node length (M)` from deep inside `loadTreeElement`, names
+     * this plugin as the one to blame, and — because it surfaces while a completion contributor is
+     * running — takes the whole completion session down with it. The user sees an empty popup and no
+     * reason for it.
+     *
+     * Version 7 exists because 1.6.0 and 1.7.0 changed `exceptPart`, `propertyDecl` and `classBody`
+     * while this number stayed at 6. `PascalStubVersionTest` now fails whenever `Pascal.bnf` changes
+     * without this being touched, so the lesson does not have to be learned twice.
      */
-    override val stubVersion: Int get() = 6
+    override val stubVersion: Int get() = 7
 
     override val builder: StubBuilder get() = PascalStubBuilder()
 }

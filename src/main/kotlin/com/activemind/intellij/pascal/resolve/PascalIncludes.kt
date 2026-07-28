@@ -111,14 +111,17 @@ object PascalIncludes {
     fun declaringUnit(file: PsiFile): PascalFile? {
         var current: PsiFile = file
         repeat(MAX_DEPTH) {
-            if (unitHeaderOf(current) != null) return current as? PascalFile
+            // By extension, not by looking for a `unit` header: finding the header means loading the
+            // file's AST, and this walk runs while the user is typing. `.inc` is what a fragment is
+            // called, and it is the distinction the walk actually needs.
+            if (!isFragment(current)) return current as? PascalFile
             current = includerOf(current) ?: return null
         }
         return null
     }
 
-    private fun unitHeaderOf(file: PsiFile): PascalUnitHeader? =
-        PsiTreeUtil.findChildOfType(file, PascalUnitHeader::class.java)
+    private fun isFragment(file: PsiFile): Boolean =
+        file.viewProvider.virtualFile?.extension.equals("inc", ignoreCase = true)
 
     /** Any file whose include directives name [file]. */
     private fun includerOf(file: PsiFile): PsiFile? {

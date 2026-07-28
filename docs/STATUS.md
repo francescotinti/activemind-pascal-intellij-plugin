@@ -1818,6 +1818,49 @@ language now sets its own default.
 
 Gates: 608 tests green; `verifyPlugin` `Compatible`.
 
+## A stale stub index, reported as broken member completion (1.10.1)
+
+Reported as "member completion for classes and records only works inside the unit that declares them",
+with a reproduction. The reproduction did not reproduce: a fixture shaped like it passed, and so did a
+test built from the reporter's own `unit003.pas`, `unit001.pas`, `unit002.pas` and `pascal001.lpr` —
+`[Id, OptionValue, RecordName]`, exactly what was said to be missing. So the difference was
+environmental, and the machine had the evidence:
+
+```
+java.lang.AssertionError: Stub count (77) doesn't match stubbed node length (248)
+com.intellij.psi.stubs.UpToDateStubIndexMismatch: PSI and index do not match
+  file:///usr/share/fpcsrc/packages/fcl-passrc/src/pparser.pp
+  Plugin to blame: Object Pascal version: 1.10.0
+```
+
+**The stub version had not moved with the grammar.** A stub tree records which AST nodes carried stubs.
+1.6.0 and 1.7.0 changed `exceptPart`, `propertyDecl` and `classBody`, so the same text now parses into a
+different shape while `stubVersion` stayed at 6 — the persisted trees were accepted as current and then
+failed to line up. Because the failure surfaces inside a completion contributor, the platform aborts the
+whole completion session: an empty popup, no message, and a symptom that points at whatever the user
+happened to be completing rather than at the index.
+
+Two fixes, and a guard so it cannot recur:
+
+- `stubVersion` is 7, which discards the stale index on first start.
+- **`PascalStubVersionTest` fingerprints `Pascal.bnf`** and fails when it changes without the version
+  moving. Nothing in the build could have noticed before: the grammar and the stub version have no
+  compile-time relationship, and this test is that relationship. `Pascal.bnf` is declared an input of the
+  `test` task, because otherwise a grammar-only change reports UP-TO-DATE and the guard never runs —
+  verified by mutating the grammar and watching the test fail, then pass again.
+- The same stack showed `PascalUnitProvider.declaringUnitName` loading a library file's whole AST to
+  read its unit name, once per completion candidate. It now answers from a keyed stub lookup, which both
+  removes a quarter-megabyte parse from the typing path and stops forcing the AST that surfaced the
+  mismatch. The declared spelling is preserved because the name still comes from the stub, not from the
+  file name — asserted by the existing test that expects `TextKit` from `textkit.pas`.
+
+**Not pinned down, and said plainly:** exactly which query in the member-completion path first touched an
+affected file. The mechanism is general — any completion that reaches a library file with a stale stub
+dies the same way — and both fixes address it at the source, so the precise entry point was not worth
+more session time than the fix.
+
+Gates: 613 tests green; `verifyPlugin` `Compatible`.
+
 ## Next steps
 
 ### Reported after 1.9.0
