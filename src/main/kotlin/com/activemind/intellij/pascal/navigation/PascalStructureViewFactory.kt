@@ -26,7 +26,9 @@ import com.intellij.ide.structureView.StructureViewTreeElement
 import com.intellij.ide.structureView.TextEditorBasedStructureViewModel
 import com.intellij.ide.structureView.TreeBasedStructureViewBuilder
 import com.intellij.ide.util.treeView.smartTree.Sorter
+import com.intellij.ide.util.treeView.smartTree.SortableTreeElement
 import com.intellij.lang.PsiStructureViewFactory
+import com.intellij.icons.AllIcons
 import com.intellij.navigation.ItemPresentation
 import com.intellij.openapi.editor.Editor
 import com.intellij.psi.NavigatablePsiElement
@@ -49,7 +51,12 @@ private class PascalStructureViewModel(psiFile: PsiFile) :
 
     override fun getRoot(): StructureViewTreeElement = PascalStructureElement(psiFile)
 
-    /** Source order plus alphabetical; visibility sorting waits for semantics (CLAUDE.md §10.6). */
+    /**
+     * Source order and alphabetical (CLAUDE.md §10.6).
+     *
+     * Alphabetical sorts within each parent, which is what makes `interface` and `implementation` sort
+     * separately without any work: they are separate nodes, and no comparison ever crosses them.
+     */
     override fun getSorters(): Array<Sorter> = arrayOf(Sorter.ALPHA_SORTER)
 
     override fun getSuitableClasses(): Array<Class<*>> = arrayOf(
@@ -72,9 +79,21 @@ private class PascalStructureViewModel(psiFile: PsiFile) :
  * because that division is a decision its author made and the panel is there to show the shape of the
  * code. A type with no sections gets no groups invented for it.
  */
-private class PascalStructureElement(private val element: PsiElement) : StructureViewTreeElement {
+private class PascalStructureElement(private val element: PsiElement) :
+    StructureViewTreeElement, SortableTreeElement {
 
     override fun getValue(): Any = element
+
+    /**
+     * The name, which is what alphabetical order should be about.
+     *
+     * Without this the platform falls back to the label, so `procedure Add` sorted under *p* and every
+     * routine in the file ended up filed under its keyword — an alphabetical order in which nothing is
+     * where you would look for it.
+     */
+    override fun getAlphaSortKey(): String =
+        (element as? com.intellij.psi.PsiNamedElement)?.name
+            ?: PascalStructureText.describe(element)
 
     override fun navigate(requestFocus: Boolean) {
         (element as? NavigatablePsiElement)?.navigate(requestFocus)
@@ -88,7 +107,7 @@ private class PascalStructureElement(private val element: PsiElement) : Structur
     override fun getPresentation(): ItemPresentation = object : ItemPresentation {
         override fun getPresentableText(): String = PascalStructureText.describe(element)
         override fun getLocationString(): String? = null
-        override fun getIcon(unused: Boolean): Icon? = null
+        override fun getIcon(unused: Boolean): Icon = PascalStructureIcons.forDeclaration(element)
     }
 
     override fun getChildren(): Array<StructureViewTreeElement> {
@@ -159,9 +178,11 @@ private class PascalStructureElement(private val element: PsiElement) : Structur
 private class PascalVisibilityGroup(
     private val marker: PsiElement,
     private val members: List<PsiElement>,
-) : StructureViewTreeElement {
+) : StructureViewTreeElement, SortableTreeElement {
 
     override fun getValue(): Any = marker
+
+    override fun getAlphaSortKey(): String = label()
 
     override fun navigate(requestFocus: Boolean) {
         (marker as? NavigatablePsiElement)?.navigate(requestFocus)
@@ -175,7 +196,7 @@ private class PascalVisibilityGroup(
     override fun getPresentation(): ItemPresentation = object : ItemPresentation {
         override fun getPresentableText(): String = label()
         override fun getLocationString(): String? = null
-        override fun getIcon(unused: Boolean): Icon? = null
+        override fun getIcon(unused: Boolean): Icon = PascalStructureIcons.forVisibility(label())
     }
 
     /** `strict private` reads as one section, and the marker held is the `strict`. */
@@ -293,3 +314,60 @@ private fun PsiElement.isStructural(): Boolean =
     this is PascalRoutineDecl || this is PascalTypeDecl || this is PascalConstDecl ||
         this is PascalVarDecl || this is PascalFieldDecl || this is PascalPropertyDecl ||
         this is PascalInterfaceSection || this is PascalImplementationSection
+
+/**
+ * The platform's own node icons (CLAUDE.md §24.5).
+ *
+ * Reusing `AllIcons.Nodes` rather than drawing new ones is not laziness: a reader who knows any other
+ * JetBrains IDE already knows what a class, a field and a method look like, and an icon set of our own
+ * would make the panel look like a different product. They also follow the user's theme for free.
+ */
+internal object PascalStructureIcons {
+
+    fun forDeclaration(element: PsiElement): Icon = when (element) {
+        is PascalFile -> com.activemind.intellij.pascal.lang.PascalIcons.FILE
+        is PascalInterfaceSection, is PascalImplementationSection -> AllIcons.Nodes.Package
+        is PascalTypeDecl -> forType(element)
+        is PascalRoutineDecl -> forRoutine(element)
+        is PascalFieldDecl -> AllIcons.Nodes.Field
+        is PascalPropertyDecl -> AllIcons.Nodes.Property
+        is PascalConstDecl -> AllIcons.Nodes.Constant
+        is PascalVarDecl -> AllIcons.Nodes.Variable
+        else -> AllIcons.Nodes.Type
+    }
+
+    /** A type looks like what it declares — a record like a record, an interface like an interface. */
+    private fun forType(declaration: PascalTypeDecl): Icon {
+        val body = PsiTreeUtil
+            .findChildOfAnyType(declaration, PascalClassType::class.java, PascalRecordType::class.java)
+            ?: return AllIcons.Nodes.Type
+        if (body is PascalRecordType) return AllIcons.Nodes.Record
+
+        val kind = body.node.getChildren(null).firstOrNull {
+            it.elementType == PascalTypes.INTERFACE || it.elementType == PascalTypes.OBJECT
+        }
+        return if (kind?.elementType == PascalTypes.INTERFACE) AllIcons.Nodes.Interface else AllIcons.Nodes.Class
+    }
+
+    /**
+     * A method inside a type is a method; a routine at unit level is a function.
+     *
+     * The distinction is the one Java's own tree draws, and it is the useful one: it separates what
+     * belongs to a type from what the unit exports. An `abstract` method gets the icon that says so.
+     */
+    private fun forRoutine(routine: PascalRoutineDecl): Icon {
+        val isAbstract = PsiTreeUtil.findChildrenOfType(routine, PascalRoutineDirective::class.java)
+            .any { it.firstChild?.text?.toPascalKey() == "abstract" }
+        if (isAbstract) return AllIcons.Nodes.AbstractMethod
+
+        val insideType = PsiTreeUtil.getParentOfType(routine, PascalClassType::class.java, PascalRecordType::class.java) != null
+        return if (insideType) AllIcons.Nodes.Method else AllIcons.Nodes.Function
+    }
+
+    /** The same three badges Java uses for visibility, so they need no explaining. */
+    fun forVisibility(label: String): Icon = when {
+        label.contains("private") -> AllIcons.Nodes.C_private
+        label.contains("protected") -> AllIcons.Nodes.C_protected
+        else -> AllIcons.Nodes.C_public
+    }
+}

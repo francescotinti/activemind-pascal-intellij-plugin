@@ -7,6 +7,23 @@ All notable, user-visible changes to the Object Pascal plugin. Format based on
 Engineering detail — decisions, verified facts and things deliberately left out — lives in
 `docs/STATUS.md`. This file records only what a user of the plugin would notice.
 
+## [1.9.0] — 2026-07-28
+
+### Added
+
+- **Icons in the Structure panel**, taken from the platform's own set: a class looks like a class, a
+  record like a record, an interface like an interface, and fields, properties, variables and constants
+  each like themselves. A routine declared inside a type gets the method icon and one declared at unit
+  level the function icon — the distinction Java's own tree draws — and an `abstract` method is marked
+  as one. The visibility sections carry the same three badges Java uses.
+
+### Fixed
+
+- **Sorting alphabetically now sorts by name.** It sorted by the whole label, and every label starts
+  with its keyword, so `procedure Add` was filed under *p*: an alphabetical order in which every routine
+  in the file sat under the same letter. `interface` and `implementation` sort independently of each
+  other, since no comparison ever crosses between them.
+
 ## [1.8.0] — 2026-07-28
 
 ### Added

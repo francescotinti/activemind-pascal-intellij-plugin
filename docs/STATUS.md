@@ -1757,6 +1757,32 @@ the name.
 
 Gates: 586 tests green; `verifyPlugin` `Compatible`.
 
+## Sorting and icons in the Structure panel (1.9.0)
+
+Asked for as two additions; one turned out to be a defect. The alphabetical sorter had been offered
+since Milestone 3 and did sort — by the whole label. Every label in this tree begins with its keyword,
+so `procedure Add` filed under *p* and an alphabetical tree put every routine in the file under the same
+letter. The platform falls back to the label when an element supplies no sort key; supplying one
+(`SortableTreeElement.getAlphaSortKey`, the declaration's name) is the fix.
+
+Sorting `interface` and `implementation` separately needed no work at all: they are separate parent
+nodes, and the platform sorts within a parent, so no comparison ever crosses between them. The test says
+so explicitly rather than leaving it to be inferred.
+
+**The first version of that test passed against the bug**, which is worth recording because it is the
+second time in this project a green test proved nothing. The fixture was `procedure Zulu`,
+`function Alpha`, `procedure Mike`: sorted by label that is *function Alpha, procedure Mike, procedure
+Zulu* — the same order as by name, by coincidence. Replaced with `procedure Alpha` and `function Zulu`,
+where the two orders disagree, and verified by mutation in both directions.
+
+Icons come from `AllIcons.Nodes` rather than a set of our own: a reader who knows any JetBrains IDE
+already knows them, they follow the user's theme, and an original set would make the panel look like a
+different product. A routine inside a type gets the method icon and one at unit level the function icon
+— the distinction Java's tree draws, and the useful one, since it separates what belongs to a type from
+what the unit exports.
+
+Gates: 590 tests green; `verifyPlugin` `Compatible`.
+
 ## Next steps
 
 - **Milestone 4, remaining stages**: declaration and member stubs plus their indices, then

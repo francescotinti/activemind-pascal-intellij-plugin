@@ -234,4 +234,148 @@ class PascalStructureViewTest : BasePlatformTestCase() {
             tree.lines().none { it.trim() == "public" || it.trim() == "private" })
         assertTrue("the members are still listed:\n$tree", tree.contains("A: Integer"))
     }
+
+    private fun sortedChildLabels(tree: StructureViewTreeElement): List<String> {
+        val comparator = com.intellij.ide.util.treeView.smartTree.Sorter.ALPHA_SORTER.comparator
+        return tree.children
+            .sortedWith { a, b -> comparator.compare(a, b) }
+            .map { (it as StructureViewTreeElement).presentation.presentableText.orEmpty() }
+    }
+
+    private fun rootOf(text: String): StructureViewTreeElement {
+        val file = myFixture.configureByText("u.pas", text)
+        val builder = PascalStructureViewFactory().getStructureViewBuilder(file)
+        val model = (builder as com.intellij.ide.structureView.TreeBasedStructureViewBuilder)
+            .createStructureViewModel(null)
+        return model.root
+    }
+
+    /**
+     * Alphabetical means by name.
+     *
+     * The platform falls back to the label when an element does not supply a sort key, and every label
+     * here starts with a keyword — so `procedure Add` sorted under *p*, and an alphabetical tree put
+     * every routine in the file under the same letter.
+     */
+    fun testAlphabeticalSortingUsesTheNameAndNotTheKeyword() {
+        val root = rootOf(
+            """
+            unit U;
+            interface
+            procedure Alpha;
+            function Zulu: Integer;
+            implementation
+            end.
+            """.trimIndent()
+        )
+
+        val interfaceSection = root.children
+            .map { it as StructureViewTreeElement }
+            .first { it.presentation.presentableText == "interface" }
+
+        // The discriminating case: by label `function Zulu` would come first, because the label starts
+        // with the keyword. By name it comes second, which is the order a reader is looking for.
+        assertEquals(listOf("procedure Alpha", "function Zulu: Integer"),
+            sortedChildLabels(interfaceSection))
+    }
+
+    /** Each section sorts on its own, because no comparison ever crosses between two parents. */
+    fun testInterfaceAndImplementationSortSeparately() {
+        val root = rootOf(
+            """
+            unit U;
+            interface
+            procedure Zulu;
+            procedure Alpha;
+            implementation
+            procedure Zulu;
+            begin
+            end;
+            procedure Alpha;
+            begin
+            end;
+            end.
+            """.trimIndent()
+        )
+
+        val sections = root.children.map { it as StructureViewTreeElement }
+        val interfaceSection = sections.first { it.presentation.presentableText == "interface" }
+        val implementation = sections.first { it.presentation.presentableText == "implementation" }
+
+        assertEquals(listOf("procedure Alpha", "procedure Zulu"), sortedChildLabels(interfaceSection))
+        assertEquals(listOf("procedure Alpha", "procedure Zulu"), sortedChildLabels(implementation))
+    }
+
+    /** The icons come from the platform, so a reader of any JetBrains IDE already knows them. */
+    fun testEachKindOfDeclarationHasItsOwnIcon() {
+        val root = rootOf(
+            """
+            unit U;
+            interface
+            type
+              TThing = class
+                FValue: Integer;
+                property Value: Integer read FValue;
+                procedure Run;
+              end;
+              TPoint = record
+                X: Integer;
+              end;
+              IShape = interface
+              end;
+            var
+              Total: Integer;
+            const
+              Limit = 10;
+            function Compute: Integer;
+            implementation
+            end.
+            """.trimIndent()
+        )
+
+        val icons = mutableMapOf<String, javax.swing.Icon?>()
+        fun walk(element: StructureViewTreeElement) {
+            icons[element.presentation.presentableText.orEmpty()] = element.presentation.getIcon(false)
+            element.children.forEach { walk(it as StructureViewTreeElement) }
+        }
+        walk(root)
+
+        assertEquals(com.intellij.icons.AllIcons.Nodes.Class, icons["TThing (class)"])
+        assertEquals(com.intellij.icons.AllIcons.Nodes.Record, icons["TPoint (record)"])
+        assertEquals(com.intellij.icons.AllIcons.Nodes.Interface, icons["IShape (interface)"])
+        assertEquals(com.intellij.icons.AllIcons.Nodes.Field, icons["FValue: Integer"])
+        assertEquals(com.intellij.icons.AllIcons.Nodes.Property, icons["property Value: Integer"])
+        assertEquals(com.intellij.icons.AllIcons.Nodes.Method, icons["procedure Run"])
+        assertEquals(com.intellij.icons.AllIcons.Nodes.Variable, icons["Total: Integer"])
+        assertEquals(com.intellij.icons.AllIcons.Nodes.Constant, icons["Limit"])
+        // A routine at unit level is not a method: it belongs to the unit, not to a type.
+        assertEquals(com.intellij.icons.AllIcons.Nodes.Function, icons["function Compute: Integer"])
+    }
+
+    fun testAnAbstractMethodIsMarkedAsOne() {
+        val root = rootOf(
+            """
+            unit U;
+            interface
+            type
+              TThing = class
+                procedure Guard; virtual; abstract;
+              end;
+            implementation
+            end.
+            """.trimIndent()
+        )
+
+        val icons = mutableMapOf<String, javax.swing.Icon?>()
+        fun walk(element: StructureViewTreeElement) {
+            icons[element.presentation.presentableText.orEmpty()] = element.presentation.getIcon(false)
+            element.children.forEach { walk(it as StructureViewTreeElement) }
+        }
+        walk(root)
+
+        assertEquals(
+            com.intellij.icons.AllIcons.Nodes.AbstractMethod,
+            icons["procedure Guard virtual abstract"],
+        )
+    }
 }
