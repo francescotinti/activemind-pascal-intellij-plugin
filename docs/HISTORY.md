@@ -2674,3 +2674,30 @@ correttamente. Quello che non accadeva era il **ridisegno**, che richiede un `Di
 l'unico giudice è l'IDE, e va guardato prima di dire che una funzione è pronta.
 
 Gate: 788 test, 0 failures; `verifyPlugin` `Compatible` su entrambe le build.
+
+---
+
+## 1.15.3 — il suggerimento del nome di unit si congelava al secondo carattere
+
+Segnalazione: scrivendo `TClienteStrano` nella finestra *New Derived Class*, il nome di unit proposto
+era `UC`.
+
+**La causa è un classico di Swing e l'avevo preso in pieno.** `JTextField.setText` emette prima un
+evento di **rimozione** (testo vuoto) e poi uno di inserimento. Il listener del campo *unit name*
+leggeva quel vuoto come "l'utente ha svuotato il campo a mano" e smetteva di seguire il nome della
+classe. `TC` → `UC`, e da lì immobile. `suggestUnitName` era corretto; sbagliata era l'interazione fra
+i due listener.
+
+La correzione è una guardia che racchiude la scrittura programmatica, e **vive in un oggetto a sé**,
+`PascalUnitNameSuggestion`, non nel dialogo: un `DialogWrapper` non si costruisce in un light test —
+verificato con uno spike, `contentPane` è nullo finché la finestra non viene creata — quindi logica
+lasciata nel dialogo è logica che spedisco non testata. Il dialogo è ora un guscio.
+
+I sette test guidano il modello **come fa il dialogo, evento di rimozione spurio compreso**: un modello
+esercitato con soli eventi puliti sarebbe passato mentre il dialogo era rotto, che è esattamente
+l'errore da non rifare. Togliendo la guardia ne cadono quattro, incluso quello che riproduce `UC`.
+
+Gate: 795 test, 0 failures; `verifyPlugin` `Compatible` su entrambe le build.
+
+**Confermato dall'uso:** *Collapse All* ed *Expand All* nel diagramma ora funzionano (correzione 1.15.2
+verificata nell'IDE, non solo dai test).

@@ -25,8 +25,7 @@ internal class PascalNewClassDialog(
 ) : DialogWrapper(project) {
 
     private var className: String = ""
-    private var unitName: String = ""
-    private var unitNameEdited: Boolean = false
+    private val suggestion = PascalUnitNameSuggestion()
 
     private lateinit var unitField: JBTextField
     private val status = JBLabel(" ")
@@ -38,7 +37,8 @@ internal class PascalNewClassDialog(
         refresh()
     }
 
-    fun request(): PascalNewClassRequest = PascalNewClassRequest(className.trim(), unitName.trim())
+    fun request(): PascalNewClassRequest =
+        PascalNewClassRequest(className.trim(), suggestion.unitName.trim())
 
     override fun createCenterPanel(): JComponent = panel {
         row(PascalBundle.message("generate.newClass.className")) {
@@ -47,13 +47,12 @@ internal class PascalNewClassDialog(
                 .applyToComponent {
                     onEveryKeystroke {
                         className = text
-                        if (!unitNameEdited) {
-                            val suggested = className.trim().takeIf { it.isNotEmpty() }
-                                ?.let { PascalNewClass.suggestUnitName(it) }
-                                .orEmpty()
-                            unitName = suggested
-                            // Set without marking the field as edited by hand.
-                            if (unitField.text != suggested) unitField.text = suggested
+                        // `applying` is what keeps setText's own remove/insert events from being read
+                        // as the user taking the field over — see PascalUnitNameSuggestion.
+                        suggestion.classNameChanged(className)?.let { suggested ->
+                            if (unitField.text != suggested) {
+                                suggestion.applying { unitField.text = suggested }
+                            }
                         }
                     }
                 }
@@ -62,10 +61,7 @@ internal class PascalNewClassDialog(
             unitField = textField()
                 .align(AlignX.FILL)
                 .applyToComponent {
-                    onEveryKeystroke {
-                        if (text != unitName) unitNameEdited = true
-                        unitName = text
-                    }
+                    onEveryKeystroke { suggestion.unitNameChanged(text) }
                 }
                 .component
         }
@@ -86,7 +82,7 @@ internal class PascalNewClassDialog(
 
     private fun refresh() {
         val name = className.trim()
-        val unit = unitName.trim()
+        val unit = suggestion.unitName.trim()
         val ready = PascalIdentifiers.isValidIdentifier(name) && PascalIdentifiers.isValidIdentifier(unit)
 
         status.text = if (ready) {

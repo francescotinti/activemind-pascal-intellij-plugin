@@ -7,6 +7,16 @@ All notable, user-visible changes to the Object Pascal plugin. Format based on
 Engineering detail — decisions, verified facts and things deliberately left out — lives in
 `docs/HISTORY.md`. This file records only what a user of the plugin would notice.
 
+## [1.15.3] — 2026-10-31
+
+### Fixed
+
+- **The suggested unit name froze after two characters.** Typing `TClienteStrano` in *New Derived Class*
+  offered `UC` instead of `UClienteStrano`: writing the suggestion into the field fires a text-removal
+  event first, and the field read that empty text as you clearing it by hand, which is what stops the
+  suggestion from following. It follows to the end now, and still stops the moment you type a unit name
+  of your own.
+
 ## [1.15.2] — 2026-10-31
 
 ### Fixed
