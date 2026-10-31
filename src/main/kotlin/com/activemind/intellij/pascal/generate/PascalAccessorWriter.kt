@@ -15,7 +15,19 @@ import com.intellij.psi.PsiDocumentManager
  */
 internal object PascalAccessorWriter {
 
-    fun apply(project: Project, file: PascalFile, plan: PascalAccessorPlan) {
+    /**
+     * [title] is what the undo entry says, so it has to name what the user asked for.
+     *
+     * The default keeps the two 1.12.0 callers and their twenty-six tests untouched. Without the
+     * parameter, adding a field would push "Generate Accessors" onto the undo stack — a label that is
+     * simply false about what happened, and the only label the user ever sees.
+     */
+    fun apply(
+        project: Project,
+        file: PascalFile,
+        plan: PascalAccessorPlan,
+        title: String = PascalBundle.message("generate.accessors.title"),
+    ) {
         if (plan.isEmpty) return
 
         // `file.fileDocument`, not `PsiDocumentManager.getDocument(file)`, for the reason recorded in
@@ -30,7 +42,7 @@ internal object PascalAccessorWriter {
         // was inserted, and the bodies would land inside the previous routine.
         WriteCommandAction.runWriteCommandAction(
             project,
-            PascalBundle.message("generate.accessors.title"),
+            title,
             null,
             {
                 plan.edits.sortedByDescending { it.offset }.forEach { edit ->

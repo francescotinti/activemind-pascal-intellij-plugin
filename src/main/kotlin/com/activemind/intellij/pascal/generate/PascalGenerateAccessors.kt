@@ -4,12 +4,9 @@ import com.activemind.intellij.pascal.PascalBundle
 import com.activemind.intellij.pascal.psi.PascalClassType
 import com.activemind.intellij.pascal.psi.PascalClassVarSection
 import com.activemind.intellij.pascal.psi.PascalFieldDecl
-import com.activemind.intellij.pascal.psi.PascalPropertyDecl
 import com.activemind.intellij.pascal.psi.PascalRecordType
-import com.activemind.intellij.pascal.psi.PascalRoutineDecl
 import com.activemind.intellij.pascal.psi.PascalTypeDecl
 import com.activemind.intellij.pascal.psi.PascalTypes
-import com.activemind.intellij.pascal.refactoring.PascalRoutinePairs
 import com.activemind.intellij.pascal.types.PascalVisibility
 import com.activemind.intellij.pascal.util.toPascalKey
 import com.intellij.psi.PsiElement
@@ -101,13 +98,7 @@ object PascalGenerateAccessors {
             return
         }
 
-        val declared = PsiTreeUtil.findChildrenOfType(classType, PascalRoutineDecl::class.java)
-            .mapNotNull { it.name?.toPascalKey() }
-            .toSet()
-        val propertyNames = PsiTreeUtil.findChildrenOfType(classType, PascalPropertyDecl::class.java)
-            .mapNotNull { it.name?.toPascalKey() }
-            .toSet()
-        val implemented = implementedAccessors(classType, owner)
+        val existing = PascalMemberExistence.of(classType, owner)
 
         val protectedLines = mutableListOf<String>()
         val publicLines = mutableListOf<String>()
@@ -124,7 +115,7 @@ object PascalGenerateAccessors {
                 continue
             }
 
-            for (fieldName in declaredNames(field)) {
+            for (fieldName in PascalMemberExistence.declaredNamesOf(field)) {
                 // Without the `F` the property would carry the field's own name, and a class cannot
                 // declare both. Guessing a different name would invent a convention the user does not
                 // use, so the field is reported instead.
@@ -135,32 +126,32 @@ object PascalGenerateAccessors {
                 val base = fieldName.substring(1)
 
                 if (kind.getters) {
-                    if ("Get$base".toPascalKey() !in declared) {
+                    if ("Get$base".toPascalKey() !in existing.routines) {
                         protectedLines += PascalAccessorText.getterDecl(base, type)
                     }
-                    if (("Get$base".toPascalKey() to 0) !in implemented) {
+                    if (!existing.implements("Get$base", 0)) {
                         bodies += PascalAccessorText.getterBody(owner, base, type, fieldName)
                     }
                 }
                 if (kind.setters) {
-                    if ("Set$base".toPascalKey() !in declared) {
+                    if ("Set$base".toPascalKey() !in existing.routines) {
                         protectedLines += PascalAccessorText.setterDecl(base, type)
                     }
-                    if (("Set$base".toPascalKey() to 1) !in implemented) {
+                    if (!existing.implements("Set$base", 1)) {
                         bodies += PascalAccessorText.setterBody(owner, base, type, fieldName)
                     }
                 }
-                if (kind.properties && base.toPascalKey() !in propertyNames) {
+                if (kind.properties && base.toPascalKey() !in existing.properties) {
                     publicLines += PascalAccessorText.propertyDecl(base, type)
                 }
             }
         }
 
         if (protectedLines.isNotEmpty()) {
-            edits += sectionEdit(classType, PascalVisibility.PROTECTED, "protected", protectedLines)
+            edits += PascalClassSections.sectionEdit(classType, PascalVisibility.PROTECTED, "protected", protectedLines)
         }
         if (publicLines.isNotEmpty()) {
-            edits += sectionEdit(classType, PascalVisibility.PUBLIC, "public", publicLines)
+            edits += PascalClassSections.sectionEdit(classType, PascalVisibility.PUBLIC, "public", publicLines)
         }
         if (bodies.isNotEmpty()) {
             val anchor = PascalClassSections.implementationAnchor(classType.containingFile, owner)
@@ -172,55 +163,8 @@ object PascalGenerateAccessors {
         }
     }
 
-    /**
-     * Appends to the section when it exists, creates it when it does not.
-     *
-     * Creating the marker and filling it is deliberately **one** edit: two edits at the same anchor
-     * would depend on their relative order surviving a sort, and the failure would be a class whose
-     * members sit above their own `protected` keyword.
-     */
-    private fun sectionEdit(
-        classType: PascalClassType,
-        visibility: PascalVisibility,
-        keyword: String,
-        lines: List<String>,
-    ): PascalAccessorEdit {
-        val existing = PascalClassSections.appendOffsetFor(classType, visibility)
-        val body = lines.joinToString("\n")
-        return if (existing != null) {
-            PascalAccessorEdit(existing, "\n$body")
-        } else {
-            PascalAccessorEdit(
-                PascalClassSections.newSectionAnchor(classType, visibility),
-                "\n" + PascalAccessorText.marker(keyword) + "\n" + body,
-            )
-        }
-    }
-
-    /** Accessor name and arity of every method of [owner] that already has a body. */
-    private fun implementedAccessors(classType: PascalClassType, owner: String): Set<Pair<String, Int>> {
-        val file = classType.containingFile ?: return emptySet()
-        return PsiTreeUtil.findChildrenOfType(file, PascalRoutineDecl::class.java)
-            .filter { PascalRoutinePairs.ownerOf(it)?.toPascalKey() == owner.toPascalKey() }
-            .filter { it.block != null }
-            .mapNotNull { routine -> routine.name?.toPascalKey()?.let { it to PascalRoutinePairs.arityOf(routine) } }
-            .toSet()
-    }
-
-    /**
-     * Every name the declaration introduces.
-     *
-     * `FA, FB: String;` is a single `fieldDecl`, and `PascalFieldDecl.name` returns only the first
-     * identifier — so asking for the name would silently generate accessors for half the fields the
-     * user selected.
-     */
-    private fun declaredNames(field: PascalFieldDecl): List<String> =
-        field.identifierList.node.getChildren(null)
-            .filter { it.elementType == PascalTypes.IDENTIFIER }
-            .map { it.text }
-
     private fun nameOf(field: PascalFieldDecl): String =
-        declaredNames(field).firstOrNull() ?: field.text.trim()
+        PascalMemberExistence.declaredNamesOf(field).firstOrNull() ?: field.text.trim()
 
     /** The nearest enclosing type, but only when it is a plain `class`. */
     private fun classOf(field: PascalFieldDecl): PascalClassType? {

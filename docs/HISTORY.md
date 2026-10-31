@@ -2460,3 +2460,106 @@ l'oggetto**, non dedotto dalle sue dipendenze apparenti. L'unica cosa davvero no
 disegno, e per quella `runIde` è l'unico giudice.
 
 Gate: **741 test** (727 prima), 0 failures, 6 skipped; `verifyPlugin` `Compatible` su entrambe le build.
+
+---
+
+## 1.15.0 — la seconda metà del two-way tool: il diagramma scrive
+
+Completata la richiesta originale: «devi permettermi di creare visualmente nuovi campi, nuove proprietà
+con getter e setter; devi permettermi di creare nuove classi, ereditandole da quelle esistenti». Tre
+operazioni, dal nodo del diagramma, dalla Structure View e da `Alt+Insert` — l'utente ha scelto tutte
+e tre le superfici, non solo il diagramma.
+
+### Il piano originale era sbagliato su un punto, e il bytecode l'ha detto
+
+Prevedeva `DiagramCreateNewElementAction` e `DiagramCreateNewNodeElementAction`. Entrambe estendono
+`DiagramActionWithPreparation`, e `DiagramAction.actionPerformed` esegue `prepare(event)` dentro
+`ReadAction.computeBlocking` e poi `execute` dentro
+`WriteCommandAction.writeCommandAction(project).withName(getActionName())`. Un dialogo modale sotto una
+read action blocca l'EDT tenendo il lock: quelle basi non possono ospitarne uno. Si usano quindi
+`DiagramNodeIntentionAction` con **`isUndoable = false`**, dialogo nel `perform` e write command
+aperto da noi — la forma che `PascalGenerateAccessorsAction` usa dal 1.12.0.
+
+Lo stesso `isUndoable` ha rivelato un difetto della 1.14.0: `DiagramAction.isUndoable` restituisce
+`true` di default, quindi le tre azioni di compressione — che non modificano **nulla** — stavano
+prendendo un write lock e una voce di undo per nascondere delle righe. Corretto, con un test che lo
+pinna.
+
+### Una property è un piano solo, e questo è il cuore del lavoro
+
+Il piano prevedeva, come ripiego, due comandi consecutivi: inserisci il campo, committa, ripianifica
+gli accessori dal PSI nuovo. Due voci di undo per una cosa chiesta una volta. Invece le quattro
+inserzioni — campo in `private`, accessori in `protected`, property in `public`, corpi in
+`implementation` — si costruiscono come testo in un unico piano e passano per lo stesso `merge()` degli
+accessori. Un comando, un `Ctrl+Z`. La mutazione che spezza il piano fa fallire esattamente il test
+dell'undo; quella che toglie la concatenazione in ordine di generazione fa fallire il test byte-per-byte
+e quello sull'ordine delle sezioni.
+
+Tutti i quattro nomi (`Importo`, `FImporto`, `GetImporto`, `SetImporto`) sono controllati **prima** di
+generare, e una sola collisione rifiuta tutto. Generare solo le parti libere lascerebbe una classe con
+un campo e nessuna property, o una property che punta ad accessori inesistenti: peggio di un rifiuto,
+perché sembra aver funzionato.
+
+### L'indentazione non è stata indovinata, è stata misurata
+
+Due disposizioni parsano e compilano identicamente e solo una va d'accordo col formatter. Uno spike di
+dieci righe ha reformattato un candidato e confrontato:
+
+- `type` su una riga a sé spinge la dichiarazione a 4 e quindi i membri a 6, mentre
+  `PascalAccessorText.MEMBER_INDENT` è 4 — un campo aggiunto dopo dal diagramma sarebbe stato
+  indentato male in un file scritto da noi;
+- `type` e la dichiarazione **sulla stessa riga** a indent 2 danno marcatore a 2 e membri a 4, cioè
+  esattamente le costanti già cablate.
+
+La seconda, quindi. È la differenza fra due generatori che concordano sulla stessa classe e due che
+litigano. `testReformattingTheGeneratedUnitChangesNothing` pinna l'accordo.
+
+### Tre difetti trovati dai test, non dall'uso
+
+1. **Collisione di file case-sensitive.** `PsiDirectory.findFile("UFatturaPro.pas")` segue le regole del
+   filesystem, quindi su Linux riportava libero un nome accanto a un `ufatturapro.pas` esistente — e
+   Free Pascal risolve le unit **senza** distinguere le maiuscole, quindi sarebbero state la stessa
+   unit dichiarata due volte. Il confronto passa da `toPascalKey()`.
+2. **`Alt+Insert` col caret sul nome della classe non trovava nulla.** Il nome è figlio del `typeDecl`,
+   non del nodo `classType`, e pretendere un antenato `PascalClassType` falliva esattamente dove un
+   lettore mette il caret. Si passa l'elemento a `PascalMemberGeneration.classOf`, che risale al
+   `typeDecl` e scende al suo `classType`.
+3. **Il gruppo "Generate" si nascondeva sulle classi senza campi.** La sua visibilità era decisa dalla
+   presenza di un *campo* selezionato — e "New Field" serve soprattutto su una classe che non ne ha
+   ancora. Ora il gruppo compare se vale una delle due famiglie, e ogni voce si nasconde da sé.
+   L'id resta `Pascal.GenerateAccessors` anche se il gruppo fa più degli accessori: un id di azione è ciò
+   a cui si riferisce la keymap personalizzata di un utente, e rinominarlo per leggere meglio nel codice
+   gli toglierebbe la scorciatoia in silenzio.
+
+### E una trappola di build che è costata quattro run della suite
+
+Dopo aver aggiunto un parametro con default a `PascalAccessorWriter.apply`, ventuno test **non
+toccati** sono diventati rossi con `NoSuchMethodError` sul metodo a 3 argomenti — e **`clean test` non
+li ha risolti**. Non era il codice: è la build cache di Gradle, che dopo `clean` ripristina l'output
+cachato di `compileTestKotlin` con la classe vecchia dentro, perché un cambio di firma non invalida le
+sue chiavi. `./gradlew test --no-build-cache` è verde.
+
+La conseguenza operativa è scritta in `docs/TROUBLESHOOTING.md` §28.14 e vale oltre questo caso:
+**dopo un cambio di firma, una suite verde ottenuta con `clean` non è una prova.** La CI non vede il
+guasto perché parte da un checkout senza quella cache — il che rende la trappola locale e silenziosa.
+Prima di cercare altrove, confrontare il bytecode: cosa chiama la classe di test compilata, e cosa il
+metodo offre davvero.
+
+### Cosa si riusa, e cosa non si è usato
+
+`sectionEdit` è stata estratta da `PascalGenerateAccessors` in `PascalClassSections` **invariata** —
+risponde a una domanda sulle sezioni, non sugli accessori, e aggiungere un campo ha bisogno della
+stessa risposta. I 26 test del 1.12.0 sono stati la rete, e non si sono mossi. `PascalMemberExistence`
+raccoglie in un posto i quattro insiemi di "cosa c'è già", che prima erano calcolati solo dentro
+`planClass`.
+
+`PascalUsesInsertion.addUnit` **non** è stata usata, deliberatamente: estende una clausola esistente con
+una mutazione PSI, che non si mischia con inserzioni a offset senza un commit in mezzo, e in una unit
+appena creata non c'è clausola da estendere. Il `uses` fa parte dello scheletro.
+
+Gate: **786 test** (741 prima), 0 failures, 6 skipped — l'ultimo run con `--no-build-cache`, per la
+ragione sopra. `verifyPlugin` `Compatible` su `IU-262.8665.337` e `IU-262.11879.100`.
+
+Resta non coperto, come dal 1.13.0: il disegno del canvas, e ora anche i due dialoghi, che non si
+possono mostrare in un light test. Di entrambi è testato tutto ciò che decidono — il piano, il rifiuto,
+la disponibilità dell'azione — e nulla di ciò che dipingono.

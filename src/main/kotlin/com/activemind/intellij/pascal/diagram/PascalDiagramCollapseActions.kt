@@ -33,6 +33,15 @@ internal class PascalToggleClassBodyAction : DiagramNodeIntentionAction<PsiEleme
     AllIcons.Actions.Collapseall,
 ) {
 
+    /**
+     * Nothing is edited, so the platform must not open a write command.
+     *
+     * `DiagramAction.isUndoable` returns true by default and `actionPerformed` wraps accordingly: 1.14.0
+     * shipped these three taking a write lock and an undo slot to hide some rows. Folding a class is not
+     * a change to the code and has no business on the editor's undo stack.
+     */
+    override fun isUndoable(event: AnActionEvent): Boolean = false
+
     override fun isAvailable(node: DiagramNode<PsiElement>?): Boolean =
         node?.identifyingElement is PascalTypeDecl
 
@@ -69,6 +78,9 @@ internal class PascalCollapseAllClassesAction : DiagramAction(
         event.presentation.isEnabledAndVisible = modelOf(event)?.isEverythingCollapsed == false
     }
 
+    /** Presentation only: see the note on [PascalToggleClassBodyAction.isUndoable]. */
+    override fun isUndoable(event: AnActionEvent): Boolean = false
+
     override fun getActionName(): String = PascalBundle.message("diagram.action.collapseAll.text")
 }
 
@@ -90,6 +102,9 @@ internal class PascalExpandAllClassesAction : DiagramAction(
         super.update(event)
         event.presentation.isEnabledAndVisible = modelOf(event) != null
     }
+
+    /** Presentation only: see the note on [PascalToggleClassBodyAction.isUndoable]. */
+    override fun isUndoable(event: AnActionEvent): Boolean = false
 
     override fun getActionName(): String = PascalBundle.message("diagram.action.expandAll.text")
 }

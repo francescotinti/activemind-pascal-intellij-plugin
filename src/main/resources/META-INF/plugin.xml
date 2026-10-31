@@ -394,6 +394,22 @@
                 id="Pascal.GenerateGettersSettersProperties"
                 class="com.activemind.intellij.pascal.generate.PascalGenerateGettersSettersPropertiesAction"/>
 
+            <separator/>
+
+            <!--
+                The three write operations of 1.15.0. They need a selected class, not a selected field,
+                so each hides itself independently and the group shows when either family applies.
+            -->
+            <action
+                id="Pascal.NewField"
+                class="com.activemind.intellij.pascal.generate.PascalNewFieldAction"/>
+            <action
+                id="Pascal.NewProperty"
+                class="com.activemind.intellij.pascal.generate.PascalNewPropertyAction"/>
+            <action
+                id="Pascal.NewDerivedClass"
+                class="com.activemind.intellij.pascal.generate.PascalNewDerivedClassAction"/>
+
             <add-to-group group-id="StructureViewPopupMenu" anchor="last"/>
             <add-to-group group-id="GenerateGroup" anchor="last"/>
         </group>

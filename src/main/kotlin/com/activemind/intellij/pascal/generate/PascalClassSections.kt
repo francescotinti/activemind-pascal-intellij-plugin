@@ -101,6 +101,35 @@ internal object PascalClassSections {
     }
 
     /**
+     * Appends to the section when it exists, creates it when it does not.
+     *
+     * Creating the marker and filling it is deliberately **one** edit: two edits at the same anchor
+     * would depend on their relative order surviving a sort, and the failure would be a class whose
+     * members sit above their own `protected` keyword.
+     *
+     * Lives here rather than beside the accessor planner because it answers a question about sections,
+     * not about accessors: adding a field needs exactly the same answer, and two copies of this would
+     * be two chances to get the one-edit rule wrong.
+     */
+    fun sectionEdit(
+        classType: PascalClassType,
+        visibility: PascalVisibility,
+        keyword: String,
+        lines: List<String>,
+    ): PascalAccessorEdit {
+        val existing = appendOffsetFor(classType, visibility)
+        val body = lines.joinToString("\n")
+        return if (existing != null) {
+            PascalAccessorEdit(existing, "\n$body")
+        } else {
+            PascalAccessorEdit(
+                newSectionAnchor(classType, visibility),
+                "\n" + PascalAccessorText.marker(keyword) + "\n" + body,
+            )
+        }
+    }
+
+    /**
      * Where the body of a method of [owner] goes: after that class's last method.
      *
      * Deliberately different from `PascalImplementRoutineFix.insertionOffset`, which appends to the end

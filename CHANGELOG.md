@@ -7,6 +7,33 @@ All notable, user-visible changes to the Object Pascal plugin. Format based on
 Engineering detail — decisions, verified facts and things deliberately left out — lives in
 `docs/HISTORY.md`. This file records only what a user of the plugin would notice.
 
+## [1.15.0] — 2026-10-31
+
+### Added
+
+- **The class diagram writes code now, not just reads it.** Three operations on a class, from the
+  diagram node, from the Structure View, and from `Alt+Insert`:
+
+  - **Field…** — name, type and visibility. The section is created if the class has none.
+  - **Property…** — you type the property name and the type, and the plugin writes the backing field in
+    `private`, both accessors in `protected`, the property in `public`, and both bodies in
+    `implementation`, complete, exactly as *Generate* has since 1.12.0. The dialog previews all four
+    lines before anything is written, so `Importo` → `FImporto` is visible rather than explained.
+  - **Derived Class…** — creates a new unit next to the parent's file, with the parent in `uses` and the
+    class declared, ready to compile. On the canvas the new class appears as a node immediately.
+
+  Each is **one** undo. Nothing existing is ever rewritten: a name that is already taken is refused with
+  a reason, and a refusal writes nothing at all — not a field without its property, and not a unit
+  without its class.
+
+### Fixed
+
+- Folding a class in the diagram no longer takes an undo slot. 1.14.0's collapse actions asked the
+  platform to wrap them in a write command, which a presentation-only change has no business doing.
+
+- `Alt+Insert` with the caret on a class's **name** now offers the new entries. The name is not inside
+  the `class … end` node, so requiring one found nothing in exactly the place a reader puts the caret.
+
 ## [1.14.0] — 2026-10-31
 
 ### Added

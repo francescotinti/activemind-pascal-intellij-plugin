@@ -193,3 +193,47 @@ Il nome qualificato si espone con `getQualifiedName()`.
 
 L'azione che apre il diagramma è quella della piattaforma, `ShowUmlDiagram`: non ne registriamo una
 nostra, perché sarebbe una seconda voce di menu per la stessa cosa.
+
+---
+
+## A.8 Le azioni di scrittura (1.15.0)
+
+Tre operazioni, due registrazioni diverse, e la differenza conta.
+
+### Nel descriptor principale, dentro il gruppo che già esisteva
+
+```xml
+<group id="Pascal.GenerateAccessors" class="…generate.PascalGenerateAccessorsGroup" popup="true">
+    … le quattro voci degli accessori …
+    <separator/>
+    <action id="Pascal.NewField"        class="…generate.PascalNewFieldAction"/>
+    <action id="Pascal.NewProperty"     class="…generate.PascalNewPropertyAction"/>
+    <action id="Pascal.NewDerivedClass" class="…generate.PascalNewDerivedClassAction"/>
+    <add-to-group group-id="StructureViewPopupMenu" anchor="last"/>
+    <add-to-group group-id="GenerateGroup" anchor="last"/>
+</group>
+```
+
+Due note che un lettore futuro si risparmia di riscoprire:
+
+1. **L'id del gruppo resta `Pascal.GenerateAccessors`** anche se il gruppo non fa più solo accessori.
+   Un id di azione è ciò a cui si riferisce la keymap personalizzata di un utente: rinominarlo per
+   leggere meglio nel codice gli toglierebbe la scorciatoia senza dirglielo.
+2. **La visibilità del gruppo guarda due famiglie.** Le voci degli accessori vogliono un *campo*
+   selezionato, le tre nuove solo una *classe*. Testare il campo da solo — come faceva fino al 1.15.0 —
+   nascondeva "New Field" esattamente sulle classi che non ne hanno ancora.
+
+### Nel provider del diagramma, non in XML
+
+Le stesse tre operazioni sul canvas **non** sono `<action>`: sono restituite da
+`DiagramProvider.getNodeIntentionActions()` come `DiagramNodeIntentionAction`, perché è il gancio che
+la piattaforma interroga per il menu di un nodo.
+
+**Tutte e tre sovrascrivono `isUndoable = false`**, e questo non è un dettaglio:
+`DiagramAction.isUndoable` restituisce `true` di default, e `actionPerformed` di conseguenza (a) esegue
+il passo di preparazione dentro una `ReadAction` — sotto la quale un dialogo modale non si mostra — e
+(b) avvolge l'azione in un `WriteCommandAction` proprio. Qui il dialogo deve venire prima e il write
+command deve aprirsi dopo, o un `Ctrl+Z` annulla l'essere stati interrogati invece della generazione.
+
+Le tre azioni di compressione (1.14.0) sovrascrivono lo stesso `isUndoable` per la ragione opposta: non
+modificano nulla, e una modifica di sola presentazione non deve prendere un write lock.

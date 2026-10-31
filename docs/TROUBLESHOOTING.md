@@ -160,3 +160,47 @@ Gli stub indicizzano **entrambi** i rami di un `{$IFDEF}`, quindi una classe dic
 `{$IFDEF WINDOWS}` compare anche compilando per Linux. Il difetto è noto, precede questa funzione ed è
 in `ROADMAP.md` fra il debito di correttezza da pagare: la gerarchia non lo introduce, lo rende
 visibile per la prima volta.
+
+## 28.14 La suite falla con `NoSuchMethodError` dopo un cambio di firma, e `clean` non basta
+
+Sintomo: dopo aver aggiunto un parametro con default a un metodo, un test che **non è stato toccato**
+falla con
+
+```
+java.lang.NoSuchMethodError: 'void …PascalAccessorWriter.apply(Project, PascalFile, PascalAccessorPlan)'
+```
+
+e il fallimento **sopravvive a `./gradlew clean test`**.
+
+La causa non è il codice: è la **build cache di Gradle**. Un parametro con default cambia la firma JVM
+— il metodo a 3 argomenti non esiste più, Kotlin genera quello completo più `apply$default` — ma
+l'output cachato di `compileTestKotlin` resta valido secondo le chiavi della cache, e `clean` svuota
+`build/` per poi farselo **ripristinare dalla cache** con la classe vecchia dentro. Il test compilato
+chiama ancora il metodo a 3 argomenti che non c'è più.
+
+Diagnosi in un colpo, senza indovinare:
+
+```bash
+javap -c -p -cp build/classes/kotlin/test:build/classes/kotlin/main <ClasseDiTest> \
+  | grep -oE "<Oggetto>\.<metodo>[^ ]*" | sort -u
+javap -p -cp build/classes/kotlin/main <Oggetto> | grep <metodo>
+```
+
+Se la chiamata nel test e i metodi reali non combaciano, è la cache.
+
+Rimedio:
+
+```bash
+./gradlew test --no-build-cache
+```
+
+**Conseguenza da ricordare: dopo un cambio di firma, `clean test` verde non è una prova.** Il gate
+prima di una release va eseguito almeno una volta con `--no-build-cache`, oppure su una macchina che
+non ha quella cache — che è quello che fa la CI, ed è il motivo per cui la CI non vede questo guasto.
+
+Altri due posti dove una classe vecchia sopravvive a `clean`, da escludere nell'ordine:
+
+- `build/instrumented/instrumentTestCode/` — l'instrumentation non si riattiva per un file di test
+  invariato;
+- `.intellijPlatform/sandbox/` — **fuori da `build/`**, quindi `clean` non lo tocca; si svuota con
+  `./gradlew cleanSandbox`.

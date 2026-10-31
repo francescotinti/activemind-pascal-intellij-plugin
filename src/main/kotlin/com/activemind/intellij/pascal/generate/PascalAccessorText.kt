@@ -26,6 +26,10 @@ internal object PascalAccessorText {
     /** The visibility marker sits at the type-declaration level, one level out from its members. */
     private const val MARKER_INDENT = "  "
 
+    /** A plain field: the one line a `private` section gains. */
+    fun fieldDecl(name: String, type: String): String =
+        "${MEMBER_INDENT}$name: $type;"
+
     fun getterDecl(name: String, type: String): String =
         "${MEMBER_INDENT}function Get$name: $type;"
 

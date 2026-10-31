@@ -51,6 +51,12 @@ class to its name and expand them again, and *Hide or Show Members* on a node do
 time, which is what makes a large diagram readable. Both views read the project from indices, and
 an ancestor the compiler could not resolve is shown as unresolved rather than drawn as inheritance.
 
+The diagram also **writes**. On a class node — and equally from the Structure View or `Alt+Insert` —
+*Field…* adds a field, *Property…* writes a property with its backing field, both accessors and both
+bodies complete, and *Derived Class…* creates a new unit next to the parent's file with the parent
+imported and the class declared. Each is one undo, and a name that is already taken is refused with a
+reason rather than duplicated.
+
 **Analysis.** Six inspections — unresolved reference, duplicate `uses` entry, unused `uses` entry,
 unit/file name mismatch, routine declared but never implemented, unused local — each with quick fixes
 where a fix can be applied without changing meaning. `{$IFDEF}` and friends are evaluated against the project's defines and

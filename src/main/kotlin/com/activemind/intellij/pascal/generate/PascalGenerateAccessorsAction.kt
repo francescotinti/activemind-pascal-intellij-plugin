@@ -135,13 +135,22 @@ class PascalGenerateGettersSettersPropertiesAction :
  * It hides itself rather than greying out, because it appears in menus shared with every other
  * language: a Pascal-only entry on a Java file would be noise.
  * `ActionGroup.hideIfNoVisibleChildren` no longer exists on 2026.2, so visibility is decided here.
+ *
+ * Shown when **either** family applies: the accessor items need a selected field, while the new-member
+ * items need only a class. Testing for a field alone — which is what this did until the write actions
+ * joined the group — hid "New Field" exactly when it was most wanted, on a class with no fields yet.
+ *
+ * The action id stays `Pascal.GenerateAccessors` although the group now does more than accessors.
+ * An action id is what a user's custom keymap refers to, and renaming it to read better here would
+ * silently drop their shortcut.
  */
 class PascalGenerateAccessorsGroup : DefaultActionGroup(), DumbAware {
 
     override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.BGT
 
     override fun update(event: AnActionEvent) {
-        event.presentation.isEnabledAndVisible = event.project != null &&
-            PascalAccessorSelection.fieldsFrom(event).any(PascalGenerateAccessors::isEligible)
+        val hasField = PascalAccessorSelection.fieldsFrom(event).any(PascalGenerateAccessors::isEligible)
+        val hasClass = PascalClassSelection.classFrom(event) != null
+        event.presentation.isEnabledAndVisible = event.project != null && (hasField || hasClass)
     }
 }

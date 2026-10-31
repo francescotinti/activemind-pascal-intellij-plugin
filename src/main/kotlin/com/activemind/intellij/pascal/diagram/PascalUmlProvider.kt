@@ -81,8 +81,12 @@ internal class PascalUmlProvider : BaseDiagramProvider<PsiElement>() {
      * Reached from the node itself (`Uml.NodeIntentions`), which is where a reader is already pointing
      * when they decide one class is in the way.
      */
-    override fun getNodeIntentionActions(): Array<DiagramNodeIntentionAction<PsiElement>> =
-        arrayOf(PascalToggleClassBodyAction())
+    override fun getNodeIntentionActions(): Array<DiagramNodeIntentionAction<PsiElement>> = arrayOf(
+        PascalToggleClassBodyAction(),
+        PascalDiagramNewFieldAction(),
+        PascalDiagramNewPropertyAction(),
+        PascalDiagramNewDerivedClassAction(),
+    )
 
     /**
      * Only the relationships the graph proved are drawn, so there is nothing left to infer here.
