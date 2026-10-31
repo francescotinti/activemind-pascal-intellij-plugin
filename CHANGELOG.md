@@ -7,6 +7,29 @@ All notable, user-visible changes to the Object Pascal plugin. Format based on
 Engineering detail — decisions, verified facts and things deliberately left out — lives in
 `docs/HISTORY.md`. This file records only what a user of the plugin would notice.
 
+## [1.14.0] — 2026-10-31
+
+### Added
+
+- **The class diagram can hide what is inside a class.** A diagram with every field, property and method
+  of every class on show stops being readable at about the fourth node, and the question a class diagram
+  is opened for is usually the shape of the hierarchy, not the contents of each box. Two toolbar buttons
+  now collapse **all** classes to their names and expand them again, and the action on a node
+  (*Hide or Show Members*) does one class at a time.
+
+  Collapsing survives a refresh, so folding a class and then typing does not unfold it, and a class that
+  appears after *Collapse All* starts collapsed too. Nothing is edited: it is presentation only, and it
+  costs no relayout, so the diagram does not jump around when a class is folded.
+
+  The toolbar's existing category switch still works alongside this and does something different: it
+  hides a *kind* of member — all fields, say — across every class at once.
+
+### Changed
+
+- `1.13.0` claimed the diagram's nodes, edges and member filtering could not be tested automatically.
+  That was wrong: building the model needs no canvas. They are tested now, and the only thing left to a
+  real IDE is the drawing itself.
+
 ## [1.13.1] — 2026-10-31
 
 ### Fixed

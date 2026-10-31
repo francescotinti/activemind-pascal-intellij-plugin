@@ -13,6 +13,8 @@ import com.intellij.diagram.DiagramPresentationModel
 import com.intellij.diagram.DiagramRelationshipManager
 import com.intellij.diagram.DiagramVfsResolver
 import com.intellij.diagram.DiagramVisibilityManager
+import com.intellij.diagram.actions.DiagramNodeIntentionAction
+import com.intellij.diagram.extras.DiagramExtras
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
 import javax.swing.Icon
@@ -34,6 +36,7 @@ internal class PascalUmlProvider : BaseDiagramProvider<PsiElement>() {
 
     private val elementManager = PascalDiagramElementManager()
     private val vfsResolver = PascalDiagramVfsResolver()
+    private val extras = PascalDiagramExtras()
 
     init {
         elementManager.setUmlProvider(this)
@@ -69,6 +72,17 @@ internal class PascalUmlProvider : BaseDiagramProvider<PsiElement>() {
     override fun getNodeContentManager(): DiagramNodeContentManager = createNodeContentManager()
 
     override fun getAllContentCategories(): Array<DiagramCategory> = PascalDiagramCategories.ALL
+
+    override fun getExtras(): DiagramExtras<PsiElement> = extras
+
+    /**
+     * The per-node action that hides one class's members.
+     *
+     * Reached from the node itself (`Uml.NodeIntentions`), which is where a reader is already pointing
+     * when they decide one class is in the way.
+     */
+    override fun getNodeIntentionActions(): Array<DiagramNodeIntentionAction<PsiElement>> =
+        arrayOf(PascalToggleClassBodyAction())
 
     /**
      * Only the relationships the graph proved are drawn, so there is nothing left to infer here.

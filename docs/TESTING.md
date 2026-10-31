@@ -54,10 +54,15 @@ through a signature the platform fixed (`getItemName` requires a `DiagramBuilder
 extracted into a function of its own and the override is a wrapper, so the test drives shipped code
 rather than a reimplementation of it.
 
-The residue is then stated rather than hidden: `PascalUmlProvider.createDataModel`,
-`PascalDiagramDataModel`'s node and edge construction, and the rendering itself have no automated test,
-and the sandbox (`./gradlew runIde`) is the only place that gap closes. §0.2 requires saying so in the
-commit message, and 1.13.0's does.
+The residue is then stated rather than hidden — and **checked**, because the first estimate of it was
+too pessimistic. 1.13.0 declared `PascalDiagramDataModel`'s nodes and edges untestable; they are not.
+`DiagramDataModel(project, provider)` takes no builder and no `Graph2D`: those are needed to *render*,
+not to decide what to render, so the node set, the edge relations and the member filtering are all
+reachable from a light test and `PascalDiagramDataModelTest` drives them.
+
+The lesson generalises: before writing "cannot be tested", try to construct the thing. The genuinely
+untestable surface here turned out to be only the drawing itself, and `./gradlew runIde` is where that
+closes.
 
 ## 4. Golden-test discipline (CLAUDE.md §22.5)
 

@@ -2402,3 +2402,61 @@ richiedono un `DiagramBuilder` non erano coperte. Il bug stava in un metodo *cop
 chiamato solo con nodi, mai con membri. La lezione non è "servono più test del canvas", è **passare a
 ogni metodo generico il tipo più largo che la piattaforma può consegnare**, non quello che il nostro
 codice gli passerebbe.
+
+---
+
+## 1.14.0 — comprimere le classi nel diagramma, e una dichiarazione di impossibilità ritirata
+
+Segnalazione dall'uso: *«nel diagramma UML le classi vengono mostrate tutte esplose con campi, metodi,
+etc… il grafico totalmente espanso è di difficile consultazione e non aiuta»*. Vera, e prevedibile: la
+domanda per cui si apre un diagramma di classi è di solito la **forma** della gerarchia, non il
+contenuto di ogni riquadro.
+
+**Metà della richiesta era già soddisfatta e non lo sapevo.** Il plugin Diagrams ha il proprio
+`UmlCategorySwitcher` in barra degli strumenti, pilotato da `getContentCategories()`: togliendo la
+spunta a Campi, Property e Metodi i nodi restano con il solo nome. Funzionava dalla 1.13.0. Ma è un
+filtro per *tipo* di membro su tutte le classi, che è una cosa diversa da «chiudi quella classe lì», e
+richiede tre clic per ottenere ciò che l'utente chiedeva.
+
+**L'aggancio per la compressione per-classe era già nella firma che avevo implementato.**
+`DiagramNodeContentManager.isInCategory(nodeElement, item, category, builder)` riceve **anche il nodo**,
+non solo l'elemento: bastava consultare uno stato per-nodo. Lo stato vive sul data model, raggiunto dal
+content manager con `getDataModel()` — e **non** nel content manager, perché
+`DiagramProvider.getNodeContentManager()` delega a `createNodeContentManager()` senza alcuna cache: ogni
+chiamata restituisce un'istanza nuova, e uno stato tenuto lì sarebbe sparito al primo ridisegno.
+L'istanza viva è quella che il data model riceve nel costruttore.
+
+Tre azioni, tutte di sola presentazione: `DiagramNodeIntentionAction` per la singola classe, più
+comprimi/espandi tutte via `DiagramExtras.getExtraActions()`. Nessun relayout — solo
+`DiagramUpdateService.updateNodePresentations` — così il diagramma non salta quando si chiude una
+classe.
+
+`Uml.CollapseNodes` della piattaforma **non** è questo e non viene usata: comprime un nodo
+*contenitore* in un unico riquadro, cosa che serve ai provider i cui nodi si annidano. Le classi Pascal
+non si annidano, quindi `isExpandCollapseActionsImplemented()` resta `false` — altrimenti comparirebbero
+due azioni che non fanno nulla.
+
+Due dettagli che sembrano piccoli e non lo sono, entrambi fissati da un test:
+
+- **l'insieme dei compressi è indicizzato per nome qualificato, non per nodo.** `rebuild()` butta via
+  ogni nodo e ne costruisce di nuovi, quindi chiudere una classe e battere un carattere la
+  riaprirebbe. La mutazione che aggiunge `collapsed.clear()` in `rebuild()` fa fallire esattamente il
+  test che pinna questo;
+- **dopo «comprimi tutte», una classe che il refresh successivo *aggiunge* nasce compressa.** Senza
+  questo il pulsante sembrerebbe non aver funzionato, perché il rebuild ricrea tutti i nodi.
+
+### Una dichiarazione di impossibilità ritirata
+
+La 1.13.0 aveva scritto, in questo file e in `docs/TESTING.md`, che la costruzione di nodi e archi del
+data model non era testabile perché servono un `DiagramBuilder` e un `Graph2D`. **Era falso.**
+`DiagramDataModel(project, provider)` non prende né l'uno né l'altro: servono a *disegnare*, non a
+decidere cosa disegnare. Uno spike di dieci righe lo ha stabilito in un minuto — il modello ha
+costruito due nodi e un arco in un light test — e `PascalDiagramDataModelTest` ora copre nodi, archi,
+relazioni, la non-duplicazione al refresh, il seed, e tutta la compressione: 14 test che nella 1.13.0
+avevo dichiarato impossibili.
+
+La lezione non è sul diagramma. È che **«non si può testare» va verificato provando a costruire
+l'oggetto**, non dedotto dalle sue dipendenze apparenti. L'unica cosa davvero non coperta resta il
+disegno, e per quella `runIde` è l'unico giudice.
+
+Gate: **741 test** (727 prima), 0 failures, 6 skipped; `verifyPlugin` `Compatible` su entrambe le build.

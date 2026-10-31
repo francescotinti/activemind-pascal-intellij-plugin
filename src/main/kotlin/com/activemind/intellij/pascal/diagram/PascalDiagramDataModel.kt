@@ -38,9 +38,52 @@ internal class PascalDiagramDataModel(
     private val nodes = LinkedHashMap<String, PascalDiagramNode>()
     private val edges = mutableListOf<PascalDiagramEdge>()
 
+    /**
+     * Classes whose members are hidden, by fully qualified name.
+     *
+     * Keyed by name and not by node so the choice survives [rebuild], which throws every node away and
+     * builds new ones on each refresh. Collapsing a class and then typing a character would otherwise
+     * expand it again.
+     */
+    private val collapsed = mutableSetOf<String>()
+
+    /**
+     * Whether a class added *after* a "collapse all" starts collapsed too.
+     *
+     * Without it, "collapse all" would be undone by the next refresh for every node the rebuild
+     * recreates — which is all of them.
+     */
+    private var collapseByDefault = false
+
     init {
         rebuild()
     }
+
+    /** Whether [element]'s members are currently hidden. */
+    fun isCollapsed(element: PsiElement?): Boolean {
+        val declaration = element as? PascalTypeDecl ?: return false
+        return graph().fqnOf(declaration) in collapsed
+    }
+
+    fun setCollapsed(element: PsiElement?, value: Boolean) {
+        val declaration = element as? PascalTypeDecl ?: return
+        val fqn = graph().fqnOf(declaration)
+        if (value) collapsed += fqn else collapsed -= fqn
+    }
+
+    fun collapseAll() {
+        collapseByDefault = true
+        collapsed += nodes.keys
+    }
+
+    fun expandAll() {
+        collapseByDefault = false
+        collapsed.clear()
+    }
+
+    /** True when every class on the canvas is collapsed, which is what a toggle's state reflects. */
+    val isEverythingCollapsed: Boolean
+        get() = nodes.isNotEmpty() && collapsed.containsAll(nodes.keys)
 
     override fun getNodes(): Collection<PascalDiagramNode> = nodes.values
 
@@ -104,8 +147,11 @@ internal class PascalDiagramDataModel(
         }
     }
 
-    private fun nodeFor(declaration: PascalTypeDecl): PascalDiagramNode =
-        nodes.getOrPut(graph().fqnOf(declaration)) { PascalDiagramNode(declaration, provider) }
+    private fun nodeFor(declaration: PascalTypeDecl): PascalDiagramNode {
+        val fqn = graph().fqnOf(declaration)
+        if (collapseByDefault) collapsed += fqn
+        return nodes.getOrPut(fqn) { PascalDiagramNode(declaration, provider) }
+    }
 
     private fun graph(): PascalClassGraph = PascalClassGraph.getInstance(project)
 }

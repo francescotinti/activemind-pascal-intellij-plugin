@@ -62,7 +62,18 @@ internal object PascalDiagramCategories {
     }
 }
 
-/** The three category checkboxes on the diagram's toolbar. */
+/**
+ * The three category checkboxes on the diagram's toolbar, and the per-class collapse.
+ *
+ * Two different filters reach the same place. The categories are global and the platform persists them;
+ * **collapsing a single class** is per diagram and lives on the data model, which this asks through
+ * `getDataModel()` — the live instance the platform wires in, not the throwaway one
+ * `createNodeContentManager()` returns on every call.
+ *
+ * A collapsed class shows no items at all, which is the point: a diagram where every node is fully
+ * expanded is unreadable past a handful of classes, and the thing a reader usually wants is the shape
+ * of the hierarchy with the names on it.
+ */
 internal class PascalDiagramNodeContentManager : AbstractDiagramNodeContentManager() {
 
     override fun getContentCategories(): Array<DiagramCategory> = PascalDiagramCategories.ALL
@@ -72,7 +83,11 @@ internal class PascalDiagramNodeContentManager : AbstractDiagramNodeContentManag
         item: Any?,
         category: DiagramCategory,
         builder: DiagramBuilder?,
-    ): Boolean = PascalDiagramCategories.categoryOf(item) == category
+    ): Boolean {
+        val model = dataModel as? PascalDiagramDataModel
+        if (model != null && model.isCollapsed(nodeElement as? PsiElement)) return false
+        return PascalDiagramCategories.categoryOf(item) == category
+    }
 }
 
 /**

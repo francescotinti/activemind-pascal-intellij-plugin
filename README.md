@@ -46,7 +46,9 @@ the ancestors above it, everything that derives from it below, and separate supe
 subtypes-only views. Where the Diagrams plugin is available there is also an **Object Pascal class
 diagram** — every class and interface the project declares, inheritance as a solid arrow and interface
 implementation as a dashed one, with each node listing the fields, properties and methods that class
-declares and a filter for `private`, `protected` and `public`. Both read the project from indices, and
+declares and a filter for `private`, `protected` and `public`. Two toolbar buttons collapse every
+class to its name and expand them again, and *Hide or Show Members* on a node does one class at a
+time, which is what makes a large diagram readable. Both views read the project from indices, and
 an ancestor the compiler could not resolve is shown as unresolved rather than drawn as inheritance.
 
 **Analysis.** Six inspections — unresolved reference, duplicate `uses` entry, unused `uses` entry,
