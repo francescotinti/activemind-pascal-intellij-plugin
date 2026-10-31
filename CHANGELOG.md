@@ -7,6 +7,24 @@ All notable, user-visible changes to the Object Pascal plugin. Format based on
 Engineering detail — decisions, verified facts and things deliberately left out — lives in
 `docs/HISTORY.md`. This file records only what a user of the plugin would notice.
 
+## [1.15.2] — 2026-10-31
+
+### Fixed
+
+- **Collapsing classes in the diagram did nothing when clicked.** The actions changed the right state
+  and asked the wrong thing of the canvas: refreshing a node's *presentation* updates its text and
+  icons, not which members it contains — and the contents, with the node's size, are recomputed only on
+  request. The diagram now redraws the way the platform's own category switch does. Collapse All and
+  Expand All also compact the layout, because once every node has shrunk the old spacing is empty space.
+
+- Adding a field or a property from the diagram now resizes the node that gained it, instead of leaving
+  the member invisible until the next refresh — the same defect, in the write actions.
+
+### Changed
+
+- *Collapse All Classes* and *Expand All Classes* are in the diagram's **context menu**, not on its
+  toolbar. The 1.14.0 notes said toolbar; that was wrong.
+
 ## [1.15.1] — 2026-10-31
 
 ### Fixed
@@ -51,16 +69,16 @@ Engineering detail — decisions, verified facts and things deliberately left ou
 
 - **The class diagram can hide what is inside a class.** A diagram with every field, property and method
   of every class on show stops being readable at about the fourth node, and the question a class diagram
-  is opened for is usually the shape of the hierarchy, not the contents of each box. Two toolbar buttons
-  now collapse **all** classes to their names and expand them again, and the action on a node
-  (*Hide or Show Members*) does one class at a time.
+  is opened for is usually the shape of the hierarchy, not the contents of each box. Two entries in the diagram's
+  context menu now collapse **all** classes to their names and expand them again, and the node action
+  (*Hide or Show Members*, on `Alt+Enter`) does one class at a time.
 
   Collapsing survives a refresh, so folding a class and then typing does not unfold it, and a class that
   appears after *Collapse All* starts collapsed too. Nothing is edited: it is presentation only, and it
   costs no relayout, so the diagram does not jump around when a class is folded.
 
-  The toolbar's existing category switch still works alongside this and does something different: it
-  hides a *kind* of member — all fields, say — across every class at once.
+  The toolbar's category switch still works alongside this and does something different: it hides a
+  *kind* of member — all fields, say — across every class at once.
 
 ### Changed
 

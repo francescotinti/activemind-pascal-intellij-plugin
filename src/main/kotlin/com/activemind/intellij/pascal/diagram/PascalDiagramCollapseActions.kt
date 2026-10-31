@@ -5,11 +5,32 @@ import com.intellij.diagram.DiagramAction
 import com.intellij.diagram.DiagramBuilder
 import com.intellij.diagram.DiagramNode
 import com.intellij.diagram.actions.DiagramNodeIntentionAction
-import com.intellij.diagram.util.DiagramUpdateService
 import com.intellij.icons.AllIcons
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.activemind.intellij.pascal.psi.PascalTypeDecl
 import com.intellij.psi.PsiElement
+
+/**
+ * Redraws a diagram whose node **contents** changed.
+ *
+ * `DiagramUpdateService.updateNodePresentations` was the first attempt and it does nothing visible: it
+ * refreshes a node's text and icons, not which items the node contains. Changing what a node shows
+ * changes its **size**, and the size is recomputed only on request — which is why 1.14.0's collapse
+ * actions appeared to be dead when clicked.
+ *
+ * The platform's own `UmlCategorySwitcher` does exactly this after toggling a category, which is the
+ * same operation: `withPresentationUpdate()` plus a node-size update. [relayout] is asked for only by
+ * collapse-all and expand-all — once every node has shrunk, the old spacing is mostly empty space, and
+ * compacting it is the point. A single folded class is left where it is, because having the whole
+ * diagram jump to fold one box is worse than the gap.
+ */
+private fun redraw(builder: DiagramBuilder, node: DiagramNode<PsiElement>?, relayout: Boolean) {
+    builder.queryUpdate()
+        .withPresentationUpdate()
+        .let { if (node != null) it.withNodeSizeUpdate(node) else it.withAllNodeSizeUpdate() }
+        .withRelayoutIf(relayout)
+        .run()
+}
 
 /**
  * Hiding the inside of a class, so the diagram is about the hierarchy again.
@@ -55,7 +76,7 @@ internal class PascalToggleClassBodyAction : DiagramNodeIntentionAction<PsiEleme
         val model = builder?.dataModel as? PascalDiagramDataModel ?: return
         val element = node?.identifyingElement ?: return
         model.setCollapsed(element, !model.isCollapsed(element))
-        DiagramUpdateService.getInstance().updateNodePresentations(builder)
+        redraw(builder, node, relayout = false)
     }
 }
 
@@ -70,7 +91,7 @@ internal class PascalCollapseAllClassesAction : DiagramAction(
         val builder = getBuilder(event) ?: return
         val model = builder.dataModel as? PascalDiagramDataModel ?: return
         model.collapseAll()
-        DiagramUpdateService.getInstance().updateNodePresentations(builder)
+        redraw(builder, node = null, relayout = true)
     }
 
     override fun update(event: AnActionEvent) {
@@ -95,7 +116,7 @@ internal class PascalExpandAllClassesAction : DiagramAction(
         val builder = getBuilder(event) ?: return
         val model = builder.dataModel as? PascalDiagramDataModel ?: return
         model.expandAll()
-        DiagramUpdateService.getInstance().updateNodePresentations(builder)
+        redraw(builder, node = null, relayout = true)
     }
 
     override fun update(event: AnActionEvent) {

@@ -84,10 +84,25 @@ internal class PascalDiagramNodeContentManager : AbstractDiagramNodeContentManag
         category: DiagramCategory,
         builder: DiagramBuilder?,
     ): Boolean {
-        val model = dataModel as? PascalDiagramDataModel
+        // The builder first, `getDataModel()` only as a fallback. The platform's item filter
+        // (`DiagramElementManager.getNodeItemsAccordingToCurrentContentSettings`) obtains this manager
+        // from `builder.dataModel` and passes that same builder in, so asking the builder is asking the
+        // diagram being drawn — rather than trusting that this instance had `setDataModel` called on it,
+        // which depends on how the provider hands content managers out.
+        val model = (builder?.dataModel ?: dataModel) as? PascalDiagramDataModel
         if (model != null && model.isCollapsed(nodeElement as? PsiElement)) return false
         return PascalDiagramCategories.categoryOf(item) == category
     }
+
+    /**
+     * The deprecated three-argument `isInCategory(item, category, state)` is **not** overridden.
+     *
+     * Its default delegates here passing the item as the node element, so a field would be asked
+     * whether it is collapsed about itself. Overriding it to avoid that was the first attempt and it is
+     * wrong twice: the method is deprecated (§0 rule 5), and the rendering path does not use it —
+     * `DiagramElementManager.getNodeItemsAccordingToCurrentContentSettings` calls the four-argument
+     * form with the node's real identifying element and the real builder.
+     */
 }
 
 /**

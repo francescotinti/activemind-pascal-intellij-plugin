@@ -2610,3 +2610,67 @@ Gate: 788 test, 0 failures, 6 skipped; `verifyPlugin` `Compatible` su entrambe l
 
 La ragione per cui è 1.15.1 e non una correzione dentro la 1.15.0 è la stessa della 1.13.1: la 1.15.0
 era già installata nell'IDE dell'utente.
+
+---
+
+## 1.15.2 — "cliccando non accade nulla": lo stato cambiava, il canvas non lo chiedeva
+
+Segnalazione precisa: *Collapse All* e *Expand All* non sono sulla barra degli strumenti ma nel menu
+contestuale, e **cliccandole non accade nulla**.
+
+Due cose sbagliate, una di documentazione e una di codice.
+
+**La barra degli strumenti.** `DiagramExtras.getExtraActions()` finisce nel **menu contestuale**, non
+sulla toolbar: la toolbar ha un hook suo, `getToolbarActionsProvider()`. Nelle note della 1.14.0 avevo
+scritto "due pulsanti in barra". Era falso, e l'utente l'ha visto prima di me.
+
+**Il difetto.** Le azioni cambiavano lo stato giusto e chiedevano al canvas la cosa sbagliata.
+`DiagramUpdateService.updateNodePresentations` aggiorna testo e icone di un nodo, **non** quali membri
+contiene — e il contenuto, con la dimensione del nodo, si ricalcola solo su richiesta. Quindi lo stato
+diceva "compressa" e il disegno restava identico: indistinguibile, da fuori, da un'azione morta.
+
+La risposta autorevole era nel bytecode di `UmlCategorySwitcher`, che fa la stessa operazione quando
+l'utente spegne una categoria:
+
+```kotlin
+builder.queryUpdate()
+    .withPresentationUpdate()
+    .withNodeSizeUpdate(node)       // oppure withAllNodeSizeUpdate()
+    .withRelayoutIf(relayout)
+    .run()
+```
+
+`withRelayout` lo chiedono solo *collapse all* / *expand all*: quando ogni nodo si è rimpicciolito la
+spaziatura precedente è quasi tutta spazio vuoto, e compattarla è il punto. Una singola classe piegata
+resta dov'è — far saltare tutto il diagramma per piegare un riquadro è peggio del buco.
+
+**Lo stesso difetto era nelle azioni di scrittura**, aggiunte nella 1.15.0 un'ora prima: un campo nuovo
+cambia il contenuto del nodo, e `requestDataModelRefreshPreservingLayout` da solo non ne ricalcolava la
+dimensione. Ora chiedono `withDataReload` **più** l'aggiornamento delle dimensioni.
+
+### Due vicoli ciechi, entrambi istruttivi
+
+Durante la diagnosi ho sospettato che il problema fosse l'istanza del content manager:
+`DiagramProvider.getNodeContentManager()` delega a `createNodeContentManager()` **senza cache**, quindi
+ogni chiamata restituisce un oggetto nuovo con `dataModel` nullo. Il bytecode dice che il filtro vero
+(`DiagramElementManager.getNodeItemsAccordingToCurrentContentSettings`) prende il content manager da
+`builder.dataModel.getNodeContentManager()`, cioè l'istanza giusta — quindi non era quello. Il filtro
+ora interroga comunque `builder.dataModel` prima di `getDataModel()`: è la stessa risposta per
+costruzione invece che per fortuna.
+
+Il secondo: esistono **due** `isInCategory`, e il default a 3 argomenti delega a quello a 4 passando
+**l'item anche come nodo** — un campo a cui si chiede se è compresso riguardo a se stesso. Ho
+sovrascritto anche quello per difendermi, e il compilatore ha risposto che è **deprecato**: §0 regola 5.
+Rimosso. Il filtro del disegno usa il 4 argomenti con l'elemento vero del nodo, verificato
+nell'invocazione, quindi la difesa non serviva — e la nota resta nel codice perché la prossima persona
+che vede quei due overload si farà la stessa domanda.
+
+### Perché nessun test lo ha preso
+
+`testACollapsedClassReportsNoMembersInAnyCategory` passava, e passa ancora: il filtro *decide*
+correttamente. Quello che non accadeva era il **ridisegno**, che richiede un `DiagramBuilder` e un
+`Graph2D` — i due oggetti che un light test non costruisce. È esattamente il residuo dichiarato dalla
+1.13.0 in poi, e questa volta ha morso. La lezione non è "servono più test": è che per questo residuo
+l'unico giudice è l'IDE, e va guardato prima di dire che una funzione è pronta.
+
+Gate: 788 test, 0 failures; `verifyPlugin` `Compatible` su entrambe le build.

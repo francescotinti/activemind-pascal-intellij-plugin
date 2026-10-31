@@ -9,7 +9,11 @@ import com.intellij.openapi.actionSystem.PlatformCoreDataKeys
 import com.intellij.psi.PsiElement
 
 /**
- * The two toolbar buttons that make a large diagram readable.
+ * The two actions that make a large diagram readable.
+ *
+ * `getExtraActions` lands in the diagram's **context menu**, not on its toolbar — the toolbar has its
+ * own hook, `getToolbarActionsProvider()`. I described these as toolbar buttons in 1.14.0 and that was
+ * simply wrong; they are where a right-click finds them.
  *
  * `getExtraActions` is the only hook used. Everything else `DiagramExtras` offers — a custom layouter,
  * a drag-and-drop provider, an edge editor — is left at the platform's default, because the platform's

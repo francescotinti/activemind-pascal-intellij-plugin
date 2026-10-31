@@ -7,7 +7,6 @@ import com.activemind.intellij.pascal.psi.PascalTypeDecl
 import com.intellij.diagram.DiagramBuilder
 import com.intellij.diagram.DiagramNode
 import com.intellij.diagram.actions.DiagramNodeIntentionAction
-import com.intellij.diagram.util.DiagramUpdateService
 import com.intellij.icons.AllIcons
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.psi.PsiElement
@@ -87,7 +86,18 @@ internal class PascalDiagramNewDerivedClassAction : PascalDiagramWriteAction(
     }
 }
 
-/** A data-model change needs the nodes rebuilt; a presentation change would not. */
+/**
+ * After writing code: reload the model, and recompute what the nodes contain.
+ *
+ * `withDataReload` alone is not enough. A new field changes a node's **contents**, and the contents —
+ * and therefore the node's size — are recomputed only when asked, which is the same trap that made
+ * 1.14.0's collapse actions look dead. The layout is left alone: a new member should not rearrange the
+ * diagram the reader is looking at.
+ */
 private fun refresh(builder: DiagramBuilder) {
-    DiagramUpdateService.getInstance().requestDataModelRefreshPreservingLayout(builder)
+    builder.queryUpdate()
+        .withDataReload()
+        .withPresentationUpdate()
+        .withAllNodeSizeUpdate()
+        .run()
 }
