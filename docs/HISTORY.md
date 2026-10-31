@@ -2563,3 +2563,50 @@ ragione sopra. `verifyPlugin` `Compatible` su `IU-262.8665.337` e `IU-262.11879.
 Resta non coperto, come dal 1.13.0: il disegno del canvas, e ora anche i due dialoghi, che non si
 possono mostrare in un light test. Di entrambi è testato tutto ciò che decidono — il piano, il rifiuto,
 la disponibilità dell'azione — e nulla di ciò che dipingono.
+
+---
+
+## 1.15.1 — una funzionalità dietro una scorciatoia che nessuno trova non è consegnata
+
+Segnalazione dall'uso, in tre righe: nell'editor sette voci, nella Structure View tre, **sul diagramma
+niente**.
+
+Le prime due erano corrette. Tre voci nella Structure View significa che il clic era su un **nodo
+classe**: le quattro degli accessori si nascondono perché vogliono un campo selezionato, le tre nuove
+compaiono perché vogliono una classe. È il comportamento voluto.
+
+La terza era un difetto mio, e non di codice. Le azioni del canvas sono restituite da
+`DiagramProvider.getNodeIntentionActions()`, e la piattaforma le espone tramite `Uml.NodeIntentions`,
+che è dichiarata `use-shortcut-of="ShowIntentionActions"` — cioè **`Alt+Enter`** su un nodo selezionato.
+Funzionavano. Semplicemente non c'era modo di scoprirle: la prima cosa che si fa su un nodo è il clic
+destro.
+
+**La correzione mette il sottomenu *Generate* nel menu contestuale del diagramma**, e il meccanismo
+merita di essere scritto perché non è ovvio:
+
+- il menu è il gruppo `UML.DefaultGraphPopup`, dichiarato dal plugin Diagrams, quindi
+  `<add-to-group>` deve stare in `pascal-diagram.xml` — nel descriptor principale sarebbe un errore
+  fatale, non una riga ignorata;
+- le azioni del canvas non sono registrate in XML e non si possono referenziare. Ma quelle della
+  Structure View sì, e leggono `PSI_ELEMENT_ARRAY`. **Il diagramma non pubblica quella chiave**:
+  nessuna classe del plugin uml la menziona. La pubblica ora
+  `PascalDiagramExtras.uiDataSnapshot`, che `UmlFileEditorImpl` consuma — così un gruppo solo serve
+  tre superfici invece di tre insiemi di azioni che divergono;
+- `DataSink.lazy` e non `set`: il valore si calcola solo se qualcuno lo chiede, che è la convenzione
+  dei componenti della piattaforma.
+
+Il risultato è che il clic destro su un nodo offre esattamente ciò che offre il clic destro su un nodo
+classe nella Structure View, e `Alt+Enter` continua a funzionare — resta l'unico modo di comprimere
+**una sola** classe.
+
+**Un test che avevo scritto l'ho buttato via perché violava §4.5.** Per coprire `uiDataSnapshot` avevo
+implementato un `DataSink` finto: `DataSink` è `@ApiStatus.NonExtendable`, e implementarlo è
+esattamente ciò che §4.5 vieta. Al suo posto è coperto il contratto su cui quell'adattatore poggia —
+che una `typeDecl` selezionata (ciò che un nodo contiene, al contrario di un campo) offra le tre voci —
+con sola API pubblica. Le quattro righe di adattatore restano non coperte, e questo è scritto nel test
+che le nomina.
+
+Gate: 788 test, 0 failures, 6 skipped; `verifyPlugin` `Compatible` su entrambe le build.
+
+La ragione per cui è 1.15.1 e non una correzione dentro la 1.15.0 è la stessa della 1.13.1: la 1.15.0
+era già installata nell'IDE dell'utente.

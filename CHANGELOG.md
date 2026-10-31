@@ -7,6 +7,17 @@ All notable, user-visible changes to the Object Pascal plugin. Format based on
 Engineering detail — decisions, verified facts and things deliberately left out — lives in
 `docs/HISTORY.md`. This file records only what a user of the plugin would notice.
 
+## [1.15.1] — 2026-10-31
+
+### Fixed
+
+- **The diagram's write actions were only reachable by a shortcut nobody would find.** On a class node
+  they lived behind `Uml.NodeIntentions`, which borrows its key from *Show Intention Actions* —
+  `Alt+Enter` — so right-clicking a node, which is the first thing anyone does, showed nothing of them.
+  The **Generate** submenu is now in the diagram's own context menu, with exactly what the Structure
+  View offers on the same selection. `Alt+Enter` still works and is still the only way to fold a single
+  class.
+
 ## [1.15.0] — 2026-10-31
 
 ### Added

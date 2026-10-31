@@ -143,6 +143,38 @@ class PascalNewMemberActionsTest : BasePlatformTestCase() {
         assertTrue("property", visible(PascalNewPropertyAction(), structureViewContext(field)))
     }
 
+    /**
+     * A selected **type declaration** offers the entries, which is what the UML diagram relies on.
+     *
+     * The diagram publishes its selected nodes under `PSI_ELEMENT_ARRAY` — the same key the Structure
+     * View uses — and a node's element is a `typeDecl`, not a field. So this is the diagram's path
+     * through code that can be tested: `PascalDiagramExtras.uiDataSnapshot` is four lines of adapter on
+     * top of it, and is not testable without extending `DataSink`, which is `@NonExtendable`.
+     */
+    fun testSelectingTheClassItselfOffersTheEntries() {
+        inEditor(aClassWithAField())
+        val declaration = PsiTreeUtil.findChildOfType(
+            myFixture.file,
+            com.activemind.intellij.pascal.psi.PascalTypeDecl::class.java,
+        )!!
+
+        assertTrue("field", visible(PascalNewFieldAction(), structureViewContext(declaration)))
+        assertTrue("property", visible(PascalNewPropertyAction(), structureViewContext(declaration)))
+        assertTrue("derived class", visible(PascalNewDerivedClassAction(), structureViewContext(declaration)))
+        assertTrue("the group", visible(PascalGenerateAccessorsGroup(), structureViewContext(declaration)))
+    }
+
+    /** On a class node the accessor entries hide, because they need a field. */
+    fun testSelectingTheClassItselfDoesNotOfferTheAccessorEntries() {
+        inEditor(aClassWithAField())
+        val declaration = PsiTreeUtil.findChildOfType(
+            myFixture.file,
+            com.activemind.intellij.pascal.psi.PascalTypeDecl::class.java,
+        )!!
+
+        assertFalse(visible(PascalGenerateGettersAction(), structureViewContext(declaration)))
+    }
+
     fun testSelectingNothingUsefulOffersNothing() {
         inEditor(aClassWithAField())
 

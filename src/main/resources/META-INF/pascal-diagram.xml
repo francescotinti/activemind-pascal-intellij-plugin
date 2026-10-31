@@ -16,4 +16,25 @@
     <extensions defaultExtensionNs="com.intellij">
         <diagram.Provider implementation="com.activemind.intellij.pascal.diagram.PascalUmlProvider"/>
     </extensions>
+
+    <actions>
+        <!--
+            The same "Generate" submenu the Structure View has, in the diagram's own right-click menu.
+
+            It must live here and not in the main descriptor: `UML.DefaultGraphPopup` is declared by the
+            Diagrams plugin, and adding to a group that does not exist is a fatal descriptor error.
+
+            The group already decides its own visibility from the selection, and the selection reaches
+            it because `PascalDiagramExtras.uiDataSnapshot` publishes `PSI_ELEMENT_ARRAY` — the same key
+            the Structure View supplies. Right-clicking a class node therefore offers exactly what
+            right-clicking a class node in the Structure View offers.
+
+            The node actions returned by `getNodeIntentionActions()` stay as they are: they are reached
+            with Alt+Enter, which is the platform's convention for intentions, and they remain the only
+            way to fold a single class. This adds the discoverable path without removing that one.
+        -->
+        <reference ref="Pascal.GenerateAccessors">
+            <add-to-group group-id="UML.DefaultGraphPopup" anchor="first"/>
+        </reference>
+    </actions>
 </idea-plugin>

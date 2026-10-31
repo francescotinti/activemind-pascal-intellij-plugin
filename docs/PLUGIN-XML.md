@@ -237,3 +237,32 @@ command deve aprirsi dopo, o un `Ctrl+Z` annulla l'essere stati interrogati inve
 
 Le tre azioni di compressione (1.14.0) sovrascrivono lo stesso `isUndoable` per la ragione opposta: non
 modificano nulla, e una modifica di sola presentazione non deve prendere un write lock.
+
+### A.8-bis Il menu contestuale del diagramma (1.15.1)
+
+`getNodeIntentionActions()` espone le azioni di un nodo tramite `Uml.NodeIntentions`, che è
+`use-shortcut-of="ShowIntentionActions"` — **`Alt+Enter`**, non il clic destro. Una funzionalità
+raggiungibile solo così è consegnata a metà.
+
+Il clic destro del diagramma è il gruppo `UML.DefaultGraphPopup`, e agganciarvi il nostro sottomenu
+richiede due cose:
+
+```xml
+<!-- in pascal-diagram.xml, MAI nel descriptor principale: il gruppo è del plugin Diagrams -->
+<reference ref="Pascal.GenerateAccessors">
+    <add-to-group group-id="UML.DefaultGraphPopup" anchor="first"/>
+</reference>
+```
+
+e la pubblicazione della selezione, perché **il diagramma non espone `PSI_ELEMENT_ARRAY`** (nessuna
+classe del plugin uml la menziona) mentre le nostre azioni la leggono:
+
+```kotlin
+override fun uiDataSnapshot(sink: DataSink, nodes: List<DiagramNode<PsiElement>>, builder: DiagramBuilder) {
+    super.uiDataSnapshot(sink, nodes, builder)
+    sink.lazy(PlatformCoreDataKeys.PSI_ELEMENT_ARRAY) { nodes.map { it.identifyingElement }.toTypedArray() }
+}
+```
+
+`UmlFileEditorImpl` consuma quell'hook. `DataSink` è `@NonExtendable`: si chiama, non si implementa —
+nemmeno in un test (§4.5).

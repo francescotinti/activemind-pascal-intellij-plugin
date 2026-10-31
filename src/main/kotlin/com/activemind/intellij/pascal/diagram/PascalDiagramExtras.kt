@@ -1,7 +1,11 @@
 package com.activemind.intellij.pascal.diagram
 
+import com.intellij.diagram.DiagramBuilder
+import com.intellij.diagram.DiagramNode
 import com.intellij.diagram.extras.DiagramExtras
 import com.intellij.openapi.actionSystem.AnAction
+import com.intellij.openapi.actionSystem.DataSink
+import com.intellij.openapi.actionSystem.PlatformCoreDataKeys
 import com.intellij.psi.PsiElement
 
 /**
@@ -22,4 +26,32 @@ internal class PascalDiagramExtras : DiagramExtras<PsiElement>() {
         PascalCollapseAllClassesAction(),
         PascalExpandAllClassesAction(),
     )
+
+    /**
+     * Publishes the selected classes so the diagram's own right-click menu can host the same
+     * **Generate** submenu as the Structure View.
+     *
+     * Without this the write actions were reachable only through `Uml.NodeIntentions`, which borrows
+     * its shortcut from `ShowIntentionActions` — `Alt+Enter` on a selected node. It worked, and nobody
+     * would ever find it: the first thing anyone does on a diagram node is right-click. Shipping a
+     * feature behind an undiscoverable shortcut is shipping half of it.
+     *
+     * `PSI_ELEMENT_ARRAY` is the key because it is what the Structure View supplies and therefore what
+     * `PascalClassSelection` already reads — so one set of actions serves three surfaces instead of
+     * three sets drifting apart. Nothing in the Diagrams plugin publishes it; this is the hook
+     * (`UmlFileEditorImpl` consumes it) that lets a provider add to the editor's data context.
+     *
+     * `lazy` rather than `set`: the value is only computed if some action actually asks, which is the
+     * convention the platform's own components follow.
+     */
+    override fun uiDataSnapshot(
+        sink: DataSink,
+        nodes: List<DiagramNode<PsiElement>>,
+        builder: DiagramBuilder,
+    ) {
+        super.uiDataSnapshot(sink, nodes, builder)
+        sink.lazy(PlatformCoreDataKeys.PSI_ELEMENT_ARRAY) {
+            nodes.map { it.identifyingElement }.toTypedArray()
+        }
+    }
 }
