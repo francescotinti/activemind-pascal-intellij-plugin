@@ -2,7 +2,7 @@
 
 Living matrix tracking each Object Pascal construct through the pipeline. A construct is
 **supported** only when it satisfies every gate in "Definition of supported" below — not when it
-merely tokenizes. Update this table as coverage grows (CLAUDE.md §21).
+merely tokenizes. Update this table as coverage grows (§21, in the appendix below).
 
 Legend: ✅ done · 🚧 in progress · ⬜ planned · — n/a
 
@@ -11,7 +11,7 @@ Legend: ✅ done · 🚧 in progress · ⬜ planned · — n/a
 1. tokenizes; 2. parses valid code; 3. recovers on incomplete code; 4. yields useful PSI;
 5. has a positive **and** a negative test; 6. does not break the formatter; 7. is marked correctly here.
 
-## Tranche sequence (implementation order — CLAUDE.md §21.1)
+## Tranche sequence (implementation order — §21.1, in the appendix below)
 
 Foundational lexer/parser decisions for all tranches are fixed in `docs/GRAMMAR-DESIGN.md`
 (case-insensitivity, directives-vs-comments, includes, recovery skeleton, shared token model).
@@ -83,3 +83,73 @@ Foundational lexer/parser decisions for all tranches are fixed in `docs/GRAMMAR-
 Priority: FPC `{$mode objfpc}` → `{$mode delphi}` → common Object Pascal → widespread FPC
 extensions → Delphi source compatibility that needs no proprietary SDK/designer. Ambiguous
 semantics get a differential test against FPC before being marked supported (see `docs/TESTING.md`).
+
+---
+
+# Appendice — il piano di copertura originale
+
+Da `CLAUDE.md` §21: le tranche A–E e il criterio per dire che un costrutto è "supportato".
+
+> Numerazione storica: le sezioni conservano il numero che avevano in `CLAUDE.md`, perché
+> circa 150 commenti nel codice le citano per numero. La mappa completa è in `CLAUDE.md`.
+
+# 21. Grammar coverage plan
+
+Tenere `docs/GRAMMAR-COVERAGE.md` come matrice:
+
+| Costrutto | Lexer | Parser | PSI | Resolve | Completion | Tests | Stato |
+|---|---|---|---|---|---|---|---|
+| program | sì | sì | sì | n/a | n/a | sì | done |
+| unit | sì | sì | sì | sì | sì | sì | in progress |
+| class helper | sì | sì | sì | no | no | parziale | planned |
+
+## 21.1 Sequenza raccomandata
+
+### Tranche A
+
+- program/unit;
+- uses;
+- const/type/var;
+- routines;
+- begin/end;
+- chiamate e riferimenti semplici.
+
+### Tranche B
+
+- class/record/interface;
+- fields/methods/properties;
+- inheritance;
+- visibility.
+
+### Tranche C
+
+- control flow;
+- exceptions;
+- with;
+- nested routines.
+
+### Tranche D
+
+- generics;
+- helpers;
+- operator overload;
+- advanced directives.
+
+### Tranche E
+
+- asm;
+- packages;
+- exports;
+- rare dialect extensions.
+
+## 21.2 Criterio di “supportato”
+
+Un costrutto è supportato soltanto se:
+
+- tokenizza;
+- parsa codice valido;
+- recupera codice incompleto;
+- produce PSI utile;
+- ha test positivo e negativo;
+- non rompe formatter;
+- è indicato correttamente nella matrice.

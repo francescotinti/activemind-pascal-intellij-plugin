@@ -103,5 +103,278 @@ unverifiable or incompatible license is not used.
 
 - Fuzz/lexer-robustness tests use a **fixed seed**; assert no exceptions, no zero-length loops,
   monotonic offsets (CLAUDE.md §8.7).
-- Record benchmark numbers with hardware + corpus in `docs/STATUS.md`; treat the §18.2 budgets as
+- Record benchmark numbers with hardware + corpus in `docs/HISTORY.md`; treat the §18.2 budgets as
   targets to measure, not assertions to assume.
+
+---
+
+# Appendice — la strategia di test, per esteso
+
+Da `CLAUDE.md` §22 e Appendice B. In `CLAUDE.md` resta la regola operativa: fixture inline, un test
+di regressione per ogni bug, e i comandi.
+
+> Numerazione storica: le sezioni conservano il numero che avevano in `CLAUDE.md`, perché
+> circa 150 commenti nel codice le citano per numero. La mappa completa è in `CLAUDE.md`.
+
+# 22. Testing strategy completa
+
+## 22.1 Piramide dei test
+
+### Test puri Kotlin/JVM
+
+Per:
+
+- normalizzazione nomi;
+- command builder;
+- output parser;
+- XML model;
+- path macros;
+- type utility.
+
+Devono essere veloci e non avviare IDEA quando non serve.
+
+### Light platform tests
+
+Con `BasePlatformTestCase` per:
+
+- parsing;
+- PSI;
+- resolve;
+- completion;
+- formatter;
+- inspections;
+- find usages;
+- rename.
+
+### Heavy/integration tests
+
+Solo dove necessario:
+
+- run configurations;
+- project import;
+- indexing reale;
+- process execution;
+- FPC/lazbuild.
+
+### Manual smoke tests
+
+- `runIde`;
+- installazione ZIP;
+- apertura progetto reale;
+- editing;
+- build/run.
+
+## 22.2 Naming
+
+```text
+PascalLexerTest
+PascalParserTest
+PascalIncompleteParserTest
+PascalStubSerializationTest
+PascalUnitResolveTest
+PascalMemberResolveTest
+PascalCompletionTest
+PascalFindUsagesTest
+PascalRenameTest
+PascalFormatterTest
+PascalCompilerOutputParserTest
+PascalRunConfigurationTest
+LazarusProjectImporterTest
+```
+
+## 22.3 Fixture markers
+
+Adottare convenzioni:
+
+- `<caret>`;
+- `<selection>...</selection>`;
+- expected result files;
+- `.after.pas` per quick fixes/refactoring;
+- `.txt` per AST dump;
+- `.expected` per compiler output.
+
+## 22.4 Test FPC differenziali
+
+Creare programmi minimi compilabili per verificare comportamenti ambigui:
+
+```text
+src/test/testData/fpcDifferential/<case>/
+├── main.lpr
+├── unit1.pas
+└── expected.json
+```
+
+Uno script/task opt-in:
+
+```bash
+FPC_EXECUTABLE=/usr/bin/fpc ./gradlew fpcIntegrationTest
+```
+
+Non rendere obbligatoria FPC per i normali unit test della CI, salvo job dedicato.
+
+## 22.5 Snapshot/golden test
+
+Quando un golden cambia:
+
+- ispezionare il diff;
+- non usare update-all senza revisione;
+- spiegare il cambiamento;
+- assicurarsi che error recovery non sia peggiorato.
+
+## 22.6 Test di regressione
+
+Ogni bug corretto richiede:
+
+1. fixture minima che falliva;
+2. test con nome/issue;
+3. fix;
+4. test verde;
+5. aggiornamento changelog se user-visible.
+
+## 22.7 Test su sistemi operativi
+
+Matrice minima CI, quando il plugin raggiunge build/run:
+
+- Linux;
+- Windows;
+- macOS, se runner disponibile e budget compatibile.
+
+La maggior parte dei test IDE può restare su Linux; path/process/toolchain richiedono cross-platform.
+
+## 22.8 Comandi standard
+
+Controllo rapido:
+
+```bash
+./gradlew test
+```
+
+Rigenerazione:
+
+```bash
+./gradlew generateParser generateLexer
+```
+
+Controllo completo locale:
+
+```bash
+./gradlew clean \
+  generateParser \
+  generateLexer \
+  test \
+  verifyPluginProjectConfiguration \
+  verifyPluginStructure \
+  verifyPlugin \
+  buildPlugin
+```
+
+Parsing su corpus reale (opt-in, scarica sorgenti esterni):
+
+```bash
+./gradlew fetchCorpus    # scarica il corpus secondo il manifest (URL, commit, licenza, checksum)
+./gradlew corpusTest     # misura error element per 1000 righe; non fa parte di `test`
+```
+
+Su Windows eseguire task equivalenti con `gradlew.bat`.
+
+---
+
+# Appendice B — Convenzioni di test
+
+**La convenzione del repository è: fixture inline, nessun file su disco.** Tutti i test di
+piattaforma estendono `BasePlatformTestCase` e costruiscono il sorgente con
+`myFixture.configureByText`. Non esiste `src/test/testData/`, nessun test usa `getTestDataPath`,
+`configureByFile` o `ParsingTestCase`, e non ci sono golden file `.txt` di dump AST.
+
+La ragione è leggibilità del fallimento: con la fixture accanto all'assert si vede cosa è stato
+parsato senza aprire un secondo file, e un albero atteso non va riallineato a ogni modifica di
+`Pascal.bnf`. Il prezzo è che i sorgenti molto grandi non stanno in un test: quelli vanno nel
+corpus esterno (`./gradlew corpusTest`).
+
+## B.1 Test parser
+
+```kotlin
+package com.activemind.intellij.pascal.parser
+
+import com.intellij.psi.PsiErrorElement
+import com.intellij.psi.PsiFile
+import com.intellij.psi.util.PsiTreeUtil
+import com.intellij.testFramework.fixtures.BasePlatformTestCase
+
+class PascalParserTest : BasePlatformTestCase() {
+
+    private fun parse(text: String): PsiFile = myFixture.configureByText("Test.pas", text)
+
+    private fun errorsOf(file: PsiFile): List<String> =
+        PsiTreeUtil.findChildrenOfType(file, PsiErrorElement::class.java)
+            .map { "${it.errorDescription} at '${it.text.take(20)}'" }
+
+    private fun assertParsesCleanly(text: String) {
+        val file = parse(text)
+        assertEquals("unexpected parse errors", emptyList<String>(), errorsOf(file))
+    }
+
+    fun testMinimalProgram() = assertParsesCleanly(
+        """
+        program Hello;
+        begin
+          WriteLn('Hello');
+        end.
+        """.trimIndent()
+    )
+}
+```
+
+Un test di error recovery asserisce il numero di error element e che i nodi nominali
+sopravvivano, non il testo del messaggio di errore, che non è un contratto.
+
+## B.2 Test completion
+
+```kotlin
+class PascalCompletionTest : BasePlatformTestCase() {
+
+    fun testLocalVariable() {
+        myFixture.configureByText(
+            "Test.pas",
+            """
+            program P;
+            var Total: Integer;
+            begin
+              Tot<caret>
+            end.
+            """.trimIndent()
+        )
+        val items = myFixture.completeBasic()
+        assertNotNull(items)
+        assertTrue(items.map { it.lookupString }.contains("Total"))
+    }
+}
+```
+
+## B.3 Test resolve
+
+Un test multi-file crea ogni unit con `configureByText`/`addFileToProject`, mette `<caret>` sul
+riferimento e confronta **file e offset** del target risolto, non il solo testo del nome.
+
+Attenzione: senza un modulo con content root gli indici sono vuoti, quindi un test cross-unit che
+dipende dagli indici va scritto con la fixture che il modulo lo fornisce (§0-bis punto 11).
+
+## B.4 Test compiler output parser
+
+```kotlin
+class PascalCompilerOutputParserTest {
+    @Test
+    fun parsesErrorWithPosition() {
+        val line =
+            "src/main.pas(18,12) Error: Identifier not found \"Somma\""
+
+        val message = parser.parse(line)
+
+        assertEquals(Severity.ERROR, message?.severity)
+        assertEquals(18, message?.line)
+        assertEquals(12, message?.column)
+    }
+}
+```
+
+Il frammento è illustrativo; la fixture testuale è preferibile per output complessi.

@@ -71,7 +71,7 @@ Design foundations for the highest-risk component (lexer/parser) are decided in
 | `docs/GRAMMAR-COVERAGE.md` | Living coverage matrix seeded with tranches A–E |
 | `docs/TESTING.md` | Test pyramid, fixtures, FPC differential layer, corpus license discipline |
 | `docs/decisions/ADR-0001-native-psi-plugin.md` | Architecture decision: native PSI plugin |
-| `docs/STATUS.md` | This file |
+| `docs/HISTORY.md` | This file |
 | Milestone-0 bootstrap | `settings.gradle.kts`, `build.gradle.kts`, `gradle.properties`, `plugin.xml`, `PascalBundle.{kt,properties}`, `.gitignore`, `.editorconfig`, `gradle-wrapper.properties`, `README.md` — **authored, validate locally** |
 
 ## Decisions recorded
@@ -2061,3 +2061,75 @@ What actually remains, in order of how much it blocks:
   is low (6.2 per 1000 lines), so this is a tail of many small gaps, not a few large ones.
 - **The debugger** (milestone 12) is not started. Scope, risks and a realistic first target —
   Linux x86_64 with GDB over DWARF from `fpc -g` — are in `ROADMAP.md`.
+
+---
+
+# Appendice — le definizioni di "fatto", e come sono state soddisfatte
+
+Da `CLAUDE.md` §29.2–§29.5. Erano i cancelli dei tre MVP e della 1.0, **tutti attraversati**: la 1.0
+è uscita il 2026-07-27 e il log sopra ne riporta il percorso. Restano qui come riferimento su cosa
+fosse stato richiesto, non come lavoro da fare. Il cancello che vale ancora a ogni cambiamento —
+§29.1, la Definition of Done per ogni PR — è in `CLAUDE.md`.
+
+> Numerazione storica: le sezioni conservano il numero che avevano in `CLAUDE.md`.
+
+---
+
+# 29. Definition of Done — i cancelli di MVP e 1.0 (storici)
+
+## 29.2 MVP editor
+
+Completato quando:
+
+- file type;
+- lexer;
+- parser;
+- PSI;
+- highlighting;
+- folding;
+- Structure View;
+- formatter minimo;
+- zero crash sul corpus MVP;
+- ZIP installabile.
+
+## 29.3 MVP semantic
+
+Completato quando:
+
+- named PSI;
+- stubs/indices;
+- unit/local/member resolution base;
+- navigation;
+- completion base;
+- find usages;
+- rename;
+- test multi-file.
+
+## 29.4 MVP toolchain
+
+Completato quando:
+
+- FPC config;
+- build;
+- diagnostics cliccabili;
+- run;
+- cancellation;
+- path con spazi;
+- program + unit;
+- installazione locale documentata.
+
+## 29.5 Versione 1.0 proposta
+
+Non prima di:
+
+- supporto stabile `objfpc` e `delphi` per progetti CLI comuni;
+- parser robusto su corpus reale;
+- navigation/completion/rename affidabili;
+- FPC build/run;
+- import Lazarus read-only;
+- inspections ad alta confidenza;
+- performance accettabile;
+- Plugin Verifier pulito;
+- beta pubblica con issue critiche chiuse.
+
+Il debugger non è necessariamente requisito della 1.0.

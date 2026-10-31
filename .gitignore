@@ -29,5 +29,11 @@ build/
 
 # Local configuration
 local.properties
+
+# Personal Claude Code memory and settings: never shared.
+# Start from CLAUDE.local.md.example.
+CLAUDE.local.md
+.claude.local.md
+.claude/settings.local.json
 .env
 .env.*

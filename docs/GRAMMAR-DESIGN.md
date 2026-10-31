@@ -120,7 +120,7 @@ must import token constants from that same holder — **not** a hand-written par
 (spec §8.4). Sequencing:
 - Task 4 (lexer) runs before Task 5 (parser exists). Per spec §8.4, use a **documented transient
   token holder during Task 4 that is deleted in Task 5** once `PascalTypes` is generated. Do not
-  leave two permanent token sets. The transient holder is tracked in `docs/STATUS.md` and removed
+  leave two permanent token sets. The transient holder is tracked in `docs/HISTORY.md` and removed
   as the first step of Task 5.
 
 ---

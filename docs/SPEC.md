@@ -16,7 +16,7 @@ questo file** dove differiscono.
 
 # 6. Bootstrap esatto del progetto
 
-Questa sezione descrive la configurazione iniziale. Se una firma DSL è cambiata, Claude Code deve verificare la documentazione ufficiale del target e fare il minimo adattamento, annotandolo in `docs/STATUS.md`.
+Questa sezione descrive la configurazione iniziale. Se una firma DSL è cambiata, Claude Code deve verificare la documentazione ufficiale del target e fare il minimo adattamento, annotandolo in `docs/HISTORY.md`.
 
 ## 6.1 `settings.gradle.kts`
 
@@ -413,7 +413,7 @@ Creare un repository riproducibile e dimostrare che un plugin vuoto può essere 
 10. installare lo ZIP in una seconda istanza IDEA non usata come sandbox;
 11. redigere:
     - `README.md`;
-    - `docs/STATUS.md`;
+    - `docs/HISTORY.md`;
     - `docs/ARCHITECTURE.md`;
     - ADR sulla scelta PSI nativa;
 12. impostare la CI;
@@ -2014,7 +2014,7 @@ Ogni corpus esterno deve avere manifest con:
 - nessun memory leak noto nei test di apertura/chiusura progetto;
 - indexing cancellabile;
 - completion degrada in modo controllato;
-- benchmark registrati in `docs/STATUS.md`.
+- benchmark registrati in `docs/HISTORY.md`.
 
 ---
 
@@ -2106,7 +2106,7 @@ Comandi finali:
 2. verificare target 2026.2.0.1;
 3. controllare plugin installed;
 4. chiudere sandbox;
-5. allegare log essenziale in `docs/STATUS.md`.
+5. allegare log essenziale in `docs/HISTORY.md`.
 
 ## Task 3 — File type
 
@@ -2144,11 +2144,11 @@ Non iniziare resolver, completion o FPC integration prima che Task 5 sia stabile
 
 Usare questo prompt nel repository:
 
-> Leggi integralmente `CLAUDE.md`. Esegui soltanto il Task 1 della sezione 31. Prima ispeziona il repository e riporta eventuali conflitti con la specifica. Configura il progetto per IntelliJ IDEA 2026.2.0.1, Java 25, Gradle Wrapper 9.5.0, Kotlin 2.4.10, IntelliJ Platform Gradle Plugin 2.18.1 e IntelliJ Platform GrammarKit subplugin 2.18.1. Non implementare ancora supporto Pascal. Non usare API interne. Esegui tutti i comandi di accettazione del Task 1, correggi gli errori riproducibili e aggiorna `docs/STATUS.md` con comandi, risultati e scostamenti. Non dichiarare successo senza uno ZIP prodotto in `build/distributions`.
+> Leggi integralmente `CLAUDE.md`. Esegui soltanto il Task 1 della sezione 31. Prima ispeziona il repository e riporta eventuali conflitti con la specifica. Configura il progetto per IntelliJ IDEA 2026.2.0.1, Java 25, Gradle Wrapper 9.5.0, Kotlin 2.4.10, IntelliJ Platform Gradle Plugin 2.18.1 e IntelliJ Platform GrammarKit subplugin 2.18.1. Non implementare ancora supporto Pascal. Non usare API interne. Esegui tutti i comandi di accettazione del Task 1, correggi gli errori riproducibili e aggiorna `docs/HISTORY.md` con comandi, risultati e scostamenti. Non dichiarare successo senza uno ZIP prodotto in `build/distributions`.
 
 Prompt per Task 2:
 
-> Leggi `CLAUDE.md` e `docs/STATUS.md`. Esegui soltanto il Task 2 della sezione 31. Avvia `runIde` sul target esatto 2026.2.0.1, verifica che il plugin venga caricato senza eccezioni e documenta il risultato. Non aggiungere feature linguistiche.
+> Leggi `CLAUDE.md` e `docs/HISTORY.md`. Esegui soltanto il Task 2 della sezione 31. Avvia `runIde` sul target esatto 2026.2.0.1, verifica che il plugin venga caricato senza eccezioni e documenta il risultato. Non aggiungere feature linguistiche.
 
 Prompt per Task 3:
 

@@ -32,7 +32,7 @@ import kotlin.io.path.readText
  * exactly this and it is the one guarantee that must hold on arbitrary input.
  *
  * **Asserted against a floor:** the share of files parsing with zero error elements. The floor comes from
- * an observed baseline recorded in `docs/STATUS.md`, not from an aspiration — a threshold nobody has
+ * an observed baseline recorded in `docs/HISTORY.md`, not from an aspiration — a threshold nobody has
  * measured is a threshold that will be silenced the first time it fails.
  *
  * **Only measured:** which files are worst. Demanding a clean parse everywhere would be wrong, not
@@ -333,7 +333,7 @@ class PascalCorpusTest : BasePlatformTestCase() {
          * packages: **7 595 files, 3 057 297 lines, 42.6% clean**, 19 011 error elements, zero
          * exceptions, zero files abandoned, 22 seconds. An earlier baseline of 39.9% covered the RTL
          * alone (1 636 files); the packages are where the dialect corners live, so the number is not
-         * comparable with it and the older one is kept only in docs/STATUS.md as history.
+         * comparable with it and the older one is kept only in docs/HISTORY.md as history.
          *
          * The floor sits a little under it. Raise it as triage lands; never lower it to make a run pass —
          * a threshold moved to accommodate a regression is a threshold that has stopped doing anything.

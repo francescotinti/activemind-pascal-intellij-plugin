@@ -3,7 +3,7 @@
 What a 2.0 would need, why, and what it would cost. Written 2026-07-28; last revised with 1.10.3
 shipped.
 
-`CHANGELOG.md` records what a user would notice in each release; `docs/STATUS.md` records how the current
+`CHANGELOG.md` records what a user would notice in each release; `docs/HISTORY.md` records how the current
 state was reached and what remains unproven. This file is the only forward-looking document, and it is
 opinionated on purpose: a list of everything possible would help nobody choose.
 
@@ -85,7 +85,7 @@ a line is not.
 
 ## Before it can be published
 
-- **Confirm the CI actually runs.** `build.yml` and `compatibility.yml` exist and `docs/STATUS.md` records
+- **Confirm the CI actually runs.** `build.yml` and `compatibility.yml` exist and `docs/HISTORY.md` records
   them as never executed — no authenticated access was available. Now that everything is pushed, the
   Actions tab settles it. Green there would be the first time this code was built by anyone but us.
 - **Cross-platform.** Toolchain detection, run configuration and path handling are exercised on Linux
@@ -118,3 +118,113 @@ a line is not.
 2. Conditional compilation in the indices — the correctness debt, in the same cycle.
 3. ~~Optimize Imports, live templates, Code Style page~~ — done in 1.10.0.
 4. Everything else, in a 2.1.
+
+---
+
+# Appendice — classi di priorità, decisioni aperte e rischi
+
+Le sezioni che seguono vengono da `CLAUDE.md` §30, §33 e §34. Il corpo del documento sopra è la
+versione opinata e datata: dice cosa fare **adesso**. Questa appendice è la classificazione di lungo
+periodo, utile per collocare una richiesta nuova senza riaprire la discussione.
+
+Dove si sovrappongono, il corpo sopra vince: è più recente.
+
+> Numerazione storica: le sezioni conservano il numero che avevano in `CLAUDE.md`.
+
+---
+
+# 30. Backlog prioritizzato
+
+## P0 — Bloccante
+
+- bootstrap 2026.2.0.1;
+- Java 25;
+- lexer/parser;
+- PSI;
+- no crash;
+- build/install;
+- test.
+
+## P1 — Valore core
+
+- stubs;
+- resolution;
+- navigation;
+- completion;
+- find usages;
+- rename;
+- FPC build/run.
+
+## P2 — Adozione
+
+- Lazarus import;
+- formatter;
+- docs;
+- inspections;
+- quick fixes;
+- project templates.
+
+## P3 — Avanzato
+
+- generics completi;
+- helper;
+- conditional compilation accurata;
+- include semantic;
+- optimize uses;
+- advanced refactoring;
+- debugger.
+
+## P4 — Futuro
+
+- LFM/DFM awareness;
+- visual designer interoperability;
+- Delphi toolchain;
+- remote development;
+- Fleet/altre IDE JetBrains se compatibili;
+- AI semantic API del plugin.
+
+---
+
+# 33. Decisioni da prendere prima della pubblicazione
+
+Queste scelte non devono essere inventate da Claude Code.
+
+**Decise** (2026-07-26 / 07-28, valori nell'intestazione):
+
+1. nome definitivo → `Active Mind Object Pascal`;
+2. plugin ID definitivo → `com.activemind.pascal`, **permanente dopo la pubblicazione**;
+3. dominio/package definitivo → `com.activemind.intellij.pascal`;
+4. licenza → Artistic License 2.0;
+6. riuso materiali I-Pascal → **nessun riuso**, implementazione indipendente (§7.3 di `docs/SPEC.md`).
+
+**Ancora aperte:**
+
+5. repository pubblico o privato;
+7. supporto Community/Ultimate dichiarato (dal 2026 le edizioni sono unificate: §0-bis punto 4);
+8. sistema operativo primario;
+9. compatibilità minima oltre 2026.2 — `until-build` è ancora non specificato e la matrice del
+   Plugin Verifier contiene solo il target: decidere l'una o allargare l'altra prima di dichiarare
+   compatibilità futura;
+10. strategia Marketplace (upload iniziale, screenshot, categoria e tag restano manuali);
+11. governance e maintainer;
+12. telemetria, presumibilmente nessuna;
+13. politica security disclosure.
+
+---
+
+# 34. Rischi principali e mitigazioni
+
+| Rischio | Impatto | Mitigazione |
+|---|---|---|
+| Grammatica troppo ampia subito | progetto bloccato | tranche incrementali e golden tests |
+| Parser non tollerante | UX inutilizzabile | fixture troncate/error recovery |
+| API JetBrains instabili | build rotta | target pinning, API pubbliche, verifier |
+| Risoluzione lenta | freeze | stubs, indices, cache corrette |
+| Falsi positivi semantici | perdita fiducia | feature conservative e multi-target |
+| Conditional compilation | simboli incoerenti | fasi esplicite e config defines |
+| Include contestuali | PSI ambiguo | navigation prima, semantica dopo |
+| Toolchain cross-platform | bug path/process | command args strutturati e CI OS |
+| Riuso I-Pascal senza licenza | rischio legale | clean implementation e audit |
+| Debugger | enorme complessità | post-MVP |
+| Refactoring corrompe codice | danno utente | preview, tests, rollout progressivo |
+| Scope creep Delphi/Lazarus GUI | ritardi | non-obiettivi chiari |

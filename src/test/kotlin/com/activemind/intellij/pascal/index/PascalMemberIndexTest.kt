@@ -157,7 +157,7 @@ class PascalMemberIndexTest : BasePlatformTestCase() {
         // NB: the declaring unit IS parsed by the end of a full `completeBasic()`. The resolution and
         // member layers no longer do it — that is asserted directly below, against the API, where the
         // measurement is unambiguous — but something else in the completion pipeline still touches it.
-        // Isolating that is the remaining work; see docs/STATUS.md.
+        // Isolating that is the remaining work; see docs/HISTORY.md.
     }
 
     /**

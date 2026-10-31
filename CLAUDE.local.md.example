@@ -1,0 +1,28 @@
+# CLAUDE.local.md — note personali (non condivise)
+
+Copia questo file in `CLAUDE.local.md`. È in `.gitignore`: non finisce nel repository e non vincola
+nessun altro. Serve per ciò che è vero sulla **tua** macchina e non sul progetto.
+
+Il `CLAUDE.md` di root resta il contratto: qui non si mettono regole, si mettono fatti locali.
+
+## Toolchain
+
+- `fpc` è in `/usr/bin/fpc`, versione 3.2.3 (pacchetto Fedora `fpc-3.2.4~rc1-3.fc44`).
+- Lazarus non è installato: le milestone Lazarus si verificano solo via fixture.
+- JDK 25 per Gradle: `/usr/lib/jvm/...`.
+
+## Progetti Pascal usati per i test manuali
+
+- `~/…/pascal001` — progetto minimo creato dal wizard.
+- `~/…/unit001.pas` — il file su cui era stata aperta la segnalazione sul formatter.
+
+## Nota su altri plugin Pascal installati
+
+`dev.meanmail.pascal` (Pascal Flow) registra le stesse estensioni. È disabilitato in
+`disabled_plugins.txt`, ma se il formatter o l'highlighting sembrano morti nella sandbox, è la prima
+cosa da controllare.
+
+## Preferenze
+
+- Rispondimi in italiano.
+- Non eseguire `git push` senza che io lo chieda.

@@ -1,6 +1,6 @@
 # Architecture
 
-How the plugin is put together. This describes the shape of the code as it is; `docs/STATUS.md` records
+How the plugin is put together. This describes the shape of the code as it is; `docs/HISTORY.md` records
 how it got that way and why particular alternatives were rejected, and `CLAUDE.md` is the binding
 specification the shape answers to.
 
@@ -16,7 +16,7 @@ and **no feature may scan the project** — anything cross-file goes through an 
 
 ## Layers
 
-`CLAUDE.md` §4.2 defines five layers. Each maps to packages under
+§4.2, in the appendix below, defines five layers. Each maps to packages under
 `src/main/kotlin/com/activemind/intellij/pascal/`:
 
 | Layer | Packages | Responsibility |
@@ -77,7 +77,7 @@ claim "this does not parse the declaring unit" is checked mechanically rather th
 how three separate accidental parses were found, one of which parsed *every file in the directory* on
 every unresolved name.
 
-**Types** (`types/`) are a deliberately shallow model (`CLAUDE.md` §20.2). `Unknown` and `Error` are
+**Types** (`types/`) are a deliberately shallow model (§20.2, in the appendix below). `Unknown` and `Error` are
 distinct and the distinction is load-bearing: "we could not work this out" must never be presented as
 "this is wrong". Inference covers what member access needs — declared types, aliases, pointers, arrays,
 generic substitution — and returns `Unknown` rather than guessing. Arithmetic is *not* folded, because
@@ -85,7 +85,7 @@ the result type depends on promotion rules and operator overloads.
 
 **Directives** (`directives/`) give the opaque `{$…}` token meaning: one parser serves both include
 navigation and conditional evaluation. Inactive branches are reported as ranges, never removed from the
-PSI — excluded code stays parsed, editable and navigable (`CLAUDE.md` §20.4).
+PSI — excluded code stays parsed, editable and navigable (§20.4, in the appendix below).
 
 ## Layer C — project model
 
@@ -152,3 +152,268 @@ Single-module Gradle project. Generated lexer and parser sources live under
 `build/generated/sources/grammarkit-lexer/` and `…-parser/` — separate roots, never committed, always
 reproducible from the grammars. `generateLexer` needs `pathToClass` set explicitly or it reports
 UP-TO-DATE with its output deleted. Kotlin stdlib is not bundled; the platform provides it.
+
+---
+
+# Appendice — la specifica di architettura
+
+Le due sezioni che seguono vengono da `CLAUDE.md` §4 e §20. Il corpo del documento sopra descrive
+il codice **come è**; questa appendice descrive ciò che era stato **specificato**, e resta qui perché
+molti commenti nel codice la citano per numero (§20.4, §20.5 e §20.6 in particolare).
+
+I vincoli operativi — scelte architetturali (§4.3), threading (§4.4) e API proibite (§4.5) — **non**
+sono qui: restano in `CLAUDE.md`, perché vincolano ogni modifica.
+
+> Numerazione storica: le sezioni conservano il numero che avevano in `CLAUDE.md`, perché
+> circa 150 commenti nel codice le citano per numero. La mappa completa è in `CLAUDE.md`.
+
+# 4. Architettura
+
+## 4.1 Vista generale
+
+```text
+IntelliJ Platform
+├── Editor e UI
+├── PSI / AST / References
+├── Stub Index / File-Based Index
+├── Completion / Navigation / Refactoring
+├── Inspections / Quick Fixes
+├── Run Configuration / Process Handler
+└── Settings / Project Services
+        │
+        ▼
+Object Pascal Plugin
+├── Lexer JFlex
+├── Parser Grammar-Kit
+├── PSI generato + mixin manuali
+├── Modello dei simboli
+├── Resolver e type system incrementale
+├── Indici case-insensitive
+├── Project model Pascal
+├── Integrazione FPC
+└── Importatore Lazarus
+        │
+        ▼
+Tool esterni
+├── fpc
+├── lazbuild
+└── GDB/LLDB, soltanto nella fase debugger
+```
+
+## 4.2 Layer obbligatori
+
+### Layer A — Syntax
+
+Responsabilità:
+
+- tokenizzazione;
+- parser;
+- gestione degli errori;
+- AST/PSI;
+- file root differenti per program/unit/include;
+- compiler directives.
+
+### Layer B — Symbols and Types
+
+Responsabilità:
+
+- dichiarazioni nominali;
+- scope;
+- visibilità;
+- overload;
+- inheritance;
+- tipi;
+- riferimenti;
+- risoluzione;
+- simboli builtin.
+
+### Layer C — Project Model
+
+Responsabilità:
+
+- sorgenti;
+- main program;
+- unit path;
+- include path;
+- library path;
+- defines;
+- mode;
+- target CPU/OS;
+- build modes;
+- dipendenze tra unit e package.
+
+### Layer D — Toolchain
+
+Responsabilità:
+
+- individuazione FPC;
+- interrogazione versione/target;
+- costruzione comando;
+- compilazione;
+- diagnostica;
+- esecuzione;
+- cancellazione del processo;
+- output console.
+
+### Layer E — IDE Features
+
+Responsabilità:
+
+- highlighting;
+- navigation;
+- completion;
+- documentation;
+- find usages;
+- rename;
+- formatter;
+- inspections;
+- quick fixes;
+- refactoring.
+
+---
+
+# 20. Modello semantico dettagliato
+
+## 20.1 Scope
+
+Rappresentare scope senza costruire un secondo AST completo. Possibili astrazioni:
+
+```text
+PascalScope
+PascalSymbol
+PascalCallableSymbol
+PascalTypeSymbol
+PascalVariableSymbol
+PascalUnitSymbol
+PascalVisibility
+PascalResolveContext
+PascalResolveResult
+```
+
+Le astrazioni devono poter referenziare PSI o stub senza forzarne il caricamento.
+
+## 20.2 Tipi
+
+Gerarchia logica iniziale:
+
+```text
+PascalType
+├── PascalUnknownType
+├── PascalErrorType
+├── PascalPrimitiveType
+├── PascalNamedType
+├── PascalAliasType
+├── PascalPointerType
+├── PascalArrayType
+├── PascalSetType
+├── PascalFileType
+├── PascalRoutineType
+├── PascalClassType
+├── PascalRecordType
+├── PascalInterfaceType
+├── PascalEnumType
+├── PascalSubrangeType
+├── PascalGenericParameterType
+└── PascalSpecializedType
+```
+
+Distinguere:
+
+- unknown: informazione non disponibile;
+- error: costruzione semanticamente invalida;
+- unresolved named type;
+- nil-compatible types;
+- aliases;
+- identity vs compatibility.
+
+## 20.3 Inferenza
+
+Implementare progressivamente:
+
+- literal;
+- variable/reference;
+- unary/binary;
+- call return;
+- member access;
+- index;
+- cast;
+- `Self`;
+- `inherited`;
+- generic specialization;
+- conditional/case expression solo se il dialetto la supporta.
+
+Ogni inferenza deve avere:
+
+- input PSI;
+- context;
+- risultato;
+- dipendenze cache;
+- test.
+
+## 20.4 Direttive condizionali
+
+Questa è una delle parti più rischiose.
+
+Fase 1:
+
+- tokenizzare e mostrare;
+- non eliminare rami dal PSI;
+- mantenere struttura tollerante.
+
+Fase 2:
+
+- valutare subset:
+  - `IFDEF`;
+  - `IFNDEF`;
+  - `DEFINE`;
+  - `UNDEF`;
+  - `ELSE`;
+  - `ENDIF`;
+- configurazione defines di progetto;
+- evidenziare ramo inattivo senza rimuoverlo.
+
+Fase 3:
+
+- espressioni condizionali FPC;
+- include;
+- mode/target-dependent defines;
+- cache per configuration.
+
+Requisiti:
+
+- il ramo inattivo deve restare modificabile;
+- navigation può degradare;
+- non indicizzare simboli inattivi come attivi nella configurazione selezionata;
+- valutazione coerente con casing;
+- nessuna esecuzione di direttive pericolose.
+
+## 20.5 Include
+
+Fase iniziale:
+
+- risolvere il path di `{$I ...}`/`{$INCLUDE ...}`;
+- navigation al file include;
+- diagnostica path mancante.
+
+Fase avanzata:
+
+- comporre visibilità/simboli fra includente e include;
+- evitare duplicazioni di PSI;
+- gestire include usato in più contesti;
+- invalidare correttamente.
+
+Non implementare include come copia fisica del testo nel documento.
+
+## 20.6 Pairing declaration/implementation
+
+Per routine di unit/class:
+
+- collegare declaration e implementation;
+- Go to Declaration/Implementation;
+- considerare overload;
+- signature matching;
+- generic parameters;
+- calling convention/direttive rilevanti;
+- method qualifiers.
+
+Non accoppiare per solo nome.

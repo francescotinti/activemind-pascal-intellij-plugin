@@ -23,7 +23,7 @@ import com.intellij.testFramework.fixtures.BasePlatformTestCase
  *  - **structure** — whether resolution still comes from stubs. `getStub()` is non-null only while a
  *    file's AST has not been loaded, so it is exact, deterministic, and identifies the regression.
  *
- * The measured figures are recorded in `docs/STATUS.md`, which is where §18.6 asks for them; the
+ * The measured figures are recorded in `docs/HISTORY.md`, which is where §18.6 asks for them; the
  * ceilings below are deliberately an order of magnitude above them, so only a genuine complexity change
  * trips this test.
  */
@@ -76,7 +76,7 @@ class PascalScalabilityTest : BasePlatformTestCase() {
      *
      * What it does catch is an order-of-magnitude change: something that turns a lookup into a re-parse
      * or a quadratic walk. The complexity *claim* rests on the structural tests below and on the figures
-     * recorded in docs/STATUS.md, not on this.
+     * recorded in docs/HISTORY.md, not on this.
      */
     fun testBulkLookupsStayFarBelowAnyInteractiveBudget() {
         buildCorpus("Bulk", 400)

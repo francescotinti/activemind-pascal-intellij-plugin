@@ -98,18 +98,41 @@ from `src/main/grammar/Pascal.flex` and `Pascal.bnf` on every build.
 
 ## Documentation
 
+Three files answer three different questions, and nothing else belongs in them:
+
+| Doc | Answers |
+|---|---|
+| `CLAUDE.md` | **The rules.** The contract every change is held to: constraints, workflow, testing and commit conventions. No history, no plans |
+| `ROADMAP.md` | **What is left.** The only forward-looking document: what a 2.0 would need, in what order, and what it would cost |
+| `docs/HISTORY.md` | **What happened.** Append-only engineering log: how the current state was reached, which defects were found and why. The entry nearest the bottom is the current one |
+
+Everything else is reference, in `docs/`:
+
 | Doc | Contents |
 |---|---|
-| `CLAUDE.md` | The binding project specification — the contract every change is held to |
-| `docs/SPEC.md` | Bootstrap and milestones 0–12, moved out of `CLAUDE.md` §6–§19 and §31–§32. History: why things are built the way they are, not a plan |
-| `ROADMAP.md` | The only forward-looking document: what a 2.0 would need, and what it would cost |
-| `CHANGELOG.md` | What a user would notice, per release |
-| `docs/20260727_fable5.md` | Project analysis and the prescriptive road to 1.0 |
 | `docs/ARCHITECTURE.md` | How the plugin is put together, layer by layer |
-| `docs/RESOLUTION.md` | How a name becomes a declaration |
-| `docs/STATUS.md` | Append-only engineering log: how the current state was reached. The entry nearest the bottom is the current one |
-| `docs/VERIFICATION.md` | Fact-check of versions, APIs and toolchain, with sources |
-| `docs/GRAMMAR-DESIGN.md` | Lexer/parser foundational decisions |
+| `docs/SCOPE.md` | Which dialects, file types and constructs are in scope |
 | `docs/GRAMMAR-COVERAGE.md` | Which constructs are supported, and to what depth |
-| `docs/TESTING.md` | Testing strategy |
+| `docs/GRAMMAR-DESIGN.md` | Lexer and parser foundational decisions |
+| `docs/RESOLUTION.md` | How a name becomes a declaration |
+| `docs/TESTING.md` | Testing strategy and fixture conventions |
+| `docs/BUILD.md` | Prerequisites, sandbox, debugging, local installation |
+| `docs/RELEASE.md` | Verification gates, CI, publishing, manual checklist |
+| `docs/TROUBLESHOOTING.md` | Recurring failures and what to check |
+| `docs/CONVENTIONS.md` | Code conventions in full |
+| `docs/PLUGIN-XML.md` | Which extension point serves which feature |
+| `docs/REFERENCES.md` | Official sources |
+| `docs/VERIFICATION.md` | Fact-check of versions, APIs and toolchain, with sources |
+| `docs/SPEC.md` | The original bootstrap and milestone specification (archive) |
+| `docs/20260727_fable5.md` | Project analysis and the prescriptive road to 1.0 |
 | `docs/decisions/` | Architecture decision records |
+| `CHANGELOG.md` | What a user would notice, per release |
+
+`src/main/grammar/CLAUDE.md` holds the rules that apply only when editing the grammar; Claude Code
+loads it when working in that directory. `CLAUDE.local.md.example` is a template for personal,
+machine-specific notes that are never committed.
+
+Two of those rules are enforced rather than stated: `.claude/settings.json` registers hooks that
+refuse any write under `build/generated/` and, when `Pascal.bnf` is edited, require
+`PascalStubDefinition.stubVersion` to move with it. The second one exists because that rule was
+written down and still got missed once, in 1.10.1.

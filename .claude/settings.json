@@ -1,0 +1,23 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/block-generated-sources.sh\"",
+            "timeout": 10,
+            "statusMessage": "Checking generated sources"
+          },
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/grammar-stub-version.sh\"",
+            "timeout": 10,
+            "statusMessage": "Checking stub version"
+          }
+        ]
+      }
+    ]
+  }
+}

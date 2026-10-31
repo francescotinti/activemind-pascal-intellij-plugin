@@ -5,7 +5,7 @@ All notable, user-visible changes to the Object Pascal plugin. Format based on
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 Engineering detail — decisions, verified facts and things deliberately left out — lives in
-`docs/STATUS.md`. This file records only what a user of the plugin would notice.
+`docs/HISTORY.md`. This file records only what a user of the plugin would notice.
 
 ## [1.11.0] — 2026-07-28
 
