@@ -88,6 +88,8 @@ a line is not.
 - **Confirm the CI actually runs.** `build.yml` and `compatibility.yml` exist and `docs/HISTORY.md` records
   them as never executed — no authenticated access was available. Now that everything is pushed, the
   Actions tab settles it. Green there would be the first time this code was built by anyone but us.
+- **Keep `platformVerifyVersion` honest.** It names the newest 2026.2 patch in use. An IDE upgrade
+  that nobody reflects there silently narrows the matrix back to one build.
 - **Cross-platform.** Toolchain detection, run configuration and path handling are exercised on Linux
   only. §22.7 asks for Windows and macOS, which differ in separators, executable suffixes and conventions.
 - **A corpus baseline in CI**, so a grammar change cannot quietly regress the numbers. They are measured
@@ -97,9 +99,12 @@ a line is not.
   the changelog; signing and publishing are configured and inert until their credentials exist. What is
   left is not in the repository — **screenshots, category and tags, and the first upload**, which creates
   the listing and fixes the plugin ID forever.
-- **Decide `until-build`.** It is unset, so the plugin claims compatibility with every future IDE while
-  the verifier has checked exactly one build. Either bound it or widen the verification matrix; leaving
-  both as they are is the one combination that is simply untrue.
+- ~~**Decide `until-build`.**~~ **Half settled, 2026-10-31.** The verification matrix was widened
+  instead of bounding the declaration: `verifyPlugin` now checks `262.8665.337` (the compile target)
+  and `262.11879.100` (2026.2.4, the build actually in use), both `Compatible`. So the claim is no
+  longer unverified *within the 262 branch*. `until-build` stays unset, which still promises branches
+  nobody has seen — bounding it, or adding the next branch to the matrix when one appears, remains a
+  decision. What changed is that the promise and the evidence now overlap.
 - **Two sandbox checks that no light test can stand in for**, both recorded rather than hidden: that the
   synthetic library really lands in the project's search scope, and that a project created by the wizard
   really comes up with a live module. Both links broke at some point precisely because only the pieces

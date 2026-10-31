@@ -2133,3 +2133,33 @@ Non prima di:
 - beta pubblica con issue critiche chiuse.
 
 Il debugger non è necessariamente requisito della 1.0.
+
+---
+
+## The development IDE moved to 2026.2.4, and the matrix had not (2026-10-31)
+
+The development machine is on **IntelliJ IDEA 2026.2.4, build 262.11879.100**. The project pins
+`platformVersion=2026.2.0.1`, build `262.8665.337`, and the Plugin Verifier matrix held that one
+build.
+
+Nothing was broken, and that is the point worth recording. `since-build 262` with no `until-build`
+means the plugin loads anywhere in the branch, and it did: a 1.10.3 build was found installed and
+running in 2026.2.4. What was missing was not compatibility but **evidence of it** — the plugin
+declared every future IDE while one build had ever been checked, the combination `ROADMAP.md` had
+been calling the only untrue one.
+
+Widened the matrix rather than bounding the declaration: a new `platformVerifyVersion` property adds
+a second entry to `pluginVerification.ides`, so the compile target stays on the **older** build while
+verification covers both ends. Compiling against the newer SDK would have been the easier-looking
+move and the wrong one — it can pull in references absent from earlier 262 patches that
+`since-build 262` keeps promising.
+
+Result: `com.activemind.pascal:1.11.0 against IU-262.8665.337: Compatible` and
+`against IU-262.11879.100: Compatible`.
+
+**A second finding, from looking rather than from asking.** The plugin installed in the development
+IDE was **1.10.3**, dated 28 July 21:44 — two releases behind the repository. Any observation of
+plugin behaviour made in that IDE was an observation of older code. This repeats the shape of the
+1.9.0 formatter report, which dissolved once the installed build turned out to predate the fix. The
+check costs one `ls` of the plugin directory and belongs before any investigation that starts from
+what the IDE appeared to do.

@@ -24,6 +24,7 @@ group = providers.gradleProperty("pluginGroup").get()
 version = providers.gradleProperty("pluginVersion").get()
 
 val platformVersion = providers.gradleProperty("platformVersion")
+val platformVerifyVersion = providers.gradleProperty("platformVerifyVersion")
 val pluginId = providers.gradleProperty("pluginId")
 val pluginName = providers.gradleProperty("pluginName")
 val pluginVendor = providers.gradleProperty("pluginVendor")
@@ -90,8 +91,11 @@ intellijPlatform {
     }
 
     pluginVerification {
+        // Both ends of the supported range, not just the compile target: `until-build` is
+        // unspecified, so a single-build matrix would let the plugin promise what nothing checks.
         ides {
             create(IntelliJPlatformType.IntellijIdea, platformVersion)
+            create(IntelliJPlatformType.IntellijIdea, platformVerifyVersion)
         }
     }
 }

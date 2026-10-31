@@ -3,7 +3,9 @@
 ## Active Mind Object Pascal — plugin linguistico nativo per IntelliJ IDEA
 
 **Stato:** 1.11.0 · milestone 0–10 consegnate · nessun debugger · 616 test verdi  
-**Target:** IntelliJ IDEA 2026.2.0.1, build `262.8665.337`, `since-build 262`  
+**Target di compilazione:** IntelliJ IDEA 2026.2.0.1, build `262.8665.337`, `since-build 262`  
+**Verificato su:** `262.8665.337` **e** `262.11879.100` (2026.2.4, la build in uso) — entrambe
+`Compatible`  
 **Plugin ID:** `com.activemind.pascal` — **permanente dopo la pubblicazione**  
 **Package radice:** `com.activemind.intellij.pascal` · **Vendor:** Active Mind  
 **Licenza:** Artistic License 2.0  
@@ -227,8 +229,9 @@ Verifier può scoprire vanno cercati con una run locale prima di ogni release.
 
 | Componente | Versione | Nota |
 |---|---:|---|
-| IntelliJ IDEA | `2026.2.0.1` | build `262.8665.337` |
-| `since-build` | `262` | `until-build` non specificato — decisione aperta |
+| IntelliJ IDEA (compilazione) | `2026.2.0.1` | build `262.8665.337` |
+| IntelliJ IDEA (verifier) | `2026.2.0.1` **e** `2026.2.4` | `platformVerifyVersion`; vedi §2.2 |
+| `since-build` | `262` | `until-build` non specificato — vedi §2.2 |
 | Java toolchain | `25` | richiesta da IntelliJ Platform 2026.2+ |
 | Gradle Wrapper | `9.5.0` | vedi §2.2 |
 | IntelliJ Platform Gradle Plugin | `2.18.1` | con subplugin `settings` e `grammarkit` |
@@ -245,6 +248,14 @@ Verifier può scoprire vanno cercati con una run locale prima di ogni release.
   supporta e la suite non è verde.
 - Ogni aggiornamento di toolchain in una **PR dedicata**, e prima: leggere le API changes JetBrains,
   eseguire tutti i test, eseguire il Plugin Verifier, fare uno smoke test in sandbox pulita.
+- **Si compila contro la build più vecchia supportata e si verifica contro entrambi gli estremi.**
+  `until-build` non è specificato, quindi il plugin dichiara compatibilità con ogni IDE del branch:
+  una matrice del verifier con una sola build renderebbe quella dichiarazione non verificata.
+  `platformVerifyVersion` tiene il secondo estremo allineato alla patch 2026.2 realmente in uso.
+  Aggiornando l'IDE di sviluppo, aggiornare quella proprietà e rieseguire `verifyPlugin`.
+- Non spostare `platformVersion` su una patch più recente solo perché l'IDE locale è stato
+  aggiornato: compilare contro un SDK più nuovo può introdurre riferimenti assenti nelle patch
+  precedenti dello stesso branch, che `since-build 262` continua a promettere.
 - Target di compilazione Kotlin/JVM e Java: **25**.
 - **Non** includere la Kotlin stdlib: la fornisce la piattaforma
   (`kotlin.stdlib.default.dependency=false`).
