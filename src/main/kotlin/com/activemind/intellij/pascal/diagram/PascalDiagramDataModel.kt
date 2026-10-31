@@ -1,6 +1,7 @@
 package com.activemind.intellij.pascal.diagram
 
 import com.activemind.intellij.pascal.hierarchy.PascalClassGraph
+import com.activemind.intellij.pascal.psi.PascalNamedElement
 import com.activemind.intellij.pascal.psi.PascalTypeDecl
 import com.intellij.diagram.DiagramDataModel
 import com.intellij.diagram.DiagramEdge
@@ -9,6 +10,7 @@ import com.intellij.diagram.DiagramProvider
 import com.intellij.openapi.project.DumbService
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.ModificationTracker
+import com.intellij.psi.PsiElement
 import com.intellij.psi.util.PsiModificationTracker
 
 /**
@@ -29,9 +31,9 @@ import com.intellij.psi.util.PsiModificationTracker
  */
 internal class PascalDiagramDataModel(
     project: Project,
-    provider: DiagramProvider<PascalTypeDecl>,
+    provider: DiagramProvider<PsiElement>,
     private val seed: PascalTypeDecl?,
-) : DiagramDataModel<PascalTypeDecl>(project, provider) {
+) : DiagramDataModel<PsiElement>(project, provider) {
 
     private val nodes = LinkedHashMap<String, PascalDiagramNode>()
     private val edges = mutableListOf<PascalDiagramEdge>()
@@ -42,13 +44,19 @@ internal class PascalDiagramDataModel(
 
     override fun getNodes(): Collection<PascalDiagramNode> = nodes.values
 
-    override fun getEdges(): Collection<DiagramEdge<PascalTypeDecl>> = edges
+    override fun getEdges(): Collection<DiagramEdge<PsiElement>> = edges
 
-    override fun getNodeName(node: DiagramNode<PascalTypeDecl>): String =
-        node.identifyingElement.name.orEmpty()
+    override fun getNodeName(node: DiagramNode<PsiElement>): String =
+        (node.identifyingElement as? PascalNamedElement)?.name.orEmpty()
 
-    override fun addElement(element: PascalTypeDecl?): DiagramNode<PascalTypeDecl>? {
-        val declaration = element ?: return null
+    /**
+     * Only a class-like type declaration becomes a node, whatever is dropped on the canvas.
+     *
+     * The parameter is `PsiElement` because the diagram API erases its type parameter — see
+     * [PascalDiagramElementManager] — so this is reachable with a member or a file.
+     */
+    override fun addElement(element: PsiElement?): DiagramNode<PsiElement>? {
+        val declaration = element as? PascalTypeDecl ?: return null
         if (!graph().isClassLike(declaration)) return null
         return nodeFor(declaration)
     }

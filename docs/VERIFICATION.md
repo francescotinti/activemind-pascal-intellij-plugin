@@ -229,6 +229,20 @@ Hooks that exist for writing from the canvas, relevant to 1.14.0:
 `.getNodeIntentionActions()`, with the platform actions `Uml.NewElement` and `Uml.NodeIntentions`.
 `ShowUmlDiagram` is the action that opens a diagram, so no action of our own is registered.
 
+### 8.2-bis Il parametro di tipo del provider deve essere `PsiElement` — VERIFIED (1.13.1)
+
+Le interfacce Diagrams sono generiche su `T` e **cancellano a `Object`**, e la piattaforma le invoca con
+l'elemento sotto il puntatore, non con l'elemento del nodo. Il bytecode di
+`DiagramNodeQuickDocHintManager.createQuickDocHintFor` chiama
+`invokeinterface DiagramElementManager.getNodeTooltip:(Ljava/lang/Object;)Ljava/lang/String;`
+passando l'oggetto che sta per ricevere il tooltip: dentro un nodo è un **membro**.
+
+Conseguenza: un element manager tipato su qualcosa di più stretto riceve un `checkcast` nel proprio
+metodo bridge e lancia `ClassCastException` al primo tooltip. Il provider della piattaforma lo evita
+nel solo modo possibile — `JavaUmlProvider extends DiagramProvider<PsiElement>` e
+`JavaUmlElementManager extends AbstractDiagramElementManager<PsiElement>` — quindi `PsiElement` è l'uso
+previsto, non un aggiramento. Riguarda ogni metodo tipato su `T`, non solo `getNodeTooltip`.
+
 ### 8.3 Stub index — a platform rule found by a failing test, not by reading
 
 `StubIndex.getElements` called **inside** a `StubIndex.processAllKeys` callback throws

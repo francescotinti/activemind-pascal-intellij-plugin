@@ -2348,3 +2348,57 @@ that is 1.14.0.
 **Known limitation inherited, not introduced:** `{$IFDEF}` branches are both indexed
 (`ROADMAP.md`), so a class that exists only under `{$IFDEF WINDOWS}` appears in the hierarchy on Linux.
 The hierarchy does not cause this; it makes it visible for the first time.
+
+---
+
+## 1.13.1 — il diagramma si apriva, il tooltip lo faceva cadere
+
+Segnalazione dall'uso reale, con lo stack trace completo: il diagramma si apriva correttamente e
+mostrava le classi, ma passare il mouse su un membro dentro un nodo produceva
+
+```
+java.lang.ClassCastException: class PascalRoutineDeclImpl cannot be cast to class PascalTypeDecl
+    at PascalDiagramElementManager.getNodeTooltip(PascalDiagramElementManager.kt:32)
+    at DiagramNodeQuickDocHintManager.createQuickDocHintFor(DiagramNodeQuickDocHintManager.java:73)
+```
+
+**La causa è una scelta sbagliata del parametro di tipo, non una riga sbagliata.** Le interfacce dei
+Diagrams sono generiche su `T` e cancellano a `Object`; la piattaforma le chiama con **ciò che sta sotto
+il mouse**, che dentro un nodo è un campo o un metodo, non il tipo del nodo. Dichiarando
+`AbstractDiagramElementManager<PascalTypeDecl>`, Kotlin genera un metodo bridge
+`getNodeTooltip(Object)` che fa `checkcast` a `PascalTypeDecl`: la prima volta che compare un tooltip,
+salta. Il bytecode di `DiagramNodeQuickDocHintManager` lo dice senza ambiguità —
+`invokeinterface DiagramElementManager.getNodeTooltip:(Ljava/lang/Object;)Ljava/lang/String;`.
+
+L'evidenza decisiva era a disposizione e non l'ho cercata prima: il provider della piattaforma è
+`JavaUmlProvider extends DiagramProvider<PsiElement>` e `JavaUmlElementManager extends
+AbstractDiagramElementManager<PsiElement>`. Non è un espediente, è l'uso previsto. Avevo letto le
+firme dell'API e non avevo guardato come la piattaforma stessa la usa.
+
+**La correzione è allargare `T` a `PsiElement` in tutto `diagram/`**, restringendo con `as?` metodo per
+metodo. Il modello resta tipato forte su `PascalTypeDecl`: è solo lo strato adattatore ad allargarsi,
+perché è lì che la cancellazione dei tipi morde. `getNodeTooltip` su un membro ora restituisce
+l'etichetta del membro, che è anche la cosa più utile da mostrare.
+
+**Il difetto non era in un solo metodo.** Lo stesso buco era in `getElementTitle`, `getNodeItems`,
+`canCollapse`, `isContainerFor`, `getItemName`, `getItemType`, `getItemIcon`, `addElement` e
+`DiagramVfsResolver.getQualifiedName`: era stato trovato soltanto il primo su cui un utente aveva
+passato il mouse. Il test di regressione passa quindi un **membro** a ognuno di essi, non solo a quello
+segnalato.
+
+Il test, scritto prima della correzione, **non compilava** contro la firma stretta — che è già la prova
+del difetto: il tipo di Kotlin nascondeva dietro un bridge una chiamata che la piattaforma fa
+regolarmente. Dopo la correzione, reintrodurre il cast incondizionato riproduce esattamente la
+`ClassCastException` segnalata (con `PascalFieldDeclImpl` invece di `PascalRoutineDeclImpl` — stesso
+buco, membro diverso) e il test lo intercetta.
+
+**Perché 1.13.1 e non una correzione dentro 1.13.0.** La 1.13.0 non era stata né pushata né taggata,
+quindi tecnicamente si poteva riscrivere. Ma lo ZIP 1.13.0 era già **installato** nell'IDE
+dell'utente: un numero di versione che sta già nella macchina di qualcuno non va riusato con un
+contenuto diverso, o la domanda "che versione hai?" smette di avere una risposta.
+
+Niente di questo era visibile ai test automatici della 1.13.0, e il motivo è scritto là: le classi che
+richiedono un `DiagramBuilder` non erano coperte. Il bug stava in un metodo *coperto* da test — ma
+chiamato solo con nodi, mai con membri. La lezione non è "servono più test del canvas", è **passare a
+ogni metodo generico il tipo più largo che la piattaforma può consegnare**, non quello che il nostro
+codice gli passerebbe.

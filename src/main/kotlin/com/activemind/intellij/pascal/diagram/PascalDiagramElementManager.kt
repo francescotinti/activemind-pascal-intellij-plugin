@@ -4,6 +4,7 @@ import com.activemind.intellij.pascal.hierarchy.PascalClassGraph
 import com.activemind.intellij.pascal.navigation.PascalStructureIcons
 import com.activemind.intellij.pascal.navigation.PascalStructureText
 import com.activemind.intellij.pascal.psi.PascalFile
+import com.activemind.intellij.pascal.psi.PascalNamedElement
 import com.activemind.intellij.pascal.psi.PascalTypeDecl
 import com.activemind.intellij.pascal.types.PascalMembers
 import com.intellij.diagram.AbstractDiagramElementManager
@@ -29,9 +30,9 @@ import javax.swing.Icon
  * actually adds — which is the question a hierarchy diagram is for. The inheritance arrow already says
  * where the rest comes from.
  */
-internal class PascalDiagramElementManager : AbstractDiagramElementManager<PascalTypeDecl>() {
+internal class PascalDiagramElementManager : AbstractDiagramElementManager<PsiElement>() {
 
-    override fun findInDataContext(context: DataContext): PascalTypeDecl? {
+    override fun findInDataContext(context: DataContext): PsiElement? {
         val selected = context.getData(CommonDataKeys.PSI_ELEMENT)
         typeOf(selected)?.let { return it }
 
@@ -43,7 +44,7 @@ internal class PascalDiagramElementManager : AbstractDiagramElementManager<Pasca
         return typeOf(atCaret) ?: firstClassOf(file)
     }
 
-    override fun findElementsInDataContext(context: DataContext): Collection<PascalTypeDecl> =
+    override fun findElementsInDataContext(context: DataContext): Collection<PsiElement> =
         listOfNotNull(findInDataContext(context))
 
     override fun isAcceptableAsNode(element: Any?): Boolean {
@@ -51,18 +52,28 @@ internal class PascalDiagramElementManager : AbstractDiagramElementManager<Pasca
         return PascalClassGraph.getInstance(declaration.project).isClassLike(declaration)
     }
 
-    override fun getNodeItems(parent: PascalTypeDecl?): Array<Any> {
-        val body = parent?.typeRef?.classType ?: return emptyArray()
+    override fun getNodeItems(parent: PsiElement?): Array<Any> {
+        val body = (parent as? PascalTypeDecl)?.typeRef?.classType ?: return emptyArray()
         return PascalMembers.declaredMembersOf(body).toTypedArray()
     }
 
-    override fun getElementTitle(element: PascalTypeDecl?): String? = element?.name
+    override fun getElementTitle(element: PsiElement?): String? = (element as? PascalNamedElement)?.name
 
-    override fun getNodeTooltip(element: PascalTypeDecl?): String? =
-        element?.let { PascalClassGraph.getInstance(it.project).fqnOf(it) }
+    /**
+     * Called with whatever the mouse is over, which is usually a **member** and not the node's type.
+     *
+     * `DiagramNodeQuickDocHintManager` reaches this through the erased interface, so a type declaration
+     * is only one of the things that arrive. A member gets the label the canvas already draws for it;
+     * only a type gets the qualified name, because only a type has one.
+     */
+    override fun getNodeTooltip(element: PsiElement?): String? = when (element) {
+        null -> null
+        is PascalTypeDecl -> PascalClassGraph.getInstance(element.project).fqnOf(element)
+        else -> labelFor(element)
+    }
 
     override fun getItemName(
-        nodeElement: PascalTypeDecl?,
+        nodeElement: PsiElement?,
         item: Any?,
         builder: DiagramBuilder,
     ): SimpleColoredText? = labelFor(item)?.let {
@@ -90,13 +101,13 @@ internal class PascalDiagramElementManager : AbstractDiagramElementManager<Pasca
      * label, formatted in one place.
      */
     override fun getItemType(
-        nodeElement: PascalTypeDecl?,
+        nodeElement: PsiElement?,
         item: Any?,
         builder: DiagramBuilder?,
     ): SimpleColoredText? = null
 
     override fun getItemIcon(
-        nodeElement: PascalTypeDecl?,
+        nodeElement: PsiElement?,
         item: Any?,
         builder: DiagramBuilder?,
     ): Icon? = iconFor(item)
@@ -111,9 +122,9 @@ internal class PascalDiagramElementManager : AbstractDiagramElementManager<Pasca
      * play that role, and might one day, but a unit is not a node here and pretending a class contains
      * its members would make the member filters meaningless.
      */
-    override fun canCollapse(element: PascalTypeDecl?): Boolean = false
+    override fun canCollapse(element: PsiElement?): Boolean = false
 
-    override fun isContainerFor(container: PascalTypeDecl?, element: PascalTypeDecl?): Boolean = false
+    override fun isContainerFor(container: PsiElement?, element: PsiElement?): Boolean = false
 
     private fun typeOf(element: PsiElement?): PascalTypeDecl? {
         if (element == null) return null

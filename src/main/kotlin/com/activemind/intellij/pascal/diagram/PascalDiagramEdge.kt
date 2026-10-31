@@ -1,7 +1,7 @@
 package com.activemind.intellij.pascal.diagram
 
 import com.activemind.intellij.pascal.hierarchy.PascalRelation
-import com.activemind.intellij.pascal.psi.PascalTypeDecl
+import com.intellij.psi.PsiElement
 import com.intellij.diagram.DiagramEdgeBase
 import com.intellij.diagram.DiagramNode
 import com.intellij.diagram.DiagramRelationshipInfo
@@ -19,10 +19,10 @@ import com.intellij.diagram.DiagramRelationships
  * `PascalHeritageResolver` proved — never one inferred from an `I` prefix.
  */
 internal class PascalDiagramEdge(
-    source: DiagramNode<PascalTypeDecl>,
-    target: DiagramNode<PascalTypeDecl>,
+    source: DiagramNode<PsiElement>,
+    target: DiagramNode<PsiElement>,
     relationship: DiagramRelationshipInfo,
-) : DiagramEdgeBase<PascalTypeDecl>(source, target, relationship) {
+) : DiagramEdgeBase<PsiElement>(source, target, relationship) {
 
     companion object {
         fun relationshipFor(relation: PascalRelation): DiagramRelationshipInfo = when (relation) {

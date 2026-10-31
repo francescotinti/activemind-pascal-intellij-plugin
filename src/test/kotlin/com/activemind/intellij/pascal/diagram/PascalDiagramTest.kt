@@ -8,6 +8,7 @@ import com.activemind.intellij.pascal.psi.PascalTypeDecl
 import com.intellij.icons.AllIcons
 import com.intellij.openapi.actionSystem.CommonDataKeys
 import com.intellij.openapi.actionSystem.DataContext
+import com.intellij.psi.PsiElement
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 
 /**
@@ -164,6 +165,56 @@ class PascalDiagramTest : BasePlatformTestCase() {
         assertSame(AllIcons.Nodes.Method, iconOf { it is PascalRoutineDecl })
     }
 
+    /**
+     * Hovering a **member** must not throw, which is what 1.13.0 shipped doing.
+     *
+     * `DiagramNodeQuickDocHintManager.createQuickDocHintFor` calls
+     * `DiagramElementManager.getNodeTooltip(Object)` with the thing under the mouse — a field or a
+     * method, not the node's type. The interface erases `T` to `Object`, so an element manager typed on
+     * anything narrower than the hovered element gets a `checkcast` in its own synthetic bridge and a
+     * `ClassCastException` the moment a tooltip appears:
+     *
+     *     class PascalRoutineDeclImpl cannot be cast to class PascalTypeDecl
+     *       at PascalDiagramElementManager.getNodeTooltip(PascalDiagramElementManager.kt:32)
+     *
+     * The platform's own provider is `DiagramProvider<PsiElement>` for exactly this reason. Every
+     * `T`-typed method is checked here with a member, not only the one that was reported, because the
+     * same hole is in all of them and only the first one a user hovered had been found.
+     */
+    fun testEveryElementManagerMethodSurvivesBeingCalledWithAMember() {
+        fattura()
+        val type = named("TFattura")
+        val members = elementManager.getNodeItems(type).map { it as PsiElement }
+        assertTrue("the fixture must have members to hover", members.isNotEmpty())
+
+        members.forEach { member ->
+            // No assertion on the text: the point is that none of these throws. A tooltip on a field
+            // may legitimately say nothing.
+            elementManager.getNodeTooltip(member)
+            elementManager.getElementTitle(member)
+            elementManager.getNodeItems(member)
+            elementManager.canCollapse(member)
+            elementManager.isContainerFor(member, type)
+            elementManager.isAcceptableAsNode(member)
+            PascalDiagramVfsResolver().getQualifiedName(member)
+        }
+    }
+
+    /** A member is not a node, however it reaches the manager. */
+    fun testAMemberIsNotAcceptableAsANode() {
+        fattura()
+        val members = elementManager.getNodeItems(named("TFattura"))
+
+        members.forEach { assertFalse("a member must never become a node", elementManager.isAcceptableAsNode(it)) }
+    }
+
+    fun testAskingAMemberForItsItemsYieldsNothingRatherThanThrowing() {
+        fattura()
+        val member = elementManager.getNodeItems(named("TFattura")).first()
+
+        assertEquals(0, elementManager.getNodeItems(member as PsiElement).size)
+    }
+
     // ---------------------------------------------------------------- categories
 
     fun testEachMemberKindFallsInItsOwnCategory() {
@@ -260,7 +311,7 @@ class PascalDiagramTest : BasePlatformTestCase() {
         val fqn = resolver.getQualifiedName(named("TFattura"))
 
         assertEquals("Fatture.TFattura", fqn)
-        assertEquals("TFattura", resolver.resolveElementByFQN(fqn!!, project)?.name)
+        assertEquals("TFattura", nameOf(resolver.resolveElementByFQN(fqn!!, project)))
     }
 
     fun testASavedDiagramNamingAClassThatIsGoneResolvesToNull() {
@@ -285,7 +336,7 @@ class PascalDiagramTest : BasePlatformTestCase() {
             """.trimIndent(),
         )
 
-        assertEquals("TThing", elementManager.findInDataContext(dataContext())?.name)
+        assertEquals("TThing", nameOf(elementManager.findInDataContext(dataContext())))
     }
 
     /**
@@ -310,8 +361,17 @@ class PascalDiagramTest : BasePlatformTestCase() {
 
         val context = DataContext { key -> if (key == CommonDataKeys.PSI_FILE.name) file else null }
 
-        assertEquals("TFirst", elementManager.findInDataContext(context)?.name)
+        assertEquals("TFirst", nameOf(elementManager.findInDataContext(context)))
     }
+
+    /**
+     * The manager and the resolver hand back `PsiElement`, not `PascalTypeDecl`.
+     *
+     * That is the fix for the `ClassCastException` above, and the test reads the name the same way the
+     * production code does rather than assuming the narrower type back.
+     */
+    private fun nameOf(element: PsiElement?): String? =
+        (element as? com.activemind.intellij.pascal.psi.PascalNamedElement)?.name
 
     private fun dataContext(): DataContext = DataContext { key ->
         when (key) {

@@ -3,6 +3,7 @@ package com.activemind.intellij.pascal.diagram
 import com.activemind.intellij.pascal.PascalBundle
 import com.activemind.intellij.pascal.lang.PascalIcons
 import com.activemind.intellij.pascal.psi.PascalTypeDecl
+import com.intellij.psi.PsiElement
 import com.intellij.diagram.BaseDiagramProvider
 import com.intellij.diagram.DiagramCategory
 import com.intellij.diagram.DiagramDataModel
@@ -29,7 +30,7 @@ import javax.swing.Icon
  * Nothing here decides anything about Pascal. The element manager, the resolver and the data model are
  * each a thin adapter over `PascalClassGraph`, which is where the hierarchy is computed and tested.
  */
-internal class PascalUmlProvider : BaseDiagramProvider<PascalTypeDecl>() {
+internal class PascalUmlProvider : BaseDiagramProvider<PsiElement>() {
 
     private val elementManager = PascalDiagramElementManager()
     private val vfsResolver = PascalDiagramVfsResolver()
@@ -52,14 +53,14 @@ internal class PascalUmlProvider : BaseDiagramProvider<PascalTypeDecl>() {
 
     override fun createDataModel(
         project: Project,
-        element: PascalTypeDecl?,
+        element: PsiElement?,
         file: VirtualFile?,
         presentationModel: DiagramPresentationModel,
-    ): DiagramDataModel<PascalTypeDecl> = PascalDiagramDataModel(project, this, element)
+    ): DiagramDataModel<PsiElement> = PascalDiagramDataModel(project, this, element as? PascalTypeDecl)
 
-    override fun getElementManager(): DiagramElementManager<PascalTypeDecl> = elementManager
+    override fun getElementManager(): DiagramElementManager<PsiElement> = elementManager
 
-    override fun getVfsResolver(): DiagramVfsResolver<PascalTypeDecl> = vfsResolver
+    override fun getVfsResolver(): DiagramVfsResolver<PsiElement> = vfsResolver
 
     override fun createVisibilityManager(): DiagramVisibilityManager = PascalDiagramVisibilityManager()
 
@@ -76,6 +77,6 @@ internal class PascalUmlProvider : BaseDiagramProvider<PascalTypeDecl>() {
      * providers that derive a relationship from a pair of nodes — "does A mention B anywhere?" — which
      * for Pascal would mean guessing at a dependency the compiler never agreed to.
      */
-    override fun getRelationshipManager(): DiagramRelationshipManager<PascalTypeDecl> =
+    override fun getRelationshipManager(): DiagramRelationshipManager<PsiElement> =
         DiagramRelationshipManager { _, _, _ -> null }
 }

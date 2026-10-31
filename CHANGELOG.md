@@ -7,6 +7,19 @@ All notable, user-visible changes to the Object Pascal plugin. Format based on
 Engineering detail — decisions, verified facts and things deliberately left out — lives in
 `docs/HISTORY.md`. This file records only what a user of the plugin would notice.
 
+## [1.13.1] — 2026-10-31
+
+### Fixed
+
+- **The class diagram threw a `ClassCastException` as soon as a tooltip appeared.** Hovering a field or
+  a method inside a node crashed with `PascalRoutineDeclImpl cannot be cast to PascalTypeDecl`: the
+  diagram API hands its callbacks whatever the mouse is over, not the node's own type, and the plugin
+  had declared those callbacks as taking a type declaration. Every one of them now accepts any element,
+  and a tooltip on a member shows the member.
+
+  The diagram itself was drawing correctly; only the hover was broken. If 1.13.0 is installed, replace
+  it — 1.13.0 is not usable with the mouse inside a node.
+
 ## [1.13.0] — 2026-10-31
 
 ### Added
