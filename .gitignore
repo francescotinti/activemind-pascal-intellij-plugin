@@ -37,3 +37,8 @@ CLAUDE.local.md
 .claude/settings.local.json
 .env
 .env.*
+
+# Compiled bytecode never belongs in the repository: everything generated goes to build/.
+# This rule exists because a stray `unzip` of a platform jar in the repository root once produced a
+# committable `com/intellij/.../DataSink.class`, and the diff review caught it only after the commit.
+*.class
