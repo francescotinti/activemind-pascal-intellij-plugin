@@ -53,7 +53,11 @@ documented.
 
 - `goto` labels do not resolve, so there is no navigation from a jump to its label;
 - `class` members are not distinguished from instance members when resolving;
-- there is no interface→implementors index, so that navigation only works in one direction.
+- ~~there is no interface→implementors index, so that navigation only works in one direction~~ —
+  **closed in 1.13.0.** `PascalAncestorIndex` keys every type under the names it derives from, so
+  "who implements this interface?" and "who extends this class?" are one keyed lookup. The
+  remaining cost is that *classifying* a heritage clause still needs resolution, because a type's
+  kind is not in its stub.
 
 ## Cheap and immediately visible — done in 1.10.0
 

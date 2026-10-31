@@ -36,6 +36,13 @@ dependencies {
     intellijPlatform {
         intellijIdea(platformVersion)
         testFramework(TestFrameworkType.Platform)
+
+        // Compile-only in effect: the descriptor declares this dependency `optional`, so the plugin
+        // loads and behaves exactly as before wherever Diagrams is absent or unlicensed, and only the
+        // class diagram disappears. The bundled plugin itself depends on `com.intellij.modules.jetbrains`,
+        // not on `modules.ultimate` — it is its own Java/Maven/Gradle content modules that require
+        // Ultimate, and none of them is used here.
+        bundledPlugin("com.intellij.diagram")
     }
 
     testImplementation("junit:junit:4.13.2")

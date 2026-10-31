@@ -138,6 +138,33 @@ class PascalMemberIndex : StringStubIndexExtension<PsiElement>() {
 }
 
 /**
+ * Types keyed on the normalised name of each type they DERIVE FROM — not on their own name.
+ *
+ * The inverse of what a type's own stub already knows. `PascalDeclarationStub.ancestorNames` has
+ * carried the heritage clause since stubs existed, but it was only ever readable *from* a type, so
+ * "which types derive from this one?" had no answer short of enumerating every type in the project and
+ * reading each one's ancestors — the project-wide scan §0.1 forbids. `ROADMAP.md` names the same gap
+ * from the interface side: implementors were unreachable, so that navigation only worked downwards.
+ *
+ * Base classes and interfaces share one key space, because `classHeritage` does not distinguish them
+ * (`class(TParent, IFoo)` is one flat list) and resolving them here would mean resolution during stub
+ * building, which §11.5 forbids. Callers that need the distinction get it from
+ * `PascalHeritageResolver.heritageOf`, which has the body in hand and can decide it properly.
+ *
+ * Keys go through `toPascalAncestorKey()`, so the written form — qualified, generic, `specialize`d —
+ * reduces to the same bare name a lookup starts from.
+ */
+class PascalAncestorIndex : StringStubIndexExtension<PascalTypeDecl>() {
+    override fun getKey(): StubIndexKey<String, PascalTypeDecl> = KEY
+    override fun getVersion(): Int = 1
+
+    companion object {
+        val KEY: StubIndexKey<String, PascalTypeDecl> =
+            StubIndexKey.createIndexKey("pascal.ancestor.name")
+    }
+}
+
+/**
  * Helpers, keyed on the normalised name of the type they EXTEND — not on their own name.
  *
  * "Which helper applies to TBar?" is the only question ever asked of helpers, and answering it by

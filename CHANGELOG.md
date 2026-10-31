@@ -7,6 +7,37 @@ All notable, user-visible changes to the Object Pascal plugin. Format based on
 Engineering detail — decisions, verified facts and things deliberately left out — lives in
 `docs/HISTORY.md`. This file records only what a user of the plugin would notice.
 
+## [1.13.0] — 2026-10-31
+
+### Added
+
+- **See every class in the project, and how they are related.** `Ctrl+H` on a class or interface opens
+  a type hierarchy: the chain of ancestors above it, every type that derives from it below, and a
+  supertypes-only and subtypes-only view alongside. It reads the whole project, not the current file,
+  and it works in every IDE with no extra plugin.
+
+- **An Object Pascal class diagram**, where the Diagrams plugin is available. Every class and interface
+  the project declares appears as a node, with a solid arrow for inheritance and a dashed one for
+  implementing an interface. A node lists the members the class itself declares — fields, properties
+  and methods, each a category you can switch off — and a visibility filter cuts them down to
+  `private`, `protected` or `public`. Saved diagrams reopen on the same classes after a rename.
+
+  Only classes and interfaces are nodes: records, `object` types and class helpers are not. Members
+  inherited from an ancestor are shown on the ancestor's node, not repeated on every subclass.
+
+- **"Which types derive from this one?" is now a real question.** The answer used to require reading
+  every type in the project; a new index answers it directly, and it works for interfaces too, so the
+  implementors of an interface are reachable from the interface for the first time.
+
+### Changed
+
+- An ancestor the compiler could not resolve — usually a missing `uses` — is shown as an unresolved
+  dependency rather than drawn as inheritance. The diagram says what is known, not what is likely.
+
+- **The first start after this update reindexes.** The new relation had to be added to the stored
+  index, and an index whose contents change without its version changing is an index that answers from
+  stale data.
+
 ## [1.12.0] — 2026-10-31
 
 ### Added

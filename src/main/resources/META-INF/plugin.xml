@@ -74,6 +74,15 @@
     <!-- Minimal dependency: general platform only, no Java plugin (verified current). -->
     <depends>com.intellij.modules.platform</depends>
 
+    <!--
+        Optional, and it must stay optional. The Diagrams plugin depends on
+        `com.intellij.modules.jetbrains` and embeds `intellij.platform.commercial.verifier`, so it is
+        not present — or not licensed — everywhere this plugin is. A plain `<depends>` would make the
+        whole plugin fail to load there; this way only the class diagram is missing, and §2.3's rule
+        about not reducing portability with a dependency the code does not always need is respected.
+    -->
+    <depends optional="true" config-file="pascal-diagram.xml">com.intellij.diagram</depends>
+
     <resource-bundle>messages.PascalBundle</resource-bundle>
 
     <extensions defaultExtensionNs="com.intellij">
@@ -100,6 +109,7 @@
         <stubIndex implementation="com.activemind.intellij.pascal.index.PascalConstantIndex"/>
         <stubIndex implementation="com.activemind.intellij.pascal.index.PascalMemberIndex"/>
         <stubIndex implementation="com.activemind.intellij.pascal.index.PascalHelperIndex"/>
+        <stubIndex implementation="com.activemind.intellij.pascal.index.PascalAncestorIndex"/>
 
         <localInspection
             language="Object Pascal"
@@ -275,6 +285,15 @@
         <lang.psiStructureViewFactory
             language="Object Pascal"
             implementationClass="com.activemind.intellij.pascal.navigation.PascalStructureViewFactory"/>
+
+        <!--
+            Ctrl+H. Registered here, next to the other navigation surfaces, rather than with the class
+            diagram: the diagram needs the Diagrams plugin and lives in an optional module, while this
+            needs nothing beyond platform-lang and must stay available where that plugin is not.
+        -->
+        <typeHierarchyProvider
+            language="Object Pascal"
+            implementationClass="com.activemind.intellij.pascal.hierarchy.PascalTypeHierarchyProvider"/>
 
         <lang.formatter
             language="Object Pascal"

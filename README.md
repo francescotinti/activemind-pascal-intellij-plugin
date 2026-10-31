@@ -41,6 +41,14 @@ assignment in the setter, `Result :=` in the getter, declarations in `protected`
 `public`, bodies after that class's last method. It only writes what is missing and never touches what
 is already there.
 
+**The class hierarchy.** `Ctrl+H` on a class or interface opens a type hierarchy for the whole project:
+the ancestors above it, everything that derives from it below, and separate supertypes-only and
+subtypes-only views. Where the Diagrams plugin is available there is also an **Object Pascal class
+diagram** — every class and interface the project declares, inheritance as a solid arrow and interface
+implementation as a dashed one, with each node listing the fields, properties and methods that class
+declares and a filter for `private`, `protected` and `public`. Both read the project from indices, and
+an ancestor the compiler could not resolve is shown as unresolved rather than drawn as inheritance.
+
 **Analysis.** Six inspections — unresolved reference, duplicate `uses` entry, unused `uses` entry,
 unit/file name mismatch, routine declared but never implemented, unused local — each with quick fixes
 where a fix can be applied without changing meaning. `{$IFDEF}` and friends are evaluated against the project's defines and

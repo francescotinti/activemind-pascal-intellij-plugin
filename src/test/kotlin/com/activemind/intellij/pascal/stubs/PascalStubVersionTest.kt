@@ -49,7 +49,7 @@ class PascalStubVersionTest {
     }
 
     private companion object {
-        /** SHA-256 of `src/main/grammar/Pascal.bnf` as of stubVersion 7. */
+        /** SHA-256 of `src/main/grammar/Pascal.bnf` as of stubVersion 8 (the grammar last changed at 7). */
         const val GRAMMAR_FINGERPRINT = "f7061737a56541b798fe45dbf98a051eeb457ef1c6dd63fc55e9c420557af40c"
     }
 }

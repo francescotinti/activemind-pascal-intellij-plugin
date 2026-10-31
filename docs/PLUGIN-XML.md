@@ -136,3 +136,60 @@ Un service:
 - deve implementare `Disposable` solo quando necessario;
 - deve usare coroutine scope del service secondo API pubblica;
 - non deve essere un Kotlin `object`.
+
+---
+
+## A.7 Gerarchia delle classi e diagramma (1.13.0)
+
+Due superfici sulla stessa informazione, registrate in due posti diversi **di proposito**.
+
+### Nel descriptor principale
+
+```xml
+<stubIndex implementation="com.activemind.intellij.pascal.index.PascalAncestorIndex"/>
+
+<typeHierarchyProvider
+    language="Object Pascal"
+    implementationClass="com.activemind.intellij.pascal.hierarchy.PascalTypeHierarchyProvider"/>
+```
+
+`typeHierarchyProvider` è dichiarato dalla piattaforma in `META-INF/LangExtensionPoints.xml`
+(`intellij.platform.ide.impl.jar`) e il bean è `LanguageExtensionPoint`, quindi vuole `language` +
+`implementationClass`. Le classi che serve estendere — `HierarchyProvider`,
+`TypeHierarchyBrowserBase`, `HierarchyTreeStructure`, `HierarchyNodeDescriptor` — stanno in
+`com.intellij.ide.hierarchy` e **non portano annotazioni di stato**: nessuna dipendenza da plugin,
+nessuna licenza. È la ragione per cui questa registrazione sta qui e non nel modulo opzionale.
+
+Esistono anche `methodHierarchyProvider` e `callHierarchyProvider`, non usati: una gerarchia di
+chiamate richiede un indice delle chiamate che non c'è.
+
+### Nel modulo opzionale `pascal-diagram.xml`
+
+```xml
+<depends optional="true" config-file="pascal-diagram.xml">com.intellij.diagram</depends>
+```
+
+```xml
+<!-- pascal-diagram.xml -->
+<diagram.Provider implementation="com.activemind.intellij.pascal.diagram.PascalUmlProvider"/>
+```
+
+Tre cose da non sbagliare:
+
+1. **`com.intellij.diagram.Provider` è dichiarato dal plugin Diagrams**, non dalla piattaforma. Non
+   può comparire nel descriptor principale: un extension point sconosciuto è un errore fatale del
+   descriptor, non una riga ignorata.
+2. **La dipendenza deve restare `optional`.** `com.intellij.diagram` dipende da
+   `com.intellij.modules.jetbrains` (non da `modules.ultimate`: sono i suoi moduli di contenuto per
+   linguaggio a richiederlo) ma incorpora `intellij.platform.commercial.verifier`, quindi è soggetto a
+   licenza. Con `optional` il plugin si carica identico dove manca e perde solo il canvas; senza, non
+   si carica affatto.
+3. **In Gradle serve `bundledPlugin("com.intellij.diagram")`** dentro
+   `dependencies { intellijPlatform { … } }`, altrimenti non compila.
+
+Membri vietati, da non chiamare né sovrascrivere: `DiagramDataModel.getRemovedElements()` e
+`.getRemovedEdges()` (`@ApiStatus.Experimental`), `DiagramNodeBase.getFQN()` (`@ApiStatus.Internal`).
+Il nome qualificato si espone con `getQualifiedName()`.
+
+L'azione che apre il diagramma è quella della piattaforma, `ShowUmlDiagram`: non ne registriamo una
+nostra, perché sarebbe una seconda voce di menu per la stessa cosa.

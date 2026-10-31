@@ -2225,3 +2225,126 @@ Pascal.
 Left out deliberately: records, objects, interfaces, helpers and `class var`; rewriting accessors that
 already exist but are wrong (the sixteen broken ones in the original file are still broken — this
 feature generates, it does not repair); and cross-file generation for `.inc` fragments.
+
+---
+
+## 1.13.0 — the project's class hierarchy, and the index that was missing
+
+**The gap was not the view, it was the question.** A type's stub has carried `ancestorNames` since
+stubs existed, but `PascalTypeDeclStubFactory.extraKeys` emitted only the helper target, so the
+relation was written to disk and unaskable: "which types derive from this one?" had no answer short of
+enumerating every type in the project and reading each one's ancestors — the project-wide scan §0.1
+forbids. `ROADMAP.md` had recorded the same gap from the other side for three releases ("there is no
+interface→implementors index"). `PascalAncestorIndex` is three lines in `extraKeys` and it closes both.
+
+`stubVersion` went 7 → 8 although **the grammar did not change**. An index whose contents change while
+its version does not is an index that answers from stale data for every file the user never edits.
+`PascalStubVersionTest` stayed green by design: it pins the SHA-256 of `Pascal.bnf` against the version
+*the grammar* was last changed at, not against this number — only the comment needed updating.
+
+**The key normalisation has one load-bearing ordering.** A heritage mention is
+`SPECIALIZE? qualifiedName typeArguments?`, so the written text may be `TObject`,
+`Classes.TStream` or `specialize TList<Integer>`. Type arguments must come off **before** the dotted
+qualifier: `TList<SysUtils.TFoo>` reduced the other way round is filed under `tfoo>` — the argument
+instead of the generic, with a bracket in the key. The first version of this had the reduction
+duplicated, once in `toPascalAncestorKey` (which lowercases, for the index) and once inline in the
+graph (for the label), and the second copy forgot `specialize`: a node drawn as `specialize TList`
+while filed under `tlist`. The fix was to have one function, `toPascalAncestorName`, with the key
+being that name normalised.
+
+### Three platform facts, each paid for with a red test
+
+**`getElements` inside `processAllKeys` throws.** `Nesting processElements call under other stub index
+operation can lead to a deadlock` — the enumerator is still iterating under its own read lock when the
+nested query asks for one. Eighteen of twenty graph tests failed on it at once. The streaming form is
+right for Go to Symbol, where the platform drives both phases; here both phases are ours, so the keys
+are materialised with `getAllKeys` first — which is what `PascalLibraryCompletion` had been doing all
+along, for this reason.
+
+**`HierarchyNodeDescriptor.update()` does not render anything.** It recomputes the background colour
+and delegates to `SmartElementDescriptor`; it never touches `myHighlightedText`, which is the only
+field `HierarchyNodeRenderer` reads. Inheriting it gives a tree of empty rows. The descriptor fills it
+with `CompositeAppearance.textComment(name, unit)`, which is what the platform's own hierarchies use.
+
+**A cross-unit parent without a `uses` clause cannot be classified, and that is correct.** Two tests
+failed claiming `EXTENDS` and getting `UNCLASSIFIED`; the fixture was wrong, not the code — FPC would
+reject the same file. The fixture grew a `uses` parameter, and the behaviour was pinned by two new
+tests instead of being worked around. The tempting "fix" — matching the ancestor by name anywhere in
+the project — would draw an inheritance arrow the compiler does not agree with.
+
+### What the hierarchy costs, measured rather than asserted
+
+`PascalClassGraphStubTest` uses the instrument `PascalScalabilityTest` established: `getStub()` is
+non-null only while a file's AST has not been loaded, so it is exact where a timing comparison at these
+sizes is not. On a 121-unit corpus, enumerating the project's types, finding a type's subtypes,
+computing an FQN and resolving one all parse **nothing**.
+
+Two claims in the first draft were false and the tests caught both:
+
+- `fqnOf` went through `refOf`, which computes the type's *kind*, and the kind is only in the AST — so
+  saving a diagram of a hundred nodes parsed a hundred files. `fqnOf` now reads name and unit directly.
+- the KDoc claimed classification was bounded by the number of *distinct ancestors*. It is not:
+  `supertypesOf` reads the subject's own heritage clause, so it parses the subject too. The honest bound
+  is pay-per-node — three classes classified parse four files, not a hundred and twenty-one — and that
+  is what the test now asserts.
+
+**A type's kind is not in its stub**, because `classType` is not a stubbed node, so telling
+`class(TBase, IStore)` apart requires resolving both ends. Guessing from the `I` prefix was rejected:
+it is a convention, not a rule, and `PascalHeritageResolver` already refuses to classify what it cannot
+prove. If the kind is ever added to the stub payload,
+`PascalClassGraphStubTest.testClassifyingHeritageIsPayPerNodeAndParsesNothingElse` is the first test to
+rewrite.
+
+### Why the diagram is an optional module
+
+The user chose the platform's Diagrams plugin over a tree or a hand-drawn canvas, having been shown the
+cost. The cost turned out smaller than feared and the API cleaner:
+
+- every class needed — `DiagramProvider`, `DiagramDataModel`, `PsiDiagramNode`, `DiagramEdgeBase`,
+  `AbstractDiagramElementManager`, `DiagramVfsResolver`, `DiagramCategory`,
+  `AbstractDiagramNodeContentManager`, `AbstractUmlVisibilityManager` and the rest — carries **no**
+  class-level `@ApiStatus` annotation, verified with `javap -v` on the class's own
+  `RuntimeVisibleAnnotations` rather than on strings anywhere in the file;
+- exactly three *members* are off limits and are untouched: `DiagramDataModel.getRemovedElements()` and
+  `.getRemovedEdges()` are `@Experimental`, `DiagramNodeBase.getFQN()` is `@Internal`. The public
+  `getQualifiedName()` answers the same question;
+- the three relationships already exist as constants — `GENERALIZATION`, `INTERFACE_GENERALIZATION`,
+  `REALIZATION` — so no arrow is drawn by hand;
+- `com.intellij.diagram` depends on `com.intellij.modules.jetbrains`, **not** `modules.ultimate`. Only
+  its per-language content modules (`intellij.diagram.java`, `.maven`, `.gradle`, `.vcs`,
+  `.properties`) require Ultimate, and none is used.
+
+It still embeds `intellij.platform.commercial.verifier`, so it remains licence-gated. Hence
+`<depends optional="true" config-file="pascal-diagram.xml">`: where Diagrams is absent or unlicensed the
+plugin loads and behaves exactly as before and only the canvas is missing. A plain `<depends>` would
+have made the whole plugin fail to load there. The extension point also *cannot* be declared in the
+main descriptor — an unknown extension point is a fatal descriptor error, not a skipped line.
+
+`Ctrl+H` exists for the same reason, and that was my addition rather than the user's request:
+`com.intellij.ide.hierarchy` is platform-lang, needs no plugin dependency and no licence, so the
+question "what derives from what" stays answerable where the diagram is not available. It shares
+`PascalClassGraph` with the diagram, so it cost one file and its tests.
+
+### What is not covered, said plainly
+
+`PascalUmlProvider.createDataModel`, `PascalDiagramDataModel`'s node and edge construction, and the
+rendering itself have **no automated test**: they need a `DiagramBuilder` and a `Graph2D`, and a light
+test can build neither. That is precisely why every decision lives in `PascalClassGraph` and the
+`diagram/` classes are adapters — but the gap is real and the sandbox is the only place it closes.
+`PascalDiagramTest` covers what can be decided without a canvas: node acceptance, node contents,
+categories, visibility levels, relation-to-arrow mapping, and FQN round-tripping.
+
+Gates at release: **724 tests, 0 failures, 6 skipped** (690 before the diagram, 642 before the
+feature); `verifyPlugin` **`Compatible`** against both `IU-262.8665.337` and `IU-262.11879.100`, which
+is the check that matters most here — two new extension points and an optional module are exactly what
+it exists to catch. The ZIP was confirmed to be the new artefact and not the 1.12.0 release before the
+result was believed.
+
+Left out deliberately: records, `object` types, helpers and specialized generics as first-class nodes;
+inherited members repeated on subclass nodes; the RTL as expandable nodes (`projectScope` excludes it,
+which is the scope that was asked for, so `TObject` is a named leaf); and anything that writes code —
+that is 1.14.0.
+
+**Known limitation inherited, not introduced:** `{$IFDEF}` branches are both indexed
+(`ROADMAP.md`), so a class that exists only under `{$IFDEF WINDOWS}` appears in the hierarchy on Linux.
+The hierarchy does not cause this; it makes it visible for the first time.

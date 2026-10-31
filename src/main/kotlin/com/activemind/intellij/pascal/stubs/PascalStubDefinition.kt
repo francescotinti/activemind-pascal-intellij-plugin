@@ -1,5 +1,6 @@
 package com.activemind.intellij.pascal.stubs
 
+import com.activemind.intellij.pascal.index.PascalAncestorIndex
 import com.activemind.intellij.pascal.index.PascalConstantIndex
 import com.activemind.intellij.pascal.index.PascalHelperIndex
 import com.activemind.intellij.pascal.index.PascalMemberIndex
@@ -27,6 +28,7 @@ import com.intellij.psi.tree.IElementType
 import com.activemind.intellij.pascal.psi.PascalTypes
 import com.activemind.intellij.pascal.psi.PascalUnitHeader
 import com.activemind.intellij.pascal.psi.impl.PascalUnitHeaderImpl
+import com.activemind.intellij.pascal.util.toPascalAncestorKey
 import com.activemind.intellij.pascal.util.toPascalKey
 import com.activemind.intellij.pascal.parser.PascalParserDefinition
 import com.activemind.intellij.pascal.psi.PascalFile
@@ -73,8 +75,14 @@ class PascalStubDefinition : LanguageStubDefinition {
      * Version 7 exists because 1.6.0 and 1.7.0 changed `exceptPart`, `propertyDecl` and `classBody`
      * while this number stayed at 6. `PascalStubVersionTest` now fails whenever `Pascal.bnf` changes
      * without this being touched, so the lesson does not have to be learned twice.
+     *
+     * Version 8 is not a grammar change: `PascalAncestorIndex` made every type occur under the names
+     * it derives from, and an index whose contents changed while its version did not is an index that
+     * answers from stale data for every file the user does not happen to edit. The grammar fingerprint
+     * in `PascalStubVersionTest` is unchanged for exactly that reason — it pins `Pascal.bnf`, not this
+     * number.
      */
-    override val stubVersion: Int get() = 7
+    override val stubVersion: Int get() = 8
 
     override val builder: StubBuilder get() = PascalStubBuilder()
 }
@@ -306,8 +314,22 @@ object PascalTypeDeclStubFactory :
     ) = PascalTypeDeclStubImpl(parent, names, visible, visibility, ancestorNames, declaresBody, helperTargetName)
     override fun indexKeys() = listOf(PascalTypeIndex.KEY)
 
+    /**
+     * A type declaration occurs under two kinds of key that are not its own name: the type a helper
+     * extends, and every type it derives from.
+     *
+     * The ancestor keys are what make "who derives from this?" a lookup. They are the names **as
+     * written**, reduced by `toPascalAncestorKey()`: nothing is resolved here, because resolution
+     * during stub building is forbidden (§11.5) and because an ancestor that resolves to nothing is
+     * still a fact about this type worth indexing.
+     */
     override fun extraKeys(stub: PascalTypeDeclStubImpl) =
-        stub.helperTargetName?.let { listOf(PascalHelperIndex.KEY to it.toPascalKey()) }.orEmpty()
+        stub.helperTargetName?.let { listOf(PascalHelperIndex.KEY to it.toPascalKey()) }.orEmpty() +
+            stub.ancestorNames
+                .map { it.toPascalAncestorKey() }
+                .filter { it.isNotEmpty() }
+                .distinct()
+                .map { PascalAncestorIndex.KEY to it }
     override fun createPsi(stub: PascalTypeDeclStubImpl): PascalTypeDecl =
         PascalTypeDeclImpl(stub, PascalTypes.TYPE_DECL)
 }

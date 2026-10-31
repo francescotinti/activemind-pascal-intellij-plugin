@@ -1,0 +1,19 @@
+<!--
+    The class diagram, loaded only where the Diagrams plugin is.
+
+    `plugin.xml` pulls this in with `<depends optional="true" config-file="pascal-diagram.xml">`, which
+    is the whole point of keeping it in a file of its own: `com.intellij.diagram` depends on
+    `com.intellij.modules.jetbrains` and embeds a commercial verifier, so a non-optional dependency
+    would stop the entire plugin from loading wherever Diagrams is absent or unlicensed. With the
+    dependency optional, everything else — editor, navigation, refactorings, Ctrl+H hierarchy —
+    behaves exactly as before and only this canvas is missing.
+
+    The extension point is declared by the Diagrams plugin itself, so it cannot be referenced from
+    the main descriptor at all: an unknown extension point is a fatal descriptor error, not a
+    skipped line.
+-->
+<idea-plugin>
+    <extensions defaultExtensionNs="com.intellij">
+        <diagram.Provider implementation="com.activemind.intellij.pascal.diagram.PascalUmlProvider"/>
+    </extensions>
+</idea-plugin>
