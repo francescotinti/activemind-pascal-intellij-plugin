@@ -204,3 +204,36 @@ Altri due posti dove una classe vecchia sopravvive a `clean`, da escludere nell'
   invariato;
 - `.intellijPlatform/sandbox/` — **fuori da `build/`**, quindi `clean` non lo tocca; si svuota con
   `./gradlew cleanSandbox`.
+
+## 28.15 Nel diagramma non si capisce la gerarchia: le classi derivate non stanno sotto
+
+Il diagramma non impone una disposizione: la scelgono le impostazioni del grafo della piattaforma, ed è
+una scelta **dell'utente**, persistita fra le sessioni. Dal clic destro nel diagramma:
+
+1. **Layout → Hierarchic** (oppure *Hierarchic Compact*). Senza questo il layout predefinito può essere
+   ortogonale, che dispone i nodi per compattezza e non per livello: nessun significato verticale, che è
+   esattamente il sintomo.
+2. **Layout Orientation → Bottom to Top.**
+
+Il secondo punto sorprende, e il motivo è una convenzione della piattaforma che vale la pena conoscere:
+`DiagramRelationships.GENERALIZATION` è costruita con `setTargetArrow(DELTA)`, cioè il triangolo vuoto
+dell'eredità è disegnato sul **bersaglio** dell'arco. Poiché in UML quel triangolo sta sulla
+superclasse, un arco va da **sottoclasse → superclasse** — ed è così che
+`PascalDiagramDataModel` li costruisce. Un layout gerarchico mette la sorgente *sopra* il bersaglio,
+quindi `Top to Bottom` metterebbe le derivate **sopra** i genitori. `Bottom to Top` dà la forma che si
+aspetta un lettore: genitori in alto, derivate sotto.
+
+Se l'orientamento risultasse invertito rispetto a questa spiegazione, provare `Top to Bottom`: è un
+clic, e la direzione effettiva dipende da come il layouter della piattaforma interpreta la direzione
+degli archi.
+
+**Perché il plugin non lo imposta da sé.** Le due leve disponibili sono entrambe sbagliate per un
+plugin linguistico:
+
+- `DiagramConfiguration.setDefaultLayout` è **globale all'IDE**: cambierebbe il layout anche ai
+  diagrammi Java, Maven e Gradle dell'utente;
+- `DiagramExtras.getCustomLayouter` con `useDefaultLayouter() = false` **forzerebbe** la nostra
+  disposizione a ogni apertura, annullando la scelta fatta dal menu — peggio del problema.
+
+La scelta dal menu si fa una volta e resta. Se un giorno la piattaforma esponesse un default
+per-provider, questo è il punto da rivedere.

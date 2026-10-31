@@ -53,6 +53,11 @@ its name and expands them again, and *Hide or Show Members* on a node does one c
 is what makes a large diagram readable. Both views read the project from indices, and
 an ancestor the compiler could not resolve is shown as unresolved rather than drawn as inheritance.
 
+On first use, set the diagram's layout once from its context menu — *Layout → Hierarchic* and
+*Layout Orientation → Bottom to Top* — so that a derived class sits below the class it derives from.
+The IDE remembers both; `docs/TROUBLESHOOTING.md` §28.15 explains why that orientation and not the
+other one.
+
 The diagram also **writes**. On a class node — and equally from the Structure View or `Alt+Insert` —
 *Field…* adds a field, *Property…* writes a property with its backing field, both accessors and both
 bodies complete, and *Derived Class…* creates a new unit next to the parent's file with the parent
