@@ -100,11 +100,14 @@ from `src/main/grammar/Pascal.flex` and `Pascal.bnf` on every build.
 
 | Doc | Contents |
 |---|---|
-| `CLAUDE.md` | The binding project specification |
+| `CLAUDE.md` | The binding project specification — the contract every change is held to |
+| `docs/SPEC.md` | Bootstrap and milestones 0–12, moved out of `CLAUDE.md` §6–§19 and §31–§32. History: why things are built the way they are, not a plan |
+| `ROADMAP.md` | The only forward-looking document: what a 2.0 would need, and what it would cost |
+| `CHANGELOG.md` | What a user would notice, per release |
 | `docs/20260727_fable5.md` | Project analysis and the prescriptive road to 1.0 |
 | `docs/ARCHITECTURE.md` | How the plugin is put together, layer by layer |
 | `docs/RESOLUTION.md` | How a name becomes a declaration |
-| `docs/STATUS.md` | Milestone history, decisions taken, and why |
+| `docs/STATUS.md` | Append-only engineering log: how the current state was reached. The entry nearest the bottom is the current one |
 | `docs/VERIFICATION.md` | Fact-check of versions, APIs and toolchain, with sources |
 | `docs/GRAMMAR-DESIGN.md` | Lexer/parser foundational decisions |
 | `docs/GRAMMAR-COVERAGE.md` | Which constructs are supported, and to what depth |

@@ -1,8 +1,30 @@
 # Project status
 
-**Phase:** **Milestone 0 complete and validated locally.** No language features yet.
-**Last updated:** 2026-07-26.
+**Version:** **1.11.0** (2026-07-28).
+**Phase:** milestones 0–10 delivered; milestone 11 (performance and corpus) in progress; milestone 12
+(debugger) not started.
+**Last updated:** 2026-10-31.
 **Branch:** `main`.
+
+This file is an append-only engineering log, oldest first: how the current state was reached, and what
+each session found. The sections below are therefore **history, not status** — the entry nearest the
+bottom is the current one. `CHANGELOG.md` records what a user would notice per release; `ROADMAP.md` is
+the only forward-looking document; `CLAUDE.md` is the contract, with the bootstrap and milestone
+specification in `docs/SPEC.md`.
+
+## Current state, in short
+
+- 616 tests green. Plugin Verifier: `Compatible` against `IU-262.8665.337`, no deprecated,
+  experimental or internal API.
+- Working: editing, folding, Structure View, formatter, navigation, completion including the standard
+  library, Find Usages, Rename, Introduce Variable, Implement Methods, inspections with quick fixes,
+  FPC build and run, read-only Lazarus import. **No debugger.**
+- Corpus: **43.5 % of Free Pascal's own 7 595 source files parse with zero error elements**, at 6.2
+  error elements per 1000 lines over 3.06 M lines, with zero exceptions and zero files abandoned.
+- Marketplace: descriptor, icons, description, vendor data and release notes are in place. The first
+  upload, screenshots, category and tags still need a person.
+- One decision carried too long: `until-build` is unset while the verifier checks exactly one build.
+  Either bound it or widen the matrix.
 
 ## Milestone 0 — acceptance results (local machine, 2026-07-26)
 
@@ -29,7 +51,7 @@ sandbox because `*.jetbrains.com` was blocked.
 second, non-sandbox IDEA instance (`Install Plugin from Disk…`) — the sandbox run already proves
 the descriptor loads.
 
-## Where we are
+## Where we were (2026-07-26)
 
 The specification (`CLAUDE.md`, authored separately) has been **verified, not assumed**. Every
 pinned version, build-DSL signature, platform API and the legal baseline were checked against
@@ -40,7 +62,7 @@ Design foundations for the highest-risk component (lexer/parser) are decided in
 `docs/GRAMMAR-DESIGN.md`. The native-PSI architecture choice is recorded in
 `docs/decisions/ADR-0001-native-psi-plugin.md`.
 
-## Deliverables so far (this phase)
+## Deliverables of the bootstrap phase
 
 | File | Purpose |
 |---|---|
@@ -64,7 +86,10 @@ Design foundations for the highest-risk component (lexer/parser) are decided in
 
 ## Spec deltas — applied to `CLAUDE.md` §0-bis
 
-All seven corrections are now recorded in the spec's "Errata verificata" section:
+The seven corrections found in this phase are recorded in the spec's "Errata verificata" section
+(which has since grown to eleven: items 8–11 came from later sessions — the FPC baseline, the stub
+version tied to the grammar, the wizard that cannot create a module, and the project without a module
+that indexes nothing):
 `pathToParser`/`pathToPsiRoot` not legacy · bundled JFlex 1.10.17 / Grammar-Kit 2023.3.4 ·
 2026.1 threading deprecations (incl. `OSProcessHandler.waitFor`) · IDEA unification ·
 `since-build=262` (docs typo `261`) · FPC severities · **plugin ID must not contain `intellij`**.
@@ -2022,5 +2047,17 @@ observation on 1.9.1.
 
 ### Standing work
 
-- **Milestone 4, remaining stages**: declaration and member stubs plus their indices, then
-  `PascalImportedSymbols` — still the hot path, walking the full PSI of every used unit on every miss.
+Superseded: the bullet that stood here asked for the remaining stages of milestone 4. Declaration and
+member stubs and their indices shipped, and milestone 4 is closed (see "Milestone 4 — closed" above).
+
+What actually remains, in order of how much it blocks:
+
+- **`until-build` versus the verifier matrix.** The plugin claims compatibility with every future IDE
+  while exactly one build is checked. Bound the one or widen the other; the present combination is the
+  only untrue one.
+- **The Marketplace steps that need a person**: screenshots, category and tags, and the first upload —
+  which creates the listing and fixes the ID forever.
+- **Corpus**: 56.5 % of FPC's own sources still produce at least one error element. The error density
+  is low (6.2 per 1000 lines), so this is a tail of many small gaps, not a few large ones.
+- **The debugger** (milestone 12) is not started. Scope, risks and a realistic first target —
+  Linux x86_64 with GDB over DWARF from `fpc -g` — are in `ROADMAP.md`.
