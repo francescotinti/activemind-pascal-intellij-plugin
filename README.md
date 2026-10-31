@@ -7,8 +7,8 @@ compilation; the plugin provides the interactive IDE experience around it.
 - **Target IDE:** IntelliJ IDEA 2026.2.0.1 (build 262.8665.337), `since-build` 262
 - **Pascal toolchain:** Free Pascal 3.2.3 (minimum supported: 3.2.2)
 - **License:** Artistic License 2.0 (see `LICENSE`)
-- **Status:** 1.0.0, distributed as a ZIP for installation from disk (not on the Marketplace). See
-  `CHANGELOG.md` for what it does and what it does not.
+- **Status:** 1.12.0, distributed as a ZIP for installation from disk (not yet on the Marketplace).
+  See `CHANGELOG.md` for what it does and what it does not.
 
 ## What it does
 
@@ -34,6 +34,12 @@ opens when you type `(`. Also Quick Documentation, sixteen live templates, Optim
 formatter that honours the Code Style page, folding, brace matching that pairs `end` with the block that
 actually opened it, and a Structure View that shows a type's kind, a field's type, a method's directives
 and the visibility sections their author wrote.
+
+**Generation.** Select fields of a class in the Structure View — or put the caret on them in the
+editor — and *Generate* (also on `Alt+Insert`) writes getters, setters and properties, complete: the
+assignment in the setter, `Result :=` in the getter, declarations in `protected`, properties in
+`public`, bodies after that class's last method. It only writes what is missing and never touches what
+is already there.
 
 **Analysis.** Six inspections — unresolved reference, duplicate `uses` entry, unused `uses` entry,
 unit/file name mismatch, routine declared but never implemented, unused local — each with quick fixes

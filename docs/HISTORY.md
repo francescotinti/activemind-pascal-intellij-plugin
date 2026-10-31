@@ -2163,3 +2163,65 @@ plugin behaviour made in that IDE was an observation of older code. This repeats
 1.9.0 formatter report, which dissolved once the installed build turned out to predate the fix. The
 check costs one `ls` of the plugin directory and belongs before any investigation that starts from
 what the IDE appeared to do.
+
+---
+
+## Generate getters, setters and properties (1.12.0, 2026-10-31)
+
+Asked for as a Structure View feature; designed against two real files, which decided most of it.
+
+**The example files were the specification, and they were also the argument.** In the version of
+`UFattura.pas` first examined, **all ten getters had empty bodies** and six of ten setters as well:
+sixteen accessors out of twenty did nothing. That did not stay local — `LoadFromStream` assigned
+through the properties, so the unit read a stream and discarded it. `UAnagrafica.pas` had seven empty
+setters and a `SetEmail` containing `Email := Email;`, which assigns the parameter to itself and never
+touches the field. Hand-writing accessors is not merely tedious; in this codebase it had a measured
+defect rate.
+
+The naming rule was read off those files rather than invented: `FImporto` → `GetImporto`,
+`SetImporto(Importo: Currency)`, `property Importo`, with the parameter named after the property and
+not Delphi's `Value`. One field contradicted the rule (`FTipo` with accessors `GetTipoFattura`); the
+author renamed it to `FTipoFattura` while the feature was being discussed, which settled the question
+better than an answer would have.
+
+**Three constraints came from the plugin's own history, not from the platform docs.**
+
+1. The generated routines are inserted as **document text, not PSI**. `PascalImplementRoutineFix`
+   already records that adding a generated `routineDecl` as a PSI child produced a tree that
+   disagreed with a re-parse, and the stub-tree consistency check rejected it. Repeating that
+   experiment was not necessary.
+2. The three insertions are applied **bottom-up** in one `WriteCommandAction`. Every offset is
+   computed against the original text, so inserting into the class first shifts the implementation
+   offset by exactly what was inserted — and the bodies land inside the previous routine. A mutation
+   check (`sortedByDescending` → `sortedBy`) fails five tests, so the invariant is genuinely covered.
+3. **Visibility is not a container.** `visibilitySection` is a bare sibling marker, so "the protected
+   section" is not an object to add a child to; it is a run in document order. `PascalClassSections`
+   mirrors the walk in `PascalVisibility.of` rather than inventing a second one, including the trap
+   that `fromMarkerText("strict")` alone returns null — treating that word as a member would let an
+   insertion split `strict private`.
+
+A fourth came from the platform, verified in the bytecode of `StructureViewComponent.uiDataSnapshot`
+rather than assumed: the multi-selection arrives as `PlatformCoreDataKeys.PSI_ELEMENT_ARRAY`, already
+unwrapped to the PSI the plugin's own `getValue()` returns, and `CommonDataKeys.PSI_FILE` is **not**
+provided by the Structure View — the file has to come from the elements. Selecting a visibility
+heading yields a `PascalVisibilitySection`, so filtering the array is mandatory.
+
+**Where the testing had to bend.** Structure View selection is not reachable from a light test: the
+existing structure-view tests build the model with a null editor and never instantiate a component, so
+there is no tree and no selection. The logic therefore lives in a planner that works on PSI
+(`PascalGenerateAccessors`) with the action as a thin applier — the shape `PascalIntroduceVariable`
+already uses, here out of necessity rather than taste. Two attempts at the undo test were wrong before
+the third was right: `performEditorAction("$Undo")` does nothing in the fixture, `TextEditorProvider`
+is in an `impl` package that §4.5 forbids even in tests, and comparing `file.text` after an undo
+reports a stale PSI as a failed undo — the document is the ground truth. A further assertion that the
+undo stack was then empty was simply false: the fixture's own file creation sits on it.
+
+**The acceptance criterion was FPC, not the unit tests.** The generator was run over a stripped copy
+of the real `UFattura.pas` (ten fields, no accessors) and the result compiled: **506 lines, zero
+errors, zero warnings**, with twenty generated routines and **zero empty bodies** — the exact inverse
+of the file that prompted the feature. A unit test proves the text; only the compiler proves it is
+Pascal.
+
+Left out deliberately: records, objects, interfaces, helpers and `class var`; rewriting accessors that
+already exist but are wrong (the sixteen broken ones in the original file are still broken — this
+feature generates, it does not repair); and cross-file generation for `.inc` fragments.

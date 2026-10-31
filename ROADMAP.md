@@ -88,6 +88,9 @@ a line is not.
 - **Confirm the CI actually runs.** `build.yml` and `compatibility.yml` exist and `docs/HISTORY.md` records
   them as never executed — no authenticated access was available. Now that everything is pushed, the
   Actions tab settles it. Green there would be the first time this code was built by anyone but us.
+- ~~**Generate property/accessors**~~ — shipped in 1.12.0, from the Structure View and `Alt+Insert`.
+  The rest of §14.4 (Safe Delete, Move declaration, Change Signature, Extract Routine, Override
+  Methods) is untouched.
 - **Keep `platformVerifyVersion` honest.** It names the newest 2026.2 patch in use. An IDE upgrade
   that nobody reflects there silently narrows the matrix back to one build.
 - **Cross-platform.** Toolchain detection, run configuration and path handling are exercised on Linux

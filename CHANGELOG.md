@@ -7,6 +7,27 @@ All notable, user-visible changes to the Object Pascal plugin. Format based on
 Engineering detail — decisions, verified facts and things deliberately left out — lives in
 `docs/HISTORY.md`. This file records only what a user of the plugin would notice.
 
+## [1.12.0] — 2026-10-31
+
+### Added
+
+- **Generate getters, setters and properties.** Select one or more fields of a class in the Structure
+  View, right-click, and *Generate* offers getters, setters, both, or both plus properties. The same
+  four items are on `Alt+Insert` in the editor. The accessors are declared in `protected`, the
+  properties in `public`, and the bodies go after that class's last method in `implementation` — with
+  the assignment written in the setter and `Result :=` in the getter, so nothing has to be filled in
+  afterwards.
+
+  The naming follows the convention in your code rather than Delphi's: `FImporto` yields
+  `GetImporto`, `SetImporto(Importo: Currency)` and `property Importo`, with the parameter named after
+  the property and not `Value`. What already exists is left strictly alone — an accessor that is
+  already declared, already implemented, or already a property is skipped, matched case-insensitively
+  and per owning class, so generating twice is harmless and never produces a duplicate method. A field
+  without the `F` prefix is reported instead of generated, because the property would collide with the
+  field's own name. One undo removes the whole generation.
+
+  Fields of records, objects, interfaces, helpers and `class var` are out of scope for now.
+
 ## [1.11.0] — 2026-07-28
 
 ### Changed
