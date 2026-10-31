@@ -80,6 +80,23 @@ La baseline va verificata periodicamente sulle fonti ufficiali:
 - Lazarus documentation/wiki:
   - https://wiki.freepascal.org/Lazarus_Documentation
 
+## Gerarchie e diagrammi (1.13.0)
+
+- Type hierarchy per un linguaggio custom (`HierarchyProvider`, `TypeHierarchyBrowserBase`):
+  - https://plugins.jetbrains.com/docs/intellij/code-hierarchy.html
+- Stub index e indici del progetto:
+  - https://plugins.jetbrains.com/docs/intellij/indexing-and-psi-stubs.html
+- Dipendenze opzionali e `config-file` del descriptor:
+  - https://plugins.jetbrains.com/docs/intellij/plugin-dependencies.html
+- `com.intellij.diagram` (plugin Diagrams, bundled): **nessuna documentazione pubblica**.
+
+Sull'ultimo punto vale la nota che segue, perché è l'eccezione alla regola sotto: l'API Diagrams non è
+documentata da JetBrains. Tutto ciò su cui si basa `diagram/` è stato verificato leggendo il bytecode
+del plugin bundled nella build target — classi, firme, annotazioni `@ApiStatus` a livello di classe,
+dipendenze del descriptor — e il risultato, con il metodo usato, è in `docs/VERIFICATION.md` §8. Quella
+sezione è la fonte per questo progetto; se JetBrains pubblicherà documentazione, va riverificata contro
+quella e non assunta compatibile.
+
 ## Regola sulle fonti
 
 Per decisioni sulle API IntelliJ usare prima documentazione JetBrains e sorgenti ufficiali. Per semantica Pascal usare prima documentazione FPC e test compilati con la toolchain target. Blog, forum e vecchi plugin possono suggerire casi, ma non sono autorità definitive.

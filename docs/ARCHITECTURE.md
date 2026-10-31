@@ -25,7 +25,7 @@ and **no feature may scan the project** — anything cross-file goes through an 
 | **B — Symbols & types** | `resolve/`, `types/`, `stubs/`, `index/`, `directives/` | scopes, visibility, inference, cross-file symbols, conditional compilation |
 | **C — Project model** | `project/`, and the settings half of `toolchain/` | defines, paths, main source |
 | **D — Toolchain** | `toolchain/`, `run/` | finding fpc, building command lines, compiling, running, diagnostics |
-| **E — IDE features** | `editor/`, `completion/`, `navigation/`, `documentation/`, `refactoring/`, `inspections/`, `formatter/` | everything the user touches |
+| **E — IDE features** | `editor/`, `completion/`, `navigation/`, `documentation/`, `refactoring/`, `inspections/`, `formatter/`, `generate/`, `hierarchy/`, `diagram/` | everything the user touches |
 
 Shared: `lang/` (language, file type, icons), `util/` (`PascalKeys.kt`), `PascalBundle.kt`.
 
@@ -120,7 +120,35 @@ concern. Two patterns recur:
 - **Quick fixes and refactorings separate decision from edit.** `PascalIntroduceVariable` returns a
   *plan* — including a refusal with a reason — and the handler turns it into a document change. That
   split is what makes the decision testable without an editor, and refusing is a large part of the
-  behaviour.
+  behaviour. `generate/PascalGenerateAccessors` follows the same shape: a pure planner returning edits
+  and skip reasons, and `PascalAccessorWriter` applying them bottom-up in one write command.
+
+### `hierarchy/` and `diagram/` — one model, two surfaces
+
+`hierarchy/PascalClassGraph` is a project service and the only place the class hierarchy is computed:
+which classes a project declares, what each derives from, and which types derive from it. Both views on
+top of it are adapters that decide nothing.
+
+The split is not a preference. Neither surface can be instantiated in a light test — a
+`DiagramDataModel` needs a `DiagramBuilder` and a `Graph2D`, a `TypeHierarchyBrowserBase` builds a
+`JTree` and a toolbar in its constructor — so logic that lived in either would be logic that ships
+untested. `PascalClassGraphTest`, `PascalClassGraphStubTest` and `PascalTypeHierarchyTest` all drive the
+model and the tree structures directly.
+
+- **Upwards** the graph resolves, because a type's kind is not in its stub: `class(TBase, IStore)` can
+  only be split by resolving both ends, and `PascalHeritageResolver` refuses to classify what it cannot
+  prove. So classification is pay-per-node, and an unresolvable ancestor becomes a named leaf with an
+  `UNCLASSIFIED` relation rather than a guessed inheritance arrow.
+- **Downwards** it is a single keyed lookup in `PascalAncestorIndex`, which is why the direction that
+  used not to exist — the implementors of an interface — is now the cheap one.
+- Scope is `projectScope`, which excludes the RTL for free, because `PascalLibraryRootsProvider`
+  registers the Free Pascal sources as a `SyntheticLibrary`. `TObject` is therefore a named leaf and
+  not an expandable node, with no filtering written anywhere.
+
+`diagram/` is reachable only where the Diagrams plugin is: it is registered from
+`META-INF/pascal-diagram.xml` through an **optional** dependency, so everything else behaves
+identically where that plugin is absent or unlicensed. `hierarchy/` needs nothing beyond platform-lang
+and is always available, which is the reason the two are separate packages rather than one.
 
 ## Threading
 

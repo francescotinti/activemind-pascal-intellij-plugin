@@ -217,6 +217,29 @@ vincola il codice.
 11. **Generatori bundle di 2.18.1:** JFlex 1.10.17, Grammar-Kit 2023.3.4; il lexer usa lo skeleton
     IntelliJ `idea-flex.skeleton`.
 
+12. **Il plugin Diagrams è una dipendenza opzionale, e deve restarlo.** `com.intellij.diagram`
+    dipende da `com.intellij.modules.jetbrains` — **non** da `modules.ultimate`: sono i suoi moduli di
+    contenuto per linguaggio (`intellij.diagram.java`, `.maven`, `.gradle`, `.vcs`, `.properties`) a
+    richiederlo — ma incorpora `intellij.platform.commercial.verifier`, quindi è soggetto a licenza. Va
+    dichiarato `<depends optional="true" config-file="pascal-diagram.xml">`: senza `optional` il plugin
+    **intero** non si carica dove Diagrams manca o non è licenziato. Il suo extension point
+    `com.intellij.diagram.Provider` non può comparire nel descriptor principale — un extension point
+    sconosciuto è un errore fatale del descriptor, non una riga ignorata — e in Gradle serve
+    `bundledPlugin("com.intellij.diagram")`.
+
+    Tre **membri** dell'API Diagrams sono vietati dalla regola 5 e non vanno chiamati né sovrascritti:
+    `DiagramDataModel.getRemovedElements()` e `.getRemovedEdges()` (`@Experimental`),
+    `DiagramNodeBase.getFQN()` (`@Internal`). Il nome qualificato si espone con `getQualifiedName()`.
+    Tutte le **classi** usate sono pulite a livello di classe: verificato con `javap -v` sulle
+    `RuntimeVisibleAnnotations` *della classe*, non sulle stringhe presenti nel file (`docs/VERIFICATION.md` §8).
+
+13. **Il `kind` di un tipo non è nello stub.** `classType` non è un nodo stubbato, quindi distinguere
+    `class(TBase, IStore)` richiede risoluzione: non si può fare da indice. Dedurlo dal prefisso `I` è
+    vietato — è una convenzione, non una regola — e `PascalHeritageResolver` rifiuta per principio di
+    classificare ciò che non può provare. Conseguenza di costo, misurata: enumerare i tipi del progetto
+    e cercarne i sottotipi non carica nessun AST; **classificare** una clausola di eredità carica il
+    file del soggetto e quello dell'antenato, quindi si classifica solo ciò che si disegna.
+
 **Vincolo d'ambiente:** una sessione remota non raggiunge `*.jetbrains.com`, quindi i task che
 scaricano la piattaforma girano solo in locale. Conseguenza imparata: i difetti che solo il Plugin
 Verifier può scoprire vanno cercati con una run locale prima di ogni release.
@@ -332,11 +355,14 @@ activemind-pascal-intellij-plugin/
 │   │   │   ├── toolchain/ run/                             # layer D — FPC
 │   │   │   ├── editor/ completion/ navigation/ documentation/
 │   │   │   ├── refactoring/ inspections/ formatter/        # layer E — funzioni IDE
+│   │   │   ├── generate/ hierarchy/                        # layer E — scrive codice, legge gerarchie
+│   │   │   ├── diagram/                                    # layer E — solo con il plugin Diagrams
 │   │   │   ├── lazarus/ util/
 │   │   │   └── PascalBundle.kt
 │   │   └── resources/
 │   │       ├── META-INF/
 │   │       │   ├── plugin.xml
+│   │       │   ├── pascal-diagram.xml  # modulo OPZIONALE: caricato solo con com.intellij.diagram
 │   │       │   ├── pluginIcon.svg      # icona del PLUGIN (Marketplace, lista plugin)
 │   │       │   └── pluginIcon_dark.svg
 │   │       ├── messages/PascalBundle.properties

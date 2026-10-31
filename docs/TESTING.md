@@ -33,8 +33,31 @@ process execution, FPC/lazbuild.
 - `*.txt` — expected AST/PSI dump for parser golden tests.
 - `*.expected` — expected compiler-output parse.
 - Resolve tests assert **file + offset** of the target, never just the name text (CLAUDE.md §B.3).
-- testData layout mirrors CLAUDE.md §5: `src/test/testData/{lexer,parser,parserErrors,formatter,
-  resolve,completion,findUsages,rename,inspections,compilerOutput,projects,lazarus}`.
+- **There is no `src/test/testData/`.** This section used to describe one, inherited from the original
+  spec; it was never created. Every fixture is inline (`myFixture.configureByText`,
+  `myFixture.addFileToProject`) and no test extends `ParsingTestCase`. The `*.after.pas` / `*.txt` /
+  `*.expected` conventions above therefore describe *string* fixtures built in the test, not files on
+  disk. CLAUDE.md §5 is the authority and says the same thing.
+
+### What cannot be tested, and what that forces
+
+Some platform surfaces cannot be constructed in a light test at all: a `DiagramDataModel` needs a
+`DiagramBuilder` and a `Graph2D`, a `TypeHierarchyBrowserBase` builds a `JTree` and a toolbar in its
+constructor, and the Structure View's selection needs a tree that
+`PascalStructureViewTest` never builds (it passes a `null` editor).
+
+That is an architectural constraint, not an excuse. Everything that **decides** something moves into a
+plain object that works on PSI — `PascalGenerateAccessors`, `PascalIntroduceVariable`,
+`PascalClassGraph`, the `HierarchyTreeStructure` subclasses, `PascalDiagramElementManager` — and the
+untestable class becomes an adapter with no decisions in it. Where a decision has to be reachable
+through a signature the platform fixed (`getItemName` requires a `DiagramBuilder`), the decision is
+extracted into a function of its own and the override is a wrapper, so the test drives shipped code
+rather than a reimplementation of it.
+
+The residue is then stated rather than hidden: `PascalUmlProvider.createDataModel`,
+`PascalDiagramDataModel`'s node and edge construction, and the rendering itself have no automated test,
+and the sandbox (`./gradlew runIde`) is the only place that gap closes. §0.2 requires saying so in the
+commit message, and 1.13.0's does.
 
 ## 4. Golden-test discipline (CLAUDE.md §22.5)
 

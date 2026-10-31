@@ -153,3 +153,86 @@ policy (403 CONNECT); it cannot and must not be worked around by disabling TLS/p
 
 Source files, grammar and pure-JVM logic can still be authored here; only platform-dependent
 Gradle tasks are blocked.
+
+---
+
+## 8. Hierarchy and Diagrams APIs — VERIFIED (2026-10-31, for 1.13.0)
+
+**Method, and why it matters here.** Both APIs were checked against the *bytecode of the platform
+actually being built against* — `idea-2026.2.0.1` as resolved by Gradle — not against documentation.
+`javap -v` was read for the class's own `RuntimeVisibleAnnotations`, i.e. the attribute block **after**
+the class body, because an `ApiStatus$Internal` or `$Experimental` string anywhere in a class file only
+proves *some member* is annotated. Grepping the file would have condemned classes that are fine and
+cleared classes that are not: the first pass of this check did exactly that and reported
+`DiagramDataModel` as `@Experimental` and `DiagramNodeBase` as `@Internal`, both of which are false
+about the class.
+
+### 8.1 Type hierarchy — no dependency, no licence
+
+`com.intellij.ide.hierarchy.HierarchyProvider` is in `intellij.platform.lang.jar`;
+`TypeHierarchyBrowserBase`, `HierarchyBrowserBaseEx`, `HierarchyTreeStructure`,
+`HierarchyNodeDescriptor`, `HierarchyBrowserManager` are in `intellij.platform.lang.impl.jar`. The jar
+name contains `impl`; the **package** does not, and §4.5 forbids `impl` *packages*. All seven carry no
+`@ApiStatus` and no deprecation.
+
+The extension point `com.intellij.typeHierarchyProvider` is declared in
+`META-INF/LangExtensionPoints.xml` (`intellij.platform.ide.impl.jar`) with
+`beanClass="com.intellij.lang.LanguageExtensionPoint"`, so it takes `language` +
+`implementationClass`. `methodHierarchyProvider` and `callHierarchyProvider` exist alongside it and are
+not used. `AlphaComparator` is in `intellij.platform.editor.ui.jar`, clean.
+
+Behavioural fact that no signature reveals: **`HierarchyNodeDescriptor.update()` does not render.** Its
+bytecode touches only `myBackgroundColor`, `ProjectViewTree.getColorForElement` and
+`SmartElementDescriptor.update` — never `myHighlightedText`, which is the only field
+`HierarchyNodeRenderer` reads (its bytecode calls `getHighlightedText`, `getIcon` and
+`CompositeAppearance.customize`). A descriptor that inherits `update()` renders a tree of blank rows.
+`CompositeAppearance` (`com.intellij.openapi.roots.ui.util`) is clean and provides
+`textComment(text, comment)`, which is what the platform's own hierarchies use.
+
+### 8.2 Diagrams — present, clean, but licence-gated
+
+`com.intellij.diagram` ships as a bundled plugin (`plugins/uml/lib/uml-support.jar`, 214 public classes
+under `com/intellij/diagram/`). Its own `<dependencies>` names `com.intellij.modules.jetbrains`;
+`com.intellij.modules.ultimate` appears **only** inside its per-language content modules
+(`intellij.diagram.java`, `.maven`, `.gradle`, `.vcs`, `.properties`), none of which this plugin uses.
+It does embed `intellij.platform.commercial.verifier` (`loading="embedded"`, `visibility="private"`),
+so the feature remains subject to a paid licence. Conclusion: the dependency must be **optional**
+(`CLAUDE.md` §0-bis 12).
+
+Extension points declared by that plugin: `com.intellij.diagram.Provider` and
+`com.intellij.diagram.changesProvider` — only those two.
+
+**Class-level annotations: none** on any of `DiagramProvider`, `BaseDiagramProvider`,
+`DiagramDataModel`, `DiagramNode`, `DiagramNodeBase`, `PsiDiagramNode`, `DiagramEdge`,
+`DiagramEdgeBase`, `DiagramElementManager`, `AbstractDiagramElementManager`,
+`DiagramRelationshipManager`, `DiagramRelationshipInfo`, `DiagramRelationshipInfoAdapter`,
+`DiagramRelationships`, `DiagramVfsResolver`, `DiagramCategory`, `DiagramNodeContentManager`,
+`AbstractDiagramNodeContentManager`, `DiagramVisibilityManager`, `AbstractUmlVisibilityManager`,
+`VisibilityLevel`, `DiagramColorManagerBase`, `DiagramNodeEditingManager`, `DiagramBuilder`,
+`DiagramPresentationModel`, `DiagramDataKeys`, `extras.DiagramExtras`,
+`extras.custom.CommonDiagramExtras`, `extras.EditNodeHandler`,
+`actions.DiagramCreateNewElementAction`, `actions.DiagramCreateNewNodeElementAction`,
+`actions.DiagramAddElementAction`, `actions.DiagramDefaultAddElementAction`, `DiagramFileType`,
+`DiagramScopeManager`, `DiagramPsiScopeManager`, `DiagramElementsProvider`.
+
+**Restricted members — three, and they are avoidable:** `DiagramDataModel.getRemovedElements()` and
+`.getRemovedEdges()` are `@ApiStatus.Experimental`; `DiagramNodeBase.getFQN()` is
+`@ApiStatus.Internal`. The public `getQualifiedName()` answers the same question.
+
+Already-provided pieces, so nothing is drawn or invented by hand:
+`DiagramRelationships.GENERALIZATION`, `.INTERFACE_GENERALIZATION`, `.REALIZATION`, `.DEPENDENCY`;
+`DiagramCategory(Supplier<String>, Icon, enabledByDefault, …)`, which takes a supplier so
+`PascalBundle::message` goes straight in; `VisibilityLevel(String, Supplier<String>)`.
+
+Hooks that exist for writing from the canvas, relevant to 1.14.0:
+`DiagramProvider.getCreateNewActions()`, `.getCreateNewNodeElementActions()`,
+`.getNodeIntentionActions()`, with the platform actions `Uml.NewElement` and `Uml.NodeIntentions`.
+`ShowUmlDiagram` is the action that opens a diagram, so no action of our own is registered.
+
+### 8.3 Stub index — a platform rule found by a failing test, not by reading
+
+`StubIndex.getElements` called **inside** a `StubIndex.processAllKeys` callback throws
+`IllegalStateException: Nesting processElements call under other stub index operation can lead to a
+deadlock` (`StubIndexEx.processElements:158`): the key enumerator is still iterating under its own read
+lock. Keys must be materialised with `getAllKeys` first. The streaming form is correct only where the
+platform drives both phases itself, as it does for `ChooseByNameContributorEx`.
