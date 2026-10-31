@@ -2701,3 +2701,73 @@ Gate: 795 test, 0 failures; `verifyPlugin` `Compatible` su entrambe le build.
 
 **Confermato dall'uso:** *Collapse All* ed *Expand All* nel diagramma ora funzionano (correzione 1.15.2
 verificata nell'IDE, non solo dai test).
+
+---
+
+## 1.16.0 — far passare le property esistenti dai nuovi accessori
+
+Domanda dell'utente, non segnalazione: in `UCliente.pas` ci sono property ma nessun accessore;
+generando getter e setter su `FNome`, *idealmente* la property dovrebbe usarli. «Sei d'accordo?»
+
+**Sì sul fine, no sul mezzo**, e la distinzione è il contenuto di questa release.
+
+Sul fine: un accessore generato che nessuno chiama è codice morto, e chiedere accessori per un campo
+che ha già una property significa, nell'intenzione, farla passare da lì.
+
+Sul mezzo, tre ragioni per non infilarlo dentro *Getters and Setters* in silenzio — la seconda
+specifica di quel progetto, verificata leggendolo:
+
+1. **È una riscrittura.** La regola dal 1.12.0 è che nulla di esistente viene toccato, ed è quella che
+   rende innocuo generare due volte.
+2. **Cambia il comportamento a runtime, non lo stile.** `TCliente` deriva da
+   `TPersistentObject = class(TPersistent, IStreamable)` con `{$M+}`, e le property sono `published`:
+   sono quelle che lo streaming RTTI usa. Con `write SetNome` il setter **viene eseguito durante la
+   deserializzazione**. Di solito è ciò che si vuole, e resta un cambiamento semantico in una classe il
+   cui scopo è lo streaming.
+3. **Può rompere la compilazione dove il plugin non guarda.** Una property ad accesso diretto può
+   essere passata come argomento `var`/`out`, una con getter funzione **no**. Nel progetto gli unici
+   usi sono `Cliente.Nome := …` e una concatenazione, quindi lì è sicuro; in generale non lo si sa
+   senza una ricerca degli usi.
+
+L'utente ha deciso: casella di spunta, riscrivere anche il `write`, nessun rifiuto sulle `published`
+(«le property per default devono essere tutte published»).
+
+### La deviazione dichiarata
+
+Era chiesta «una casella di spunta nel dialogo di Getters and Setters», e **quel dialogo non esiste**:
+le quattro voci del 1.12.0 generano istantaneamente. Rendere modale ogni generazione per portare una
+domanda che di solito non ha oggetto sarebbe un peggioramento. Il dialogo compare quindi **solo quando
+c'è qualcosa da riscrivere**, con la casella già spuntata e l'elenco delle clausole. È stato detto
+all'utente come deviazione, non fatto di nascosto.
+
+### Il modello di modifica ha dovuto crescere
+
+`PascalAccessorEdit` sapeva solo **inserire**. Riscrivere `read FNome` in `read GetNome` è la prima
+sostituzione del plugin, quindi l'edit ha ora una `length` (zero = inserimento) e il writer usa
+`replaceString` quando serve. La passata resta una sola, dal basso verso l'alto, e resta corretta
+perché nessuna coppia di modifiche si sovrappone: una clausola di accessore sta dentro una
+`propertyDecl`, gli ancoraggi di sezione stanno fra i membri.
+
+Generazione e riscrittura finiscono nello **stesso piano**: un comando, un `Ctrl+Z`, una decisione.
+
+### Due dettagli di grammatica che decidono l'implementazione
+
+`propertyAccessor ::= IDENTIFIER (qualifiedName | INTEGER_LITERAL)?` è una regola **privata**: non
+esiste un nodo da interrogare, le clausole sono appiattite dentro `propertyDecl` come una sequenza di
+fratelli, e l'unico modo di sapere a quale parola chiave appartiene un nome è l'**ordine nel
+documento**. Si camminano quindi i figli **diretti**, e questo è anche ciò che rende la cosa sicura: il
+tipo della property è avvolto in un `typeRef`, quindi i soli `qualifiedName` a quel livello sono i
+bersagli degli accessori — il nome del tipo sta un livello sotto e non viene mai confuso con uno.
+
+`stored`, `index` e `default` nominano altro e vengono lasciati stare. La mutazione che accetta
+qualsiasi parola chiave fa fallire il test che lo pinna; quella che sbaglia di uno la lunghezza della
+sostituzione fa fallire il test byte per byte — che è esattamente il motivo per cui esiste.
+
+### Verifica col compilatore
+
+FPC 3.2.3 ha compilato ed eseguito il risultato riscritto (`read GetNome write SetNome` su una classe
+`TPersistent` con `{$M+}`): `Rossi 41`. E la stessa unit riportata ad accesso diretto dà lo stesso
+output — cioè la riscrittura è equivalente *in questo caso*, che è proprio il punto per cui le due
+conseguenze vanno dette e non dedotte.
+
+Gate: 806 test, 0 failures; `verifyPlugin` `Compatible` su entrambe le build.

@@ -7,6 +7,29 @@ All notable, user-visible changes to the Object Pascal plugin. Format based on
 Engineering detail — decisions, verified facts and things deliberately left out — lives in
 `docs/HISTORY.md`. This file records only what a user of the plugin would notice.
 
+## [1.16.0] — 2026-11-01
+
+### Added
+
+- **Properties that still touch the field can be routed through the new accessors.** A class whose
+  `property Nome: string read FNome write FNome;` has no getter or setter leaves them as dead code the
+  moment you generate them. Generating accessors for such a field now asks — once, with the list of
+  clauses that would change and the box already ticked — and rewrites `read FNome write FNome` into
+  `read GetNome write SetNome`. Generation and rewriting are one command, so one undo puts everything
+  back.
+
+  Only the side whose accessor will exist is offered: generating getters only never re-points `write`
+  at a setter that was never written. `index`, `stored` and `default` clauses name other things and are
+  left alone, and a property already using accessors offers nothing.
+
+  **This is the only operation in the plugin that rewrites existing code**, which is why it asks. Two
+  consequences are named in the dialog rather than buried: a property with a function getter can no
+  longer be passed as a `var` argument, and a `published` property of a `TPersistent` descendant will
+  run the setter while loading from a stream.
+
+  Nothing changes for a field with no such property: the four *Generate* entries stay as instant as
+  they were.
+
 ## [1.15.3] — 2026-10-31
 
 ### Fixed

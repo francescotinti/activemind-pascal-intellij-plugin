@@ -46,7 +46,11 @@ internal object PascalAccessorWriter {
             null,
             {
                 plan.edits.sortedByDescending { it.offset }.forEach { edit ->
-                    document.insertString(edit.offset, edit.text)
+                    if (edit.length > 0) {
+                        document.replaceString(edit.offset, edit.offset + edit.length, edit.text)
+                    } else {
+                        document.insertString(edit.offset, edit.text)
+                    }
                 }
                 PsiDocumentManager.getInstance(project).commitDocument(document)
             },

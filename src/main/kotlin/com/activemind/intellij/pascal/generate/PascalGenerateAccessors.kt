@@ -20,8 +20,17 @@ enum class PascalAccessorKind(val getters: Boolean, val setters: Boolean, val pr
     GETTERS_SETTERS_PROPERTIES(getters = true, setters = true, properties = true),
 }
 
-/** One insertion: text to put at an offset in the original document. */
-data class PascalAccessorEdit(val offset: Int, val text: String)
+/**
+ * One edit against the original document: [text] goes at [offset].
+ *
+ * [length] is how much of the existing text it replaces — zero for an insertion, which is what every
+ * generator produced until routing an existing property's `read`/`write` through new accessors needed
+ * to change words already on the page. Replacements and insertions are applied by the same bottom-up
+ * pass, which stays correct as long as no two edits overlap; nothing here produces overlapping ranges,
+ * because an accessor clause sits inside a property declaration and the section anchors sit between
+ * members.
+ */
+data class PascalAccessorEdit(val offset: Int, val text: String, val length: Int = 0)
 
 /**
  * Everything the generation would do, decided before anything is written.
@@ -83,6 +92,52 @@ object PascalGenerateAccessors {
         }
 
         return PascalAccessorPlan(merge(edits), skipped)
+    }
+
+    /**
+     * The existing `read`/`write` clauses that would be left pointing at a field after this generation.
+     *
+     * Separate from [plan] because it is a different decision: generating is safe and idempotent,
+     * rewriting someone's property declaration is neither, so the caller asks before folding these
+     * edits in. Only the side whose accessor will exist afterwards is offered — generating getters only
+     * must not re-point `write` at a `SetX` that was never written.
+     */
+    internal fun routingCandidates(
+        fields: List<PascalFieldDecl>,
+        kind: PascalAccessorKind,
+    ): List<PascalPropertyRewrite> = fields
+        .distinct()
+        .groupBy { classOf(it) }
+        .flatMap { (classType, classFields) ->
+            if (classType == null) {
+                emptyList()
+            } else {
+                routingFor(classType, classFields, kind)
+            }
+        }
+
+    private fun routingFor(
+        classType: PascalClassType,
+        fields: List<PascalFieldDecl>,
+        kind: PascalAccessorKind,
+    ): List<PascalPropertyRewrite> {
+        val owner = PsiTreeUtil.getParentOfType(classType, PascalTypeDecl::class.java)?.name
+            ?: return emptyList()
+        val existing = PascalMemberExistence.of(classType, owner)
+        val names = fields.flatMap { PascalMemberExistence.declaredNamesOf(it) }
+
+        fun base(field: String) = field.substring(1)
+
+        return PascalPropertyRouting.candidates(
+            classType = classType,
+            fieldNames = names,
+            willHaveGetter = { field ->
+                kind.getters || "Get${base(field)}".toPascalKey() in existing.routines
+            },
+            willHaveSetter = { field ->
+                kind.setters || "Set${base(field)}".toPascalKey() in existing.routines
+            },
+        )
     }
 
     private fun planClass(

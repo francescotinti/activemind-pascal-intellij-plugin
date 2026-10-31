@@ -99,7 +99,20 @@ abstract class PascalGenerateAccessorsActionBase(
             return
         }
 
-        PascalAccessorWriter.apply(project, file, plan)
+        // Properties that still touch the field would leave the new accessors as dead code. Asked only
+        // when the question has a subject, so the common case stays instant, and folded into the SAME
+        // plan when accepted — one command, one undo, one decision.
+        val routing = PascalGenerateAccessors.routingCandidates(fields, kind)
+        val finalPlan = if (routing.isEmpty()) {
+            plan
+        } else {
+            val dialog = PascalRoutePropertiesDialog(project, routing)
+            // Cancel means cancel: the OK button says Generate, so nothing is written either way.
+            if (!dialog.showAndGet()) return
+            if (dialog.shouldRoute()) plan.copy(edits = plan.edits + routing.map { it.edit }) else plan
+        }
+
+        PascalAccessorWriter.apply(project, file, finalPlan)
 
         if (plan.skipped.isNotEmpty()) notify(project, plan.skipped.joinToString("<br>"))
     }

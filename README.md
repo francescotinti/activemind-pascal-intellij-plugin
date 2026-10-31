@@ -39,7 +39,9 @@ and the visibility sections their author wrote.
 editor — and *Generate* (also on `Alt+Insert`) writes getters, setters and properties, complete: the
 assignment in the setter, `Result :=` in the getter, declarations in `protected`, properties in
 `public`, bodies after that class's last method. It only writes what is missing and never touches what
-is already there.
+is already there — with one exception you are asked about: a property that still reads and writes the
+field directly can be routed through the accessors being generated, which is the one operation that
+rewrites an existing declaration.
 
 **The class hierarchy.** `Ctrl+H` on a class or interface opens a type hierarchy for the whole project:
 the ancestors above it, everything that derives from it below, and separate supertypes-only and
