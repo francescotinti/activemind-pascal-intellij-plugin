@@ -335,9 +335,14 @@ class PascalCorpusTest : BasePlatformTestCase() {
          * alone (1 636 files); the packages are where the dialect corners live, so the number is not
          * comparable with it and the older one is kept only in docs/HISTORY.md as history.
          *
+         * Re-measured on 2026-11-01 at 1.29.0 (hint directives, records surviving a broken member): **44.2%
+         * clean**, 19 734 error elements — more clean files and more error elements at once, because a
+         * record is now read to its end and every member the grammar does not know is counted instead of
+         * vanishing into recovery (docs/HISTORY.md, 1.29.0).
+         *
          * The floor sits a little under it. Raise it as triage lands; never lower it to make a run pass —
          * a threshold moved to accommodate a regression is a threshold that has stopped doing anything.
          */
-        const val CLEAN_SHARE_FLOOR = 0.41
+        const val CLEAN_SHARE_FLOOR = 0.43
     }
 }

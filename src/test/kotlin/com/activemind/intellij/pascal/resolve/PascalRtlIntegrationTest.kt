@@ -1,5 +1,6 @@
 package com.activemind.intellij.pascal.resolve
 
+import com.intellij.psi.PsiPolyVariantReference
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import java.nio.file.Files
 import java.nio.file.Path
@@ -105,11 +106,10 @@ class PascalRtlIntegrationTest : BasePlatformTestCase() {
      * resolution too. `ExtractFileExt` is in `finah.inc`, which `sysutilh.inc` includes twice (once per
      * `PathStr` macro value); the two inclusions are one file and one declaration.
      *
-     * Not `FileExists`, which this test used to ask for: it is in `filutilh.inc`, and that fragment does not
-     * parse past `TSearchRec` — a record field carrying `deprecated 'use TimeStamp instead'`, a hint
-     * directive the grammar does not accept on fields (ROADMAP, parser long tail). The old assertion held
-     * only because the *body* in `filutil.inc` was in the closure; headings from the interface were never
-     * seen, and a passing test hid a parser gap.
+     * Not `FileExists`, which this test used to ask for: until 1.29.0 `filutilh.inc` did not parse past
+     * `TSearchRec` — a record field carrying `deprecated 'use TimeStamp instead'` — and the old assertion
+     * held only because the *body* in `filutil.inc` was in the closure. A passing test hid a parser gap;
+     * `FileExists` has its own test below, which fails as soon as that fragment stops parsing again.
      */
     fun testAFileNameRoutineIsOfferedAndResolvesToo() {
         if (!available) return
@@ -137,5 +137,24 @@ class PascalRtlIntegrationTest : BasePlatformTestCase() {
         val target = file.findReferenceAt(file.text.indexOf("ExtractFileExt(") + 1)!!.resolve()
         assertNotNull("ExtractFileExt must resolve into finah.inc", target)
         assertEquals("finah.inc", target!!.containingFile.name)
+    }
+
+    /**
+     * The file API of `SysUtils` — `FileExists`, `FileOpen`, `FileAge`, … — is declared in `filutilh.inc`, whose
+     * `TSearchRec` carries `Time : Int64 deprecated 'use TimeStamp instead';`. Before 1.29.0 the grammar took
+     * hint directives on routines only, recovery swallowed the rest of the fragment, and none of those names
+     * had a heading to resolve to (user report, 2026-11-01). `FileExists` is overloaded on the string type
+     * (`UnicodeString` and `RawByteString`, same arity), so the reference is poly-variant: every target must
+     * be a heading in that fragment.
+     */
+    fun testFileExistsResolvesIntoFilutilh() {
+        if (!available) return
+
+        myFixture.configureByText("Main3.pas", "program Main3;\nuses\n  SysUtils;\nbegin\n  if FileExists('a.pas') then WriteLn('yes');\nend.")
+        val file = myFixture.file
+        val reference = file.findReferenceAt(file.text.indexOf("FileExists(") + 1) as PsiPolyVariantReference
+        val targets = reference.multiResolve(false).mapNotNull { it.element }
+        assertTrue("FileExists must resolve into filutilh.inc; got ${targets.map { it.containingFile.name }}", targets.isNotEmpty())
+        assertEquals(setOf("filutilh.inc"), targets.map { it.containingFile.name }.toSet())
     }
 }

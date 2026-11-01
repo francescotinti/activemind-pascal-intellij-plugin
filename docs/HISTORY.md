@@ -3454,3 +3454,92 @@ in `docs/TROUBLESHOOTING.md` §28.14, e la seconda volta è costato comunque qua
 
 Gate: 1019 test, 0 failures (con `--no-build-cache`); `verifyPlugin` `Compatible` su entrambe le build;
 `PascalRtlIntegrationTest` 3/3 con `FPC_SOURCE_DIR=/usr/share/fpcsrc`.
+
+## 1.29.0 — Hint directives sulle dichiarazioni: un campo di `TSearchRec` costava tutta l'API file di `SysUtils`
+
+Il seguito diretto della 1.28.1. Con lo scope di risoluzione esteso ai frammenti, `Ctrl+B` su `IntToStr` arrivava
+a `sysstrh.inc`; su `FileExists` no, e la causa era già scritta in ROADMAP: `filutilh.inc` non parsava oltre
+`TSearchRec`, dove il campo `Time : Int64 deprecated 'use TimeStamp instead';` porta una hint directive. La
+grammatica le accettava solo sulle routine (dove `routineDirective` legge qualunque identificatore prima del `;`),
+non su `const`, `type`, `var` e campi; il recupero d'errore di `memberDecl` inghiottiva il resto del record e,
+per via della sezione `type` abbandonata, il resto del frammento: `FileOpen`, `FileExists`, `FileAge`,
+`FindFirst` — nessuna heading dell'API file di `SysUtils` esisteva nella PSI.
+
+### La regola
+
+`hintDirective ::= deprecated STRING_LITERAL? | platform | experimental | unimplemented | LIBRARY`, in coda a
+`constDecl`, `typeDecl`, `varDecl` e `fieldDecl` prima del `;`, ripetibile (`platform deprecated;` esiste nella
+RTL: `faVolumeId`). Quattro parole su cinque sono contestuali (`Platform: Integer;` è un campo chiamato
+Platform, e il test lo pinna); `library` è la parola riservata, inequivoca dopo una dichiarazione. Tutte le
+forme del fixture compilano con fpc 3.2.3 (solo warning), com'è regola per i test del parser.
+
+### Il nodo è pubblico per un motivo preciso
+
+Il primo tentativo aveva la regola `private`: parsing pulito, cinque test su sei verdi, e `R.Time` non
+risolveva più. Con la regola privata i token della direttiva restano figli **diretti** della dichiarazione, e
+`PascalNamedElementSupport.nameIdentifierOf` prende come nome il primo `IDENTIFIER` figlio diretto — regola
+giusta per `constDecl`/`typeDecl`, dove il nome è nudo, ma in `Time: Int64 platform;` il primo e unico
+`IDENTIFIER` diretto era `platform`: il campo si chiamava `platform`, `PascalDeclaredNames.of` diceva
+`[Time]`, e i due non concordavano più. Il nodo `hintDirective` pubblico incapsula la parola e chiude il caso;
+in più è il punto dove una futura inspection "simbolo deprecato" troverà il messaggio. Il test
+`testTheNameOfAHintedDeclarationIsTheDeclaredOne` legge il nome di campo, tipo, costante e variabile con hint:
+è la regressione che il parsing pulito da solo non avrebbe visto.
+
+Un dettaglio di test, costato un giro: `fun testX() = assertParsesCleanly(...)` con un helper che **restituisce**
+il file non è un test per JUnit 3, che esegue solo i metodi `void`. Il test mancava dal report e nessuno lo
+diceva. Corpo a blocco.
+
+### Stub version 11, impronta nuova
+
+Modifica a `Pascal.bnf` → `stubVersion` 10 → 11 (la regola è la regola, 0-bis 2) e nuova
+`GRAMMAR_FINGERPRINT` in `PascalStubVersionTest`. La prima apertura dopo l'aggiornamento reindicizza una volta.
+
+### Il secondo ostacolo: un `;` orfano nei record
+
+Con le hint directive accettate, `filutilh.inc` arrivava due righe più in là e si fermava su
+`FindHandle : {$ifdef FINDHANDLE_IS_POINTER}Pointer{$else}THandle{$endif};`: le direttive sono trivia
+(`docs/GRAMMAR-DESIGN.md`, decisione 2), quindi il parser legge `FindHandle : Pointer THandle ;` e il campo
+è irrecuperabile. Il campo, non il file: ma `recordType` era `memberDecl* END`, senza la tolleranza per il
+`;` orfano che `classBody` aveva imparato nella 1.10.x. Il recupero di `memberDecl` si fermava su `THandle`,
+che diventava una "sezione di visibilità", poi il `;` chiudeva `memberDecl*`, `END` mancava, il record
+falliva, e la `type` section dopo di lui era maciullata fino all'`end;` — compresi `private`, i metodi e le
+property del record. Ora `recordType ::= … (memberDecl | ';')* END`, come la classe: `filutilh.inc` passa da
+cinque errori a cascata a **due**, uno per ciascun `FindHandle`, e da 4 routine a 90, con `FileExists`,
+`FileOpen`, `FindFirst` presenti due volte ciascuna (gli overload `UnicodeString`/`RawByteString`).
+`PascalRecordRecoveryTest` pinna la forma: un errore solo, sul campo rotto; i campi, i metodi e la routine
+dopo il record sopravvivono.
+
+Il residuo è un cluster a sé e non si chiude con una regola: un condizionale **dentro** un costrutto (un tipo,
+un'espressione, una lista di parametri) porta entrambi i rami al parser. L'evaluator della 1.26.0 sa quale
+ramo è morto; farglielo usare — un range inattivo emesso come un unico token di trivia, o saltato dal
+`PsiBuilder` — è una scelta di prodotto (il ramo morto perderebbe la PSI, e con essa structure view e
+refactoring su codice spento), scritta in ROADMAP fra le questioni aperte.
+
+### Verifica sulla RTL vera
+
+`PascalRtlIntegrationTest.testFileExistsResolvesIntoFilutilh` (opt-in, `FPC_SOURCE_DIR`): `FileExists('a.pas')`
+è poly-variant — due overload sullo stesso numero di argomenti, `UnicodeString` e `RawByteString` — e ogni
+target deve stare in `filutilh.inc`. È il test che la 1.28.1 aveva dovuto sostituire con `ExtractFileExt`;
+torna, e fallisce da solo se quel frammento smette di nuovo di parsare.
+
+Gate: 1026 test, 0 failures (con `FPC_SOURCE_DIR`, quindi RTL reale 4/4); `verifyPlugin` `Compatible` su
+entrambe le build. Corpus (`PASCAL_CORPUS_DIR=/usr/share/fpcsrc`,
+7 595 file, 3 057 297 righe): **3 357 file puliti, 44,2 %** (erano 43,5 % alla 1.10.3, l'ultima misura),
+**19 734 error element, 6,45 per 1000 righe** (erano 6,2), zero eccezioni, zero file abbandonati.
+Il confronto è stato fatto, non supposto: la grammatica precedente (e815364, in un worktree) sullo stesso
+albero dà 3 301 file puliti e 18 959 error element. Più file puliti (+56) **e** più error element (+775), e i
+due numeri raccontano la stessa cosa: un record che prima veniva abbandonato al primo membro rotto ora viene
+letto fino alla fine, e ogni membro che la grammatica non conosce conta un errore invece di sparire nel
+recupero. I tre file che salgono di più lo mostrano, con i gap verificati **anche sulla grammatica vecchia**
+tramite fixture minime, quindi preesistenti: `keyboard.pp` da 8 a 917 — un record con `st: string[7]` (il
+tipo `string[N]` non è nella grammatica) ora si chiude, e la tabella di 298 righe `(char:0;scan:kbAltA;
+st:#27'A')` che gli segue, prima inghiottita dal recupero della `type` section, ora viene parsata e ogni riga
+inciampa su `#27'A'`, perché la **giustapposizione di literal** (`'a'#13#10'b'`, perfino `#13#10`) non è
+supportata; `typinfo.pp` da 7 a 63 e `varianth.inc` da 11 a 59 per i **record varianti** (`case Integer of
+0: (…)`), nemmeno loro nella grammatica. Tre facce nuove per la coda lunga, tutte generiche e tutte
+economiche: sono in ROADMAP. Il pavimento del corpus (`CLEAN_SHARE_FLOOR`) sale da 0,41 a 0,43.
+
+Un inciampo di strumento, registrato in `docs/TROUBLESHOOTING.md`: in un checkout fresco `./gradlew corpusTest`
+da solo fallisce con `ClassNotFoundException: …PascalFileType`, perché il task copia classpath e proprietà da
+`test` ma non ne eredita la dipendenza da `prepareTestSandbox`; `./gradlew prepareTestSandbox corpusTest` (o un
+`test` qualunque prima) lo risolve. Nel progetto principale non si vede mai, perché `test` è sempre già girato.

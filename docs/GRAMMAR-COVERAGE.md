@@ -78,6 +78,7 @@ Foundational lexer/parser decisions for all tranches are fixed in `docs/GRAMMAR-
 | exports clause | ✅ | ✅ | ✅ | ⬜ | — | ✅ | done (`exports Foo, Foo name 'Bar';`); `package` files still planned |
 | dotted unit names | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | done — indexed under the full name |
 | escaped identifiers (`&begin`) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | done — distinguished from the `&777` octal literal |
+| hint directives on declarations (`deprecated 'msg'`, `platform`, `experimental`, `unimplemented`, `library`) | ✅ | ✅ | ✅ | — | — | ✅ | done (1.29.0) — on `const`, `type`, `var` and fields, stackable; a public `hintDirective` node, so the directive's word is never mistaken for the declared name. On routine headings they were already read as a `routineDirective`. Same release: `recordType` tolerates a stray `;` between members like `classBody`, so a broken field costs the field, not the record. Not yet interpreted: no "deprecated symbol" inspection |
 
 ## Dialect scope reminder (CLAUDE.md §3.1)
 

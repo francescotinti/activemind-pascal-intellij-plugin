@@ -244,3 +244,18 @@ plugin linguistico:
 
 La scelta dal menu si fa una volta e resta. Se un giorno la piattaforma esponesse un default
 per-provider, questo è il punto da rivedere.
+
+## 28.16 `corpusTest` da solo fallisce con `ClassNotFoundException: …PascalFileType`
+
+**Sintomo.** In un checkout fresco (o in un worktree) `PASCAL_CORPUS_DIR=… ./gradlew corpusTest` fallisce prima
+di parsare un solo file: `TestLoggerAssertionError … ClassNotFoundException: com.activemind.intellij.pascal.lang.
+PascalFileType [Plugin: com.intellij]`. Le classi esistono in `build/classes`; è il plugin a non essere caricato
+nel test.
+
+**Causa.** `corpusTest` (e `fpcIntegrationTest`) copiano da `test` classpath, `jvmArgs`, `systemProperties` e
+`jvmArgumentProviders`, ma non ne ereditano la dipendenza da `prepareTestSandbox`: la sandbox di test con il
+descriptor del plugin non c'è, e la piattaforma carica solo il core. Nel progetto principale non si vede mai,
+perché `test` è sempre già girato almeno una volta.
+
+**Cosa fare.** `./gradlew prepareTestSandbox corpusTest`, oppure un `test` qualunque prima. Osservato il
+2026-11-01 misurando il corpus sulla grammatica precedente in un worktree (HISTORY, 1.29.0).

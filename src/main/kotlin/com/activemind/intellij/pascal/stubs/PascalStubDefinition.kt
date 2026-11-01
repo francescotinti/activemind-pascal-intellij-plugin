@@ -96,8 +96,12 @@ class PascalStubDefinition : LanguageStubDefinition {
      * A stub tree persisted by 1.27.0 has them; the tree 1.28.0 derives from the same AST does not, and
      * binding one to the other is the `Stub count doesn't match` error. Bumping makes every file reindex
      * once at the first start.
+     *
+     * Version 11 is a grammar change: `constDecl`, `typeDecl`, `varDecl` and `fieldDecl` accept hint
+     * directives (`deprecated 'msg'`, `platform`, …) before their `;`, and `recordType` tolerates a stray
+     * `;` between members. The rule is the rule.
      */
-    override val stubVersion: Int get() = 10
+    override val stubVersion: Int get() = 11
 
     override val builder: StubBuilder get() = PascalStubBuilder()
 }

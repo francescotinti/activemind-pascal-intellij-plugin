@@ -7,14 +7,16 @@ What a 2.0 would need, why, and what it would cost. Written 2026-07-28; last rev
 state was reached and what remains unproven. This file is the only forward-looking document, and it is
 opinionated on purpose: a list of everything possible would help nobody choose.
 
-## Where 1.28.1 stands
+## Where 1.29.0 stands
 
-- 1019 tests green; Plugin Verifier reports `Compatible` against both `262.8665.337` (the compile target)
+- 1026 tests green; Plugin Verifier reports `Compatible` against both `262.8665.337` (the compile target)
   and `262.11879.100` (2026.2.4), with no deprecated, experimental or internal API.
-- Corpus: **43.5 % of Free Pascal's own 7 595 source files parse with zero error elements**, at a density
-  of **6.2 error elements per 1000 lines** over 3.06 M lines, with zero exceptions and zero files
-  abandoned. Measured at 1.10.3; `Pascal.bnf` and `Pascal.flex` have not changed since, so the numbers
-  still hold.
+- Corpus: **44.2 % of Free Pascal's own 7 595 source files parse with zero error elements** (3 357 files),
+  at a density of **6.45 error elements per 1000 lines** (19 734 elements) over 3.06 M lines, with zero
+  exceptions and zero files abandoned. Measured at 1.29.0 (`PASCAL_CORPUS_DIR=/usr/share/fpcsrc`); at
+  1.10.3 it was 43.5 % and 6.2: more files clean *and* more error elements, because a record now keeps
+  parsing past a broken member instead of being abandoned silently, so constructs the grammar does not know
+  are counted where they used to vanish into recovery (`docs/HISTORY.md`, 1.29.0, has the comparison).
 - Editing, navigation, completion (including the standard library), refactoring, inspections, FPC build
   and run, and read-only Lazarus import all work. There is no debugger.
 
@@ -109,14 +111,32 @@ includer→define index); `PascalIncludeIndex` still records an `{$I}` in a dead
 follow it); and the inspections that reason about absence still stand down on any file with a directive —
 relaxing that guard is the visible payoff, and a release of its own.
 
-**The parser's long tail.** 43.5 % clean is honest but not a 2.0 number. Much of the remainder is out of
+**The parser's long tail.** 44.2 % clean is honest but not a 2.0 number. Much of the remainder is out of
 scope by specification — Objective-C bridge bindings, Amiga/MorphOS platform code, generated ARM register
 maps — but not all of it. Target above 70 % by attacking the generic clusters and leaving the exotic ones
-documented. One cluster with a face, found 2026-11-01: **hint directives on record fields** (`Time: Int64
-deprecated 'use TimeStamp instead';` in `TSearchRec`, `rtl/objpas/sysutils/filutilh.inc`). The grammar accepts
-`deprecated`/`platform`/`experimental` on routines and not on fields, recovery swallows the rest of the
-fragment, and with it `FileOpen`, `FileExists`, `FileAge` — the whole file API of `SysUtils` never resolves.
-A grammar change (`stubVersion` bump, fingerprint, parser tests valid and truncated), one release.
+documented. The method that works, shown by 1.29.0: find a cluster with a face — hint directives on record
+fields, one field in `filutilh.inc` that cost the whole file API of `SysUtils` — and close it in a release of
+its own, with the corpus numbers re-measured. The next face is already known: **a conditional inside a
+construct** — `FindHandle : {$ifdef X}Pointer{$else}THandle{$endif};`, a `{$ifdef}` around one parameter, one
+operand, one `uses` entry. Directives are trivia, so both branches reach the parser and the construct is
+unparsable by any rule. The evaluator knows which branch is dead since 1.26.0; letting the parser use that
+knowledge (an inactive range emitted as one trivia token, or skipped by the builder) trades the PSI of dead
+code — structure view, rename and inspections inside a `{$ELSE}` — for clean parses, and is open question
+14 below, not a grammar fix.
+
+Three more faces, all generic, all cheap, exposed by the 1.29.0 corpus run and verified as pre-existing on
+the previous grammar with one-line fixtures — in this order:
+
+1. **string-literal juxtaposition**: `'a'#13#10'b'` and even `#13#10` are two tokens the expression grammar
+   does not join (one error element per `#NN` after the first). Ubiquitous in real code; `keyboard.pp` alone
+   has 298 rows of it;
+2. **`string[N]`**: the short-string type with a length — `S: string[8];` as a var, a field or a typed
+   constant — is not a `typeRef`. The record it sits in survives since 1.29.0, the field does not;
+3. **variant records**: `case Tag: Integer of 0: (A: Word); 1: (B, C: Byte);` inside a record — `typinfo.pp`,
+   `varianth.inc`, every binary-format unit. A `variantPart` under `memberDecl`, with the branches' field
+   lists as ordinary fields.
+
+Each is a grammar release of its own (`stubVersion`, fingerprint, parser tests compiled with fpc first).
 
 **Three mapped resolution gaps**, all small and well bounded, from `docs/GRAMMAR-COVERAGE.md`:
 
@@ -303,7 +323,12 @@ Queste scelte non devono essere inventate da Claude Code.
 10. strategia Marketplace (upload iniziale, screenshot, categoria e tag restano manuali);
 11. governance e maintainer;
 12. telemetria, presumibilmente nessuna;
-13. politica security disclosure.
+13. politica security disclosure;
+14. **i rami condizionali morti: PSI o trivia?** Oggi entrambi i rami sono PSI ordinaria e il ramo morto è
+    solo spento (annotator) e privo di stub (1.28.0). Un condizionale *dentro* un costrutto
+    (`FindHandle : {$ifdef X}Pointer{$else}THandle{$endif};` in `filutilh.inc`) è quindi irrecuperabile dal
+    parser. L'alternativa — il range inattivo emesso come un unico token di trivia — ripara quei casi ma toglie
+    al codice spento structure view, rename e inspection. Da decidere con i numeri del corpus in mano.
 
 ---
 

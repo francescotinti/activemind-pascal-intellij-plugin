@@ -7,10 +7,28 @@ All notable, user-visible changes to the Object Pascal plugin. Format based on
 Engineering detail — decisions, verified facts and things deliberately left out — lives in
 `docs/HISTORY.md`. This file records only what a user of the plugin would notice.
 
+## [1.29.0] — 2026-11-01
+
+### Added
+- **Hint directives on declarations.** `deprecated` (with or without a message), `platform`, `experimental`,
+  `unimplemented` and `library` are accepted after a constant, type, variable or record/class field, alone or
+  stacked (`platform deprecated;`), as they already were on routine headings. The RTL uses them freely:
+  `TSearchRec.Time` in `filutilh.inc` carries `deprecated 'use TimeStamp instead'`, and that single field used to
+  stop the parse of the whole fragment — so `FileExists`, `FileOpen`, `FileAge`, `FindFirst` and the rest of
+  the `SysUtils` file API had no declaration to go to. `Ctrl+B` on them now lands in `filutilh.inc`.
+
+### Fixed
+- **A broken field no longer costs the whole record.** A record body tolerates a stray `;` between members,
+  as a class body already did, so error recovery after an unparsable field keeps the fields, methods and
+  properties that follow — and the declarations after the record. In `TSearchRec` the field that still does
+  not parse is `FindHandle : {$ifdef …}Pointer{$else}THandle{$endif};`: a conditional *inside* a type, where
+  both branches reach the parser. That field is reported as an error and everything around it is kept.
+- The stub version moved to 11 (a grammar change), so the first start after updating reindexes once.
+
 ## [1.28.1] — 2026-11-01
 
 ### Fixed
-- **Go to Declaration on a name a unit exports through an include.** `Ctrl+B` on `IntToStr`, `FileExists`
+- **Go to Declaration on a name a unit exports through an include.** `Ctrl+B` on `IntToStr`, `ExtractFileExt`
   or any other routine the RTL declares in an `.inc` fragment said "Cannot find declaration to go to",
   while completion offered the same name: resolution looked only in the used units' own files, and the
   declaration's text is two includes below `sysutils.pp`. The lookup now covers every fragment a used unit

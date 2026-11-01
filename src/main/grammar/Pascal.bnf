@@ -172,18 +172,33 @@ private declarationRecover ::= !(declarationStart | INTERFACE | IMPLEMENTATION
                               | INITIALIZATION | FINALIZATION | BEGIN | END | USES)
 
 constSection ::= CONST constDecl* { pin=1 }
-constDecl ::= IDENTIFIER (':' typeRef)? '=' expr ';' { pin=1 recoverWhile=memberRecover }
+constDecl ::= IDENTIFIER (':' typeRef)? '=' expr hintDirective* ';' { pin=1 recoverWhile=memberRecover }
 
 typeSection ::= TYPE typeDecl* { pin=1 }
 // `generic TList<T> = class ... end;` (objfpc). The pin stays on '=' but its INDEX moves from 2
 // to 4, because two optional elements now precede it. Leaving pin=2 would pin on the optional
 // `typeParamList?`, which always succeeds, committing the parser to a typeDecl on any identifier —
 // a silent catastrophe that turns every stray word into a cascade of errors.
-typeDecl ::= GENERIC? IDENTIFIER typeParamList? '=' typeRef ';' { pin=4 recoverWhile=memberRecover }
+typeDecl ::= GENERIC? IDENTIFIER typeParamList? '=' typeRef hintDirective* ';' { pin=4 recoverWhile=memberRecover }
 
 varSection ::= VAR varDecl* { pin=1 }
 threadVarSection ::= THREADVAR varDecl* { pin=1 }
-varDecl ::= identifierList ':' typeRef ('=' expr)? ';' { pin=2 recoverWhile=memberRecover }
+varDecl ::= identifierList ':' typeRef ('=' expr)? hintDirective* ';' { pin=2 recoverWhile=memberRecover }
+
+// Hint directives — `deprecated ['message']`, `platform`, `experimental`, `unimplemented`, `library` — may
+// close any constant, type, variable or field declaration, and several may stack: `platform deprecated;`.
+// On routine headings they are already read as a routineDirective (any identifier before ';'). Found in
+// `rtl/objpas/sysutils/filutilh.inc`: `Time : Int64 deprecated 'use TimeStamp instead';` in TSearchRec was
+// the one error that, through recovery, cost the whole file API of SysUtils. All five words but `library`
+// are contextual keywords — `Platform: Integer;` is a field named Platform — and `library` is the reserved
+// word, unambiguous after a declaration. The rule is PUBLIC on purpose: a private rule would leave the
+// directive's IDENTIFIER as a direct child of the declaration, and `nameIdentifierOf` reads the first
+// direct IDENTIFIER as the declared name — `Time: Int64 platform;` was a field called `platform`.
+hintDirective ::= <<contextualKeyword "deprecated">> STRING_LITERAL?
+                        | <<contextualKeyword "platform">>
+                        | <<contextualKeyword "experimental">>
+                        | <<contextualKeyword "unimplemented">>
+                        | LIBRARY
 
 resourceStringSection ::= RESOURCESTRING resourceStringDecl* { pin=1 }
 resourceStringDecl ::= IDENTIFIER '=' expr ';' { pin=2 recoverWhile=memberRecover }
@@ -280,7 +295,12 @@ enumMember ::= IDENTIFIER ('=' expr)?
 subrangeType ::= expr '..' expr
 routineType ::= (PROCEDURE | FUNCTION) parameterList? (':' typeRef)? (OF OBJECT)?
 
-recordType ::= PACKED? RECORD helperSuffix? memberDecl* END { pin=2 }
+// A stray `;` is tolerated between members for the same reason as in classBody below: it is what
+// recovery leaves behind when a field fails halfway (`FindHandle : {$ifdef X}Pointer{$else}THandle{$endif};`
+// in TSearchRec reaches the parser as `Pointer THandle ;`), and without this tolerance the record failed at
+// its `end`, the type section after it was mangled, and `filutilh.inc` lost every heading of the SysUtils
+// file API. A broken field costs the field (§9.8).
+recordType ::= PACKED? RECORD helperSuffix? (memberDecl | ';')* END { pin=2 }
 // The body is OPTIONAL because `TA = class;` is a forward declaration — verified with fpc 3.2.3, and
 // idiomatic wherever two classes refer to each other. Requiring `END` made every forward declaration an
 // error, and in generated bindings there are hundreds of them inside a single `type` section: the
@@ -328,7 +348,7 @@ private memberDeclRecover ::= !(END | ';' | declarationStart | PROPERTY | IDENTI
 // A visibility marker is an identifier NOT followed by ':' ',' '=' or '(' — those shapes mean a
 // field, a list, an initialiser or a call instead.
 visibilitySection ::= IDENTIFIER !(':' | ',' | '=' | '(')
-fieldDecl ::= identifierList ':' typeRef ';' { pin=2 }
+fieldDecl ::= identifierList ':' typeRef hintDirective* ';' { pin=2 }
 // The trailing `default;` marks an indexed property as the class's default one — `A[I]` for
 // `A.Items[I]` — and is written AFTER the property's semicolon, so it is a second statement as far as
 // the class body is concerned. It is a contextual keyword: `default clWhite` inside a property is a
