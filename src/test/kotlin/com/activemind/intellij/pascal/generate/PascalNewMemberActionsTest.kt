@@ -71,6 +71,7 @@ class PascalNewMemberActionsTest : BasePlatformTestCase() {
         assertTrue("field", visible(PascalNewFieldAction(), editorContext()))
         assertTrue("property", visible(PascalNewPropertyAction(), editorContext()))
         assertTrue("derived class", visible(PascalNewDerivedClassAction(), editorContext()))
+        assertTrue("override methods", visible(PascalOverrideMethodsAction(), editorContext()))
     }
 
     /**
@@ -108,6 +109,7 @@ class PascalNewMemberActionsTest : BasePlatformTestCase() {
 
         assertFalse("field", visible(PascalNewFieldAction(), editorContext()))
         assertFalse("property", visible(PascalNewPropertyAction(), editorContext()))
+        assertFalse("override methods", visible(PascalOverrideMethodsAction(), editorContext()))
         assertFalse("the group itself", visible(PascalGenerateAccessorsGroup(), editorContext()))
     }
 
@@ -161,6 +163,7 @@ class PascalNewMemberActionsTest : BasePlatformTestCase() {
         assertTrue("field", visible(PascalNewFieldAction(), structureViewContext(declaration)))
         assertTrue("property", visible(PascalNewPropertyAction(), structureViewContext(declaration)))
         assertTrue("derived class", visible(PascalNewDerivedClassAction(), structureViewContext(declaration)))
+        assertTrue("override methods", visible(PascalOverrideMethodsAction(), structureViewContext(declaration)))
         assertTrue("the group", visible(PascalGenerateAccessorsGroup(), structureViewContext(declaration)))
     }
 

@@ -209,6 +209,7 @@ Tre operazioni, due registrazioni diverse, e la differenza conta.
     <action id="Pascal.NewField"        class="…generate.PascalNewFieldAction"/>
     <action id="Pascal.NewProperty"     class="…generate.PascalNewPropertyAction"/>
     <action id="Pascal.NewDerivedClass" class="…generate.PascalNewDerivedClassAction"/>
+    <action id="Pascal.OverrideMethods"  class="…generate.PascalOverrideMethodsAction"/>  <!-- 1.17.0 -->
     <add-to-group group-id="StructureViewPopupMenu" anchor="last"/>
     <add-to-group group-id="GenerateGroup" anchor="last"/>
 </group>

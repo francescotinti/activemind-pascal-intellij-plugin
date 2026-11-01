@@ -50,11 +50,12 @@ class PascalDiagramWriteActionsTest : BasePlatformTestCase() {
         PascalDiagramNewFieldAction(),
         PascalDiagramNewPropertyAction(),
         PascalDiagramNewDerivedClassAction(),
+        PascalDiagramOverrideMethodsAction(),
     )
 
     // ---------------------------------------------------------------- what is offered, and where
 
-    fun testAllThreeWriteActionsAreOfferedOnAClass() {
+    fun testAllWriteActionsAreOfferedOnAClass() {
         addUnit("Model", "TThing = class\nend;")
         val node = nodeFor("TThing")
 

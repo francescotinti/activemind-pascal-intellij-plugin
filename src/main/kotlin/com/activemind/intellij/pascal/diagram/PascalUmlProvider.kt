@@ -86,6 +86,7 @@ internal class PascalUmlProvider : BaseDiagramProvider<PsiElement>() {
         PascalDiagramNewFieldAction(),
         PascalDiagramNewPropertyAction(),
         PascalDiagramNewDerivedClassAction(),
+        PascalDiagramOverrideMethodsAction(),
     )
 
     /**

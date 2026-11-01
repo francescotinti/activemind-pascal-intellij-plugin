@@ -62,6 +62,41 @@ internal object PascalMemberGeneration {
         return file
     }
 
+    /**
+     * Overrides ancestor methods. Returns the file it wrote to, or null when nothing was written.
+     *
+     * The candidate walk happens before the dialog and outside any write action: it resolves ancestors
+     * across units and loads their ASTs to read directives, which is read work, and the dialog needs the
+     * list to exist before it opens.
+     */
+    fun overrideMethods(project: Project, classType: PascalClassType): PascalFile? {
+        val className = declarationOf(classType)?.name ?: return null
+        val file = classType.containingFile as? PascalFile ?: return null
+        val title = PascalBundle.message("generate.override.title")
+
+        val candidates = PascalOverrideMethods.candidates(classType)
+        if (candidates.items.isEmpty()) {
+            notify(project, title, candidates.notes.joinToString("<br>").ifEmpty {
+                PascalBundle.message("generate.override.nothingToDo", className)
+            })
+            return null
+        }
+
+        val dialog = PascalOverrideMethodsDialog(project, className, candidates)
+        if (!dialog.showAndGet()) return null
+
+        val plan = PascalOverrideMethods.plan(classType, dialog.selected())
+        if (plan.isEmpty) {
+            notify(project, title, plan.skipped.joinToString("<br>").ifEmpty {
+                PascalBundle.message("generate.override.nothingToDo", className)
+            })
+            return null
+        }
+
+        PascalAccessorWriter.apply(project, file, plan, title)
+        return file
+    }
+
     /** Creates a class deriving from [parent]. Returns the new declaration, or null. */
     fun newDerivedClass(project: Project, parent: PascalTypeDecl): PascalTypeDecl? {
         val parentName = parent.name ?: return null

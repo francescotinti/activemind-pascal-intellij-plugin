@@ -92,3 +92,22 @@ class PascalNewDerivedClassAction : AnAction(), DumbAware {
     private fun parentOf(event: AnActionEvent) =
         PascalClassSelection.classFrom(event)?.let { PascalMemberGeneration.declarationOf(it) }
 }
+
+/** Override virtual methods of the selected class's ancestors. */
+class PascalOverrideMethodsAction : AnAction(), DumbAware {
+
+    override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.BGT
+
+    // Only "is there a class here": the ancestor walk resolves across units and belongs in
+    // `actionPerformed`, not in an update that runs on every menu open.
+    override fun update(event: AnActionEvent) {
+        event.presentation.isEnabledAndVisible =
+            event.project != null && PascalClassSelection.classFrom(event) != null
+    }
+
+    override fun actionPerformed(event: AnActionEvent) {
+        val project = event.project ?: return
+        val classType = PascalClassSelection.classFrom(event) ?: return
+        PascalMemberGeneration.overrideMethods(project, classType)
+    }
+}

@@ -7,6 +7,27 @@ All notable, user-visible changes to the Object Pascal plugin. Format based on
 Engineering detail — decisions, verified facts and things deliberately left out — lives in
 `docs/HISTORY.md`. This file records only what a user of the plugin would notice.
 
+## [1.17.0] — 2026-11-01
+
+### Added
+- **Override Methods.** On a class — from the Structure View, from `Alt+Insert`, or from its node in
+  the class diagram — *Override Methods…* lists the `virtual`, `dynamic` and `abstract` methods of its
+  ancestors that it has not overridden yet, each labelled with the ancestor that declares it. Tick the
+  ones you want and the plugin writes the declaration with `override` into the same visibility section
+  the ancestor used, and a complete body after the class's own methods: `inherited Foo(A, B);` for a
+  procedure, `Result := inherited Calc(X);` for a function, `inherited Create(AOwner);` for a
+  constructor. An **abstract** ancestor gets an empty body instead, because `inherited` on an abstract
+  method compiles and aborts at run time. Signatures are copied from the ancestor's heading verbatim,
+  so `const`, `var` and default values survive. One undo removes everything.
+  The nearest ancestor decides: a method redeclared with `reintroduce` and no `virtual` hides the
+  virtual behind it, and an intermediate `override` is listed once, from the class that last declared
+  it. A method the class already declares with the same name and arity is not offered; one with the
+  same name and another arity is, and is written with `overload; override;`.
+  `TObject` cannot be resolved — `System` is never in a `uses` clause — so its virtual methods
+  (`Destroy`, `AfterConstruction`, `BeforeDestruction`, `ToString`, `Equals`, `GetHashCode`,
+  `DefaultHandler`) are listed from a built-in table of Free Pascal 3.2.2's declaration and marked as
+  such. Generic classes and generic methods are not handled yet and say so.
+
 ## [1.16.0] — 2026-11-01
 
 ### Added

@@ -86,6 +86,20 @@ internal class PascalDiagramNewDerivedClassAction : PascalDiagramWriteAction(
     }
 }
 
+/** Override ancestor methods of the class under the pointer. */
+internal class PascalDiagramOverrideMethodsAction : PascalDiagramWriteAction(
+    PascalBundle.message("diagram.action.overrideMethods.text"),
+    PascalBundle.message("diagram.action.overrideMethods.description"),
+    AllIcons.General.OverridingMethod,
+) {
+    override fun perform(node: DiagramNode<PsiElement>?, builder: DiagramBuilder?) {
+        val classType = PascalMemberGeneration.classOf(node?.identifyingElement) ?: return
+        val project = builder?.project ?: return
+        PascalMemberGeneration.overrideMethods(project, classType)
+            ?.let { refresh(builder) }
+    }
+}
+
 /**
  * After writing code: reload the model, and recompute what the nodes contain.
  *

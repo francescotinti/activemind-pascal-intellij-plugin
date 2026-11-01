@@ -1,15 +1,15 @@
 # Roadmap
 
 What a 2.0 would need, why, and what it would cost. Written 2026-07-28; last revised 2026-11-01, with
-1.16.0 shipped.
+1.17.0 shipped.
 
 `CHANGELOG.md` records what a user would notice in each release; `docs/HISTORY.md` records how the current
 state was reached and what remains unproven. This file is the only forward-looking document, and it is
 opinionated on purpose: a list of everything possible would help nobody choose.
 
-## Where 1.16.0 stands
+## Where 1.17.0 stands
 
-- 806 tests green; Plugin Verifier reports `Compatible` against both `262.8665.337` (the compile target)
+- 827 tests green; Plugin Verifier reports `Compatible` against both `262.8665.337` (the compile target)
   and `262.11879.100` (2026.2.4), with no deprecated, experimental or internal API.
 - Corpus: **43.5 % of Free Pascal's own 7 595 source files parse with zero error elements**, at a density
   of **6.2 error elements per 1000 lines** over 3.06 M lines, with zero exceptions and zero files
@@ -18,7 +18,7 @@ opinionated on purpose: a list of everything possible would help nobody choose.
 - Editing, navigation, completion (including the standard library), refactoring, inspections, FPC build
   and run, and read-only Lazarus import all work. There is no debugger.
 
-Since 1.10.3, in six releases over two days of work (2026-07-28 and 2026-10-31/11-01):
+Since 1.10.3, in seven releases over two days of work (2026-07-28 and 2026-10-31/11-01):
 
 - **1.11.0** — the Marketplace package: name, icon, listing description, vendor contacts, release notes
   from the changelog, signing and publishing wired up and inert until credentials exist.
@@ -32,6 +32,8 @@ Since 1.10.3, in six releases over two days of work (2026-07-28 and 2026-10-31/1
   suggestion).
 - **1.16.0** — generating accessors offers to route an existing `read FNome write FNome` property
   through them. The only operation in the plugin that rewrites existing code, which is why it asks.
+- **1.17.0** — *Override Methods*: the first of the §14.4 refactorings, chosen because it reuses the
+  1.12.0–1.15.0 generation machinery and adds one new thing, reading the ancestors' directives.
 
 The parser, the indices' handling of conditional compilation, and the debugger are where they were:
 every release in this span was in layer E, on top of a stable layer A and B.
@@ -101,7 +103,9 @@ exist, but each needs its own analysis and its own safety net:
 - **Safe Delete** needs usage search plus a conflict UI;
 - **Change Signature** needs to rewrite every call site *and* both halves of a routine;
 - **Extract Routine** needs data-flow analysis to decide parameters and results;
-- **Override Methods** needs the ancestor hierarchy walked and filtered by what is already overridden;
+- ~~**Override Methods**~~ — shipped in 1.17.0: the ancestor chain is walked nearest-first, a method is
+  keyed by name and arity, and `TObject`'s virtuals come from a built-in table because `System` never
+  resolves;
 - ~~**Generate accessors**~~ — shipped in 1.12.0, extended through 1.16.0; see below.
 
 **Formatter wrapping and alignment** belongs here too: exposing options is cheap, deciding where to break
@@ -117,9 +121,8 @@ a line is not.
 - ~~**Generate property/accessors**~~ — shipped in 1.12.0, from the Structure View and `Alt+Insert`;
   extended in 1.15.0 to adding a field, adding a property to a class that has neither, and creating a
   derived class in a new unit, reachable from the class diagram as well. The rest of §14.4 (Safe
-  Delete, Move declaration, Change Signature, Extract Routine, Override Methods) is untouched —
-  **Override Methods** is now the cheapest of them, because `PascalClassGraph` already walks the
-  ancestor chain and `PascalMemberExistence` already answers what is overridden.
+  Delete, Move declaration, Change Signature, Extract Routine) is untouched; **Override Methods**
+  shipped in 1.17.0.
 - **Keep `platformVerifyVersion` honest.** It names the newest 2026.2 patch in use. An IDE upgrade
   that nobody reflects there silently narrows the matrix back to one build.
 - **Cross-platform.** Toolchain detection, run configuration and path handling are exercised on Linux

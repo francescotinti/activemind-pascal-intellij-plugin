@@ -2771,3 +2771,56 @@ output — cioè la riscrittura è equivalente *in questo caso*, che è proprio 
 conseguenze vanno dette e non dedotte.
 
 Gate: 806 test, 0 failures; `verifyPlugin` `Compatible` su entrambe le build.
+
+## 1.17.0 — Override Methods, il primo dei refactoring di §14.4
+
+Prima voce del piano che attacca il punto 5 della roadmap (i refactoring di `docs/SPEC.md` §14.4 e la
+postfix completion), scelta perché la più economica: `PascalClassSections`, `PascalAccessorWriter` e il
+gruppo `Pascal.GenerateAccessors` esistevano già, e la novità vera è una sola — leggere le direttive
+degli antenati.
+
+### Cosa è stato verificato prima di scrivere
+
+- **`MemberChooser` e `MemberChooserObjectBase` sono `@ApiStatus.Internal` a livello di classe**
+  (`javap -v` su `intellij.platform.lang.impl.jar` di 2026.2.0.1). Il dialogo è quindi `DialogWrapper`
+  + UI DSL v2 + `com.intellij.ui.CheckBoxList`, che non porta annotazioni di stato.
+- **`TObject` non è raggiungibile dal PSI.** `PascalImportedSymbols` non importa mai `System`
+  implicitamente e `tobject` è un nome nudo in `PascalBuiltins`: `class(TObject)` finisce in
+  `heritage.unclassified`, e un dialogo basato solo sul PSI sarebbe vuoto proprio per le classi radice,
+  dove `Destroy` si sovrascrive più spesso. I virtual di `TObject` vengono da una tabella dichiarata
+  (`PascalWellKnownVirtuals`, FPC 3.2.2 `objpash.inc`), etichettati "built-in" nel dialogo e aggiunti in
+  coda a **ogni** catena che termina lì — cioè a ogni classe — perché anche `TChild = class(TBase)`
+  sovrascrive `Destroy`.
+- **Le direttive non stanno nello stub.** `virtual`, `abstract`, `override`, `static`, `final` sono
+  `IDENTIFIER` dentro `routineDirective`; leggerle carica l'AST dell'antenato. Accettabile nell'azione,
+  mai in `update()`: l'azione decide la propria visibilità solo con "c'è una classe qui".
+
+### Due decisioni con un test ciascuna
+
+**Vince l'antenato più vicino.** La catena si percorre dal padre verso l'alto e un metodo si registra
+per nome e arità la prima volta che compare. Un `reintroduce` senza `virtual` in un antenato vicino
+nasconde il virtual dietro di sé, come fa per il compilatore; un `override` intermedio è offerto una
+volta sola, dall'antenato che l'ha ridichiarato per ultimo.
+
+**La visibilità si copia, non si alza.** Mettere ogni override in `public` allargherebbe l'API della
+classe senza che nessuno l'abbia chiesto; `published`/`automated` diventano `public` e
+`strict protected` diventa `protected`, perché un override in un discendente non può restare `strict`.
+
+### Il corpo
+
+Firma copiata **verbatim** dalla heading dell'antenato con `"$owner."` inserito prima del nome, per
+l'argomento già usato da `PascalImplementRoutineFix`: una ricostruzione dovrebbe azzeccare `const`,
+`var`, default e grafia dei tipi uno per uno. `inherited Foo(A, B);` per le procedure, `Result :=
+inherited Calc(X);` per le funzioni, `inherited Create(AOwner);` per i constructor. **Antenato
+abstract → corpo vuoto**: `inherited` su un metodo astratto compila e abortisce con run-time error 211,
+e generarlo sarebbe generare un crash. `overload; override;` quando la classe dichiara già lo stesso
+nome con altra arità.
+
+### Verifica col compilatore
+
+FPC 3.2.3 ha compilato una unit con tutte le forme generate — procedura con `const`/`var`, funzione,
+constructor, abstract, `class function`, overload e i sette virtual built-in di `TObject` — in
+`{$mode objfpc}` e in `{$mode delphi}`. In Delphi mode la **base** di prova doveva a sua volta
+dichiarare `overload` sui propri overload: errore del fixture, non del codice generato.
+
+Gate: 827 test, 0 failures; `verifyPlugin` `Compatible` su entrambe le build.

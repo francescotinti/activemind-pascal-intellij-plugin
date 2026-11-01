@@ -49,6 +49,10 @@
             <li>Six inspections with quick fixes: unresolved reference, duplicate and unused
                 <code>uses</code> entries, unit/file name mismatch, a routine declared but never
                 implemented, and an unused local.</li>
+            <li>Generate getters, setters and properties for a field, add a field or a property to a
+                class, create a derived class in its own unit, and override the ancestors' virtual
+                methods with complete bodies &mdash; from the Structure View, <code>Alt+Insert</code> or
+                the class diagram, each as one undo.</li>
             <li><code>{$IFDEF}</code> is evaluated against the project's defines and inactive branches are
                 greyed out while staying editable; <code>{$I file.inc}</code> is navigable.</li>
         </ul>
@@ -409,6 +413,11 @@
             <action
                 id="Pascal.NewDerivedClass"
                 class="com.activemind.intellij.pascal.generate.PascalNewDerivedClassAction"/>
+
+            <!-- 1.17.0: needs a selected class too, so it hides on the same rule as the three above. -->
+            <action
+                id="Pascal.OverrideMethods"
+                class="com.activemind.intellij.pascal.generate.PascalOverrideMethodsAction"/>
 
             <add-to-group group-id="StructureViewPopupMenu" anchor="last"/>
             <add-to-group group-id="GenerateGroup" anchor="last"/>

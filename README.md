@@ -61,8 +61,11 @@ other one.
 The diagram also **writes**. On a class node — and equally from the Structure View or `Alt+Insert` —
 *Field…* adds a field, *Property…* writes a property with its backing field, both accessors and both
 bodies complete, and *Derived Class…* creates a new unit next to the parent's file with the parent
-imported and the class declared. Each is one undo, and a name that is already taken is refused with a
-reason rather than duplicated.
+imported and the class declared. *Override Methods…* lists the virtual methods of the ancestors that
+the class has not overridden yet and writes, for the ones you tick, the `override` declaration in the
+ancestor's visibility section and a body that calls `inherited` — or an empty body when the ancestor is
+abstract. Each is one undo, and a name that is already taken is refused with a reason rather than
+duplicated.
 
 **Analysis.** Six inspections — unresolved reference, duplicate `uses` entry, unused `uses` entry,
 unit/file name mismatch, routine declared but never implemented, unused local — each with quick fixes
