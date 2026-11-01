@@ -7,6 +7,23 @@ All notable, user-visible changes to the Object Pascal plugin. Format based on
 Engineering detail — decisions, verified facts and things deliberately left out — lives in
 `docs/HISTORY.md`. This file records only what a user of the plugin would notice.
 
+## [1.20.0] — 2026-11-01
+
+### Added
+- **Move a declaration between the interface and the implementation.** `Alt+Enter` on a routine, type,
+  constant or variable declared at unit level offers *Move to interface section* or *Move to
+  implementation section*, whichever applies, with a preview. For a routine the body stays where it is:
+  moving to the interface copies the heading — directives included — after the last interface
+  declaration; moving to the implementation removes the heading, and a comment written above it follows
+  it to the body. A type, constant or variable moves with its comment; the last entry of a section takes
+  the keyword along so none is left empty; into the interface it joins a section of the same kind when
+  that is the last declaration, and into the implementation it goes right after the `uses` clause, before
+  anything that might refer to it.
+  Refused, with the reason shown, when the move would change what compiles: a heading that would expose a
+  type the implementation keeps private, a symbol from a unit named only in the implementation `uses`, a
+  declaration another unit still uses, a routine with no body to leave behind, a routine already declared
+  in the interface. Methods are not offered — a method belongs to its class.
+
 ## [1.19.0] — 2026-11-01
 
 ### Added

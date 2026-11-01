@@ -325,3 +325,27 @@ Due fatti che hanno deciso l'implementazione:
 2. **La ricerca usi era già case-insensitive per caso**: `CachesBasedRefSearcher` passa
    `Language.isCaseSensitive()`, che senza base language è `false`. `PascalLanguage` ora lo dichiara
    esplicitamente; il commento che diceva "la piattaforma non ha un flag" era sbagliato.
+
+## A.11 Move declaration (1.20.0)
+
+```xml
+<intentionAction>
+    <language>Object Pascal</language>
+    <className>com.activemind.intellij.pascal.refactoring.PascalMoveToInterfaceIntention</className>
+    <category>Object Pascal</category>
+</intentionAction>
+```
+
+e il gemello `PascalMoveToImplementationIntention`. Prime `intentionAction` del plugin: ciascuna vuole
+`intentionDescriptions/<ClassName>/description.html` (il DevKit lo pretende) con `before.pas.template` e
+`after.pas.template` accanto.
+
+Due fatti verificati con `javap` su 2026.2.0.1:
+
+1. `PsiElementBaseIntentionAction` (package pubblico, documentata nell'SDK) estende
+   `codeInsight.intention.impl.BaseIntentionAction`: si estende la classe pubblica, non quella `impl`.
+2. **La preview di default è vuota per un'intention con `startInWriteAction() = false`**: un'azione che
+   non parte in write action potrebbe mostrare un dialogo, e la piattaforma non la esegue sulla copia.
+   Le due intention la forniscono con `generatePreview(project, editor, file)`: pianificano sulla copia,
+   applicano gli edit al suo `fileDocument` e ritornano `IntentionPreviewInfo.DIFF`. La ricerca usi è
+   saltata sulla copia (cercherebbe nel progetto vero un elemento della copia).

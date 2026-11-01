@@ -1,0 +1,7 @@
+unit U;
+interface
+implementation
+procedure Helper;
+begin
+end;
+end.

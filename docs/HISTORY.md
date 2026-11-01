@@ -2911,3 +2911,46 @@ non può sapere del Pascal.
   piattaforma non può né cercarne uno né toglierne uno).
 
 Gate: 855 test, 0 failures; `verifyPlugin` `Compatible` su entrambe le build.
+
+## 1.20.0 — spostare una dichiarazione fra interface e implementation
+
+Quarta e ultima voce del piano sulle quattro economiche del punto 5. "Move declaration" di §14.4 è stato
+letto nel suo significato Pascal: cambiare la visibilità di una dichiarazione di unit spostandola fra le
+due sezioni. Lo spostamento in un'altra unit resta progettato e rinviato (piano, appendice).
+
+### La forma: due intention, non un handler
+
+`Alt+Enter` sulla dichiarazione è dove un lettore cerca "rendilo pubblico", e un'intention ha la preview.
+Con `startInWriteAction() = false` — la ricerca usi deve girare fuori dal write lock — **la preview di
+default è vuota**: la piattaforma non esegue sulla copia un'azione che potrebbe aprire un dialogo. Il
+primo test di preview è passato con stringa vuota; `generatePreview` esplicito pianifica sulla copia,
+applica al suo `fileDocument` e ritorna `DIFF`, saltando la ricerca usi (cercherebbe nel progetto vero un
+elemento della copia).
+
+### Il testo che si muove
+
+La **routine** non si muove: si muove la heading. Verso l'interface viene copiata verbatim con le
+direttive (`inline;`, convenzioni di chiamata) dopo l'ultima dichiarazione; verso l'implementation viene
+tagliata, e il commento scritto sopra la segue fino al corpo. Tipi, costanti e variabili si muovono col
+commento attaccato (esattamente un a-capo fra commento e dichiarazione); l'unità di taglio è
+`PascalDeletion.unitOf`, la stessa di Safe Delete, così l'ultima voce di una sezione porta via la keyword.
+All'arrivo: nell'interface si accoda a una sezione dello stesso kind se è l'**ultima** dichiarazione —
+e si accoda la sola dichiarazione, non la sezione intera, cosa che il test byte-exact ha colto al primo
+giro — altrimenti apre una sezione nuova; nell'implementation apre sempre una sezione nuova **subito
+dopo la `uses`**, perché tutto ciò che segue può riferirla e due `type` di fila sono Pascal normale.
+
+### Ciò che rifiuta, e perché
+
+Verso l'interface: una heading o una dichiarazione che riferisce un simbolo same-file non
+interface-visible (`PascalDeclarationVisibility`), o un simbolo la cui unit è nominata solo nella `uses`
+dell'implementation. Verso l'implementation: una dichiarazione usata da un altro file (`ReferencesSearch`
+in `projectScope`, eseguita nell'`invoke`, mai in `isAvailable`), una routine senza corpo, una già
+dichiarata. I metodi non sono mai offerti: la heading appartiene alla classe.
+
+### Il writer condiviso
+
+`refactoring/PascalTextEdits` generalizza `PascalAccessorWriter` fuori da generate/: edit calcolati sul
+testo originale, applicati dal basso verso l'alto in un solo comando, `file.fileDocument` e mai
+`PsiDocumentManager.getDocument`. È il pezzo che Change Signature ed Extract Routine riuseranno.
+
+Gate: 871 test, 0 failures; `verifyPlugin` `Compatible` su entrambe le build.

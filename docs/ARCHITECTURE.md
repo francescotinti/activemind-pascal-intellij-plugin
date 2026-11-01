@@ -121,7 +121,14 @@ concern. Two patterns recur:
   *plan* — including a refusal with a reason — and the handler turns it into a document change. That
   split is what makes the decision testable without an editor, and refusing is a large part of the
   behaviour. `generate/PascalGenerateAccessors` follows the same shape: a pure planner returning edits
-  and skip reasons, and `PascalAccessorWriter` applying them bottom-up in one write command.
+  and skip reasons, and `PascalAccessorWriter` applying them bottom-up in one write command. From 1.20.0
+  the refactorings share `refactoring/PascalTextEdits` for the applying half, and `PascalMoveDeclaration`
+  is the template for a refactoring surfaced as an intention: `isAvailable` answers structurally, every
+  resolution and search waits for `invoke`, and the preview is written out because an action that does
+  not start in a write action gets none by default.
+- **Deletion goes through the element.** The platform deletes with `PsiElement.delete()`, so a named
+  declaration decides what leaves the tree with it (`psi/impl/PascalDeletion`): its wrapper, or its whole
+  section when it was the last entry. Safe Delete and Move declaration both rely on that one answer.
 
 ### `hierarchy/` and `diagram/` — one model, two surfaces
 

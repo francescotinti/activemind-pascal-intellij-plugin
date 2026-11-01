@@ -1,0 +1,11 @@
+<html>
+<body>
+Moves a routine, type, constant or variable declared in the implementation section into the interface
+section, so that other units can use it. For a routine the heading is copied into the interface and the
+body stays where it is.
+<p>
+Refused when the declaration depends on something the interface cannot see: a type or constant kept
+private in the implementation, or a symbol from a unit named only in the implementation
+<code>uses</code> clause.
+</body>
+</html>

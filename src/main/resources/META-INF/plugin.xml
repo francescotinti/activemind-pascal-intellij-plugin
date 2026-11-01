@@ -48,7 +48,8 @@
         <ul>
             <li>Go to Declaration across units, Go to Symbol, Find Usages, semantic Rename and Safe Delete
                 &mdash; all case-insensitive, as Pascal requires. Safe Delete removes both halves of a
-                routine and refuses when a usage remains.</li>
+                routine and refuses when a usage remains; <code>Alt+Enter</code> moves a declaration
+                between the interface and the implementation section, with a preview.</li>
             <li>Cross-unit lookups are served from stub indices, so opening a declaration does not parse
                 the unit that holds it.</li>
             <li>Six inspections with quick fixes: unresolved reference, duplicate and unused
@@ -324,6 +325,22 @@
         -->
         <refactoring.safeDeleteProcessor
             implementation="com.activemind.intellij.pascal.refactoring.PascalSafeDeleteProcessorDelegate"/>
+
+        <!--
+            1.20.0: Move declaration between interface and implementation, as two intentions. Alt+Enter
+            on the declaration is where "make this public" is looked for, and the platform previews an
+            intention for free.
+        -->
+        <intentionAction>
+            <language>Object Pascal</language>
+            <className>com.activemind.intellij.pascal.refactoring.PascalMoveToInterfaceIntention</className>
+            <category>Object Pascal</category>
+        </intentionAction>
+        <intentionAction>
+            <language>Object Pascal</language>
+            <className>com.activemind.intellij.pascal.refactoring.PascalMoveToImplementationIntention</className>
+            <category>Object Pascal</category>
+        </intentionAction>
 
         <codeInsight.template.postfixTemplateProvider
             language="Object Pascal"

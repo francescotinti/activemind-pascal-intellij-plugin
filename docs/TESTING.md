@@ -406,3 +406,19 @@ class PascalCompilerOutputParserTest {
 ```
 
 Il frammento è illustrativo; la fixture testuale è preferibile per output complessi.
+
+## B.5 Test dei refactoring sulla piattaforma (1.19.0, 1.20.0)
+
+Quando il refactoring è la piattaforma a eseguirlo, il test guida **la piattaforma**, non una copia del
+suo lavoro:
+
+- **Safe Delete:** `SafeDeleteHandler.invoke(project, arrayOf(element), true)` esegue il processor in
+  sincrono; un uso rimasto diventa `BaseRefactoringProcessor.ConflictsInTestsException`, da catturare con
+  `org.junit.Assert.assertThrows` (quello di `UsefulTestCase` non ritorna l'eccezione tipizzata) e leggere
+  con `getMessages()`. Dopo un conflitto si asserisce anche che il file **non** è cambiato.
+- **Intention con preview:** `myFixture.findSingleIntention(text)` + `myFixture.launchAction(intention)`
+  per l'applicazione; `myFixture.getIntentionPreviewText(intention)` per la preview, che per un'azione
+  con `startInWriteAction() = false` è vuota finché non la si scrive in `generatePreview`.
+- **Planner + writer:** come per Introduce Variable, `plan(...)` sulla dichiarazione al caret e
+  `PascalTextEdits.apply` per il testo finale, confrontato byte per byte: la forma di ciò che resta e di
+  ciò che arriva è il contenuto del refactoring.
