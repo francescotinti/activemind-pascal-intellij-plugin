@@ -9,6 +9,7 @@ import com.intellij.openapi.options.BoundConfigurable
 import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.progress.Task
 import com.intellij.openapi.project.Project
+import com.activemind.intellij.pascal.directives.PascalPredefinedSymbols
 import com.intellij.ui.dsl.builder.AlignX
 import com.intellij.ui.dsl.builder.bindItem
 import com.intellij.ui.dsl.builder.bindSelected
@@ -35,6 +36,9 @@ class PascalToolchainConfigurable(private val project: Project) :
     private var executablePath: String = settings.fpcExecutablePath
     private var sourceDirectory: String = settings.fpcSourceDirectory
     private var mode: PascalMode = settings.mode
+    internal var defines: String = settings.state.defines.joinToString(" ")
+    internal var targetOs: String = settings.state.targetOs
+    internal var targetCpu: String = settings.state.targetCpu
     private var useFixedFont: Boolean = fontSettings.useFixedFont
     private var fontFamily: String = fontSettings.fontFamily
 
@@ -67,6 +71,24 @@ class PascalToolchainConfigurable(private val project: Project) :
                     .withTitle(PascalBundle.message("settings.toolchain.sources")),
             ).bindText(::sourceDirectory).align(AlignX.FILL)
         }.comment(sourcesComment())
+
+        // The target and the defines decide which RTL directories are indexed and which `{$IFDEF}` branches
+        // are live — in the editor and, from 1.28.0, in the indices. An empty target means the host, shown
+        // as its own item ("Host (linux)") rather than through a renderer: both `SimpleListCellRenderer.create`
+        // factories are scheduled for removal, and the verifier says so.
+        val hostOs = PascalBundle.message("settings.toolchain.target.host", PascalLibrarySources.hostOs())
+        row(PascalBundle.message("settings.toolchain.targetOs")) {
+            comboBox(listOf(hostOs) + PascalPredefinedSymbols.OPERATING_SYSTEMS)
+                .bindItem({ targetOs.ifEmpty { hostOs } }, { targetOs = if (it == null || it == hostOs) "" else it })
+        }
+        val hostCpu = PascalBundle.message("settings.toolchain.target.host", PascalLibrarySources.hostCpu())
+        row(PascalBundle.message("settings.toolchain.targetCpu")) {
+            comboBox(listOf(hostCpu) + PascalPredefinedSymbols.CPUS)
+                .bindItem({ targetCpu.ifEmpty { hostCpu } }, { targetCpu = if (it == null || it == hostCpu) "" else it })
+        }
+        row(PascalBundle.message("settings.toolchain.defines")) {
+            textField().bindText(::defines).align(AlignX.FILL)
+        }.comment(PascalBundle.message("settings.toolchain.defines.comment"))
 
         row {
             button(PascalBundle.message("settings.toolchain.test")) { probeInBackground() }
@@ -111,12 +133,22 @@ class PascalToolchainConfigurable(private val project: Project) :
 
     override fun apply() {
         super.apply()
+        val state = settings.state
+        val configurationChanged = settings.mode != mode ||
+            state.targetOs != targetOs.trim() || state.targetCpu != targetCpu.trim() ||
+            state.defines != parseDefines(defines)
         settings.fpcExecutablePath = executablePath
         settings.fpcSourceDirectory = sourceDirectory
         settings.mode = mode
-        // The sources decide what is indexed, so a change to them has to reach the platform now rather
-        // than at the next project open.
+        state.targetOs = targetOs.trim()
+        state.targetCpu = targetCpu.trim()
+        state.defines = parseDefines(defines)
+        // The sources and the target decide what is indexed, so a change to them has to reach the platform
+        // now rather than at the next project open.
         com.activemind.intellij.pascal.project.PascalLibraryRoots.getInstance(project).refresh()
+        if (configurationChanged) {
+            com.activemind.intellij.pascal.project.PascalDefinesSettings.getInstance(project).configurationChanged()
+        }
         fontSettings.useFixedFont = useFixedFont
         fontSettings.fontFamily = fontFamily.trim()
     }
@@ -125,6 +157,9 @@ class PascalToolchainConfigurable(private val project: Project) :
         executablePath = settings.fpcExecutablePath
         sourceDirectory = settings.fpcSourceDirectory
         mode = settings.mode
+        defines = settings.state.defines.joinToString(" ")
+        targetOs = settings.state.targetOs
+        targetCpu = settings.state.targetCpu
         useFixedFont = fontSettings.useFixedFont
         fontFamily = fontSettings.fontFamily
         super.reset()
@@ -155,6 +190,10 @@ class PascalToolchainConfigurable(private val project: Project) :
             }
         }.queue()
     }
+
+    /** `DEBUG, USE_X FOO` — spaces, commas and semicolons all separate, because users write all three. */
+    internal fun parseDefines(text: String): MutableList<String> =
+        text.split(Regex("[\\s,;]+")).map(String::trim).filter(String::isNotEmpty).distinct().toMutableList()
 
     /** What the button will probe: the field's own text, falling back to the bound value in tests. */
     internal fun candidatePath(): String = (executableField?.text ?: executablePath).trim()

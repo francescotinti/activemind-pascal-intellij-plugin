@@ -64,6 +64,16 @@ The lesson generalises: before writing "cannot be tested", try to construct the 
 untestable surface here turned out to be only the drawing itself, and `./gradlew runIde` is where that
 closes.
 
+### The light project is shared — reset what you configure
+
+`BasePlatformTestCase` reuses one light project across the tests of a class **and across classes**. A
+project service keeps its state between them: `PascalToolchainSettings` set by one test is what the next
+test reads. A test that configures the toolchain state (defines, target, mode, extra arguments, source
+directory) resets it in `setUp` and `tearDown` and calls `PascalDefinesSettings.configurationChanged()`,
+so caches keyed on the tracker do not answer from the previous test; `PascalDefinesSettingsTest` is the
+model. Pin the target too (`targetOs = "linux"`, `targetCpu = "x86_64"`): the default is the host, and the
+suite must not depend on the machine it runs on.
+
 ## 4. Golden-test discipline (CLAUDE.md §22.5)
 
 When a golden file changes: inspect the diff, never bulk "update all", explain the change, and

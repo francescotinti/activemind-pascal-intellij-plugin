@@ -130,7 +130,8 @@ object PascalLibrarySources {
         }
     }
 
-    private fun hostOs(): String {
+    /** The target FPC would build for on this machine, in `fpc -iTO` spelling; the fallback for an empty `targetOs`. */
+    fun hostOs(): String {
         val name = System.getProperty("os.name").orEmpty().lowercase()
         return when {
             name.startsWith("windows") -> "win64"
@@ -140,7 +141,8 @@ object PascalLibrarySources {
         }
     }
 
-    private fun hostCpu(): String = when (val arch = System.getProperty("os.arch").orEmpty().lowercase()) {
+    /** The host CPU in `fpc -iTP` spelling; the fallback for an empty `targetCpu`. */
+    fun hostCpu(): String = when (val arch = System.getProperty("os.arch").orEmpty().lowercase()) {
         "amd64", "x86_64" -> "x86_64"
         "aarch64", "arm64" -> "aarch64"
         "x86", "i386", "i486", "i586", "i686" -> "i386"

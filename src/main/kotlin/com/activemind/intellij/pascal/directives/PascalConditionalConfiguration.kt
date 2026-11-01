@@ -15,6 +15,11 @@ import com.activemind.intellij.pascal.util.toPascalKey
  * guess there would hide real declarations from the indices, which is worse than the over-inclusion the
  * verdict was meant to cure. The plugin greys and un-indexes only what it can prove.
  *
+ * Two rules complement the sets, because some families are open-ended: a *prefix* that is always defined
+ * (`FPC_HAS_` — the compiler's feature flags, all on for a desktop target) and *patterns* that are always
+ * undefined unless listed (`VERx_y`, a version this compiler is not). Order of precedence: defined set,
+ * defined prefixes, undefined set, undefined patterns, then [strict] decides.
+ *
  * Immutable; the evaluator derives a changed configuration for each `{$DEFINE}` it honours. Symbols are
  * compared through [toPascalKey], never `equals` (§4.3 point 8).
  */
@@ -22,6 +27,8 @@ class PascalConditionalConfiguration private constructor(
     private val defined: Set<String>,
     private val undefined: Set<String>,
     private val numeric: Map<String, Long>,
+    private val definedPrefixes: Set<String>,
+    private val undefinedPatterns: List<Regex>,
     val strict: Boolean,
 ) {
 
@@ -29,7 +36,9 @@ class PascalConditionalConfiguration private constructor(
         val key = symbol.toPascalKey()
         return when {
             key in defined -> PascalDefineState.DEFINED
+            definedPrefixes.any { key.startsWith(it) } -> PascalDefineState.DEFINED
             key in undefined -> PascalDefineState.UNDEFINED
+            undefinedPatterns.any { it.matches(key) } -> PascalDefineState.UNDEFINED
             strict -> PascalDefineState.UNDEFINED
             else -> PascalDefineState.UNKNOWN
         }
@@ -40,28 +49,37 @@ class PascalConditionalConfiguration private constructor(
 
     fun withDefined(symbol: String): PascalConditionalConfiguration {
         val key = symbol.toPascalKey()
-        return PascalConditionalConfiguration(defined + key, undefined - key, numeric, strict)
+        return copy(defined = defined + key, undefined = undefined - key)
     }
 
     fun withUndefined(symbol: String): PascalConditionalConfiguration {
         val key = symbol.toPascalKey()
-        return PascalConditionalConfiguration(defined - key, undefined + key, numeric, strict)
+        return copy(defined = defined - key, undefined = undefined + key)
     }
 
-    /** Forgets what is known about [symbol]: what a `{$DEFINE}` under an undecidable condition does to it. */
+    /**
+     * Forgets what is known about [symbol]: what a `{$DEFINE}` under an undecidable condition does to it.
+     * A symbol the prefix rule covers stays defined, because the rule is not about this file.
+     */
     fun withUnknown(symbol: String): PascalConditionalConfiguration {
         val key = symbol.toPascalKey()
-        return PascalConditionalConfiguration(defined - key, undefined - key, numeric, strict)
+        return copy(defined = defined - key, undefined = undefined - key)
     }
 
+    private fun copy(defined: Set<String> = this.defined, undefined: Set<String> = this.undefined) =
+        PascalConditionalConfiguration(defined, undefined, numeric, definedPrefixes, undefinedPatterns, strict)
+
     override fun toString(): String =
-        "PascalConditionalConfiguration(strict=$strict, defined=$defined, undefined=$undefined, numeric=$numeric)"
+        "PascalConditionalConfiguration(strict=$strict, defined=$defined, undefined=$undefined, numeric=$numeric, " +
+            "definedPrefixes=$definedPrefixes, undefinedPatterns=${undefinedPatterns.map { it.pattern }})"
 
     companion object {
         fun of(
             defined: Set<String> = emptySet(),
             undefined: Set<String> = emptySet(),
             numeric: Map<String, Long> = emptyMap(),
+            definedPrefixes: Set<String> = emptySet(),
+            undefinedPatterns: List<Regex> = emptyList(),
             strict: Boolean,
         ): PascalConditionalConfiguration {
             val definedKeys = defined.map { it.toPascalKey() }.toSet()
@@ -69,6 +87,8 @@ class PascalConditionalConfiguration private constructor(
                 definedKeys,
                 undefined.map { it.toPascalKey() }.toSet() - definedKeys,
                 numeric.mapKeys { it.key.toPascalKey() },
+                definedPrefixes.map { it.toPascalKey() }.toSet(),
+                undefinedPatterns,
                 strict,
             )
         }

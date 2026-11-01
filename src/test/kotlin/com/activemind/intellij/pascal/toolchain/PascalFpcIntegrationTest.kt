@@ -208,4 +208,38 @@ class PascalFpcIntegrationTest {
             assertEquals("${mode.flag} should be accepted:\n$output", 0, exitCode)
         }
     }
+
+    /**
+     * The table of predefined symbols against the compiler's own list (`fpc -va` prints `Macro defined: X`
+     * for each). Both directions: nothing fpc defines may read as undefined in a project unit, and nothing
+     * the table lists for this host may be invented. The patch-level version symbol is the one tolerated
+     * difference, because the table is the 3.2.2 baseline and the installed compiler need not be.
+     */
+    @Test
+    fun predefinedSymbolsMatchTheCompilers() {
+        val fpc = requireCompiler()
+        val probe = PascalToolchainDetector.probe(fpc) as PascalToolchainProbe.Valid
+        val directory = workspace()
+        program(directory, "t.pas", "program t;\nbegin\nend.\n")
+        val patchLevel = Regex("VER\\d+_\\d+_\\d+")
+
+        PascalMode.entries.forEach { mode ->
+            val commandLine = com.intellij.execution.configurations.GeneralCommandLine(fpc.toString())
+                .withParameters("-va", mode.flag, "-FE$directory", "-FU$directory", "t.pas")
+                .withWorkingDirectory(directory)
+            val output = ExecUtil.execAndGetOutput(commandLine, 60_000)
+            val macros = (output.stdout + output.stderr).lines()
+                .mapNotNull { Regex("Macro defined: (\\S+)").find(it)?.groupValues?.get(1) }
+                .toSet()
+            assertTrue("fpc -va should list the predefined macros, got ${macros.size}", macros.size > 50)
+
+            val table = com.activemind.intellij.pascal.directives.PascalPredefinedSymbols.forTarget(probe.os, probe.cpu, mode, strict = true)
+            val missing = macros.filter { table.stateOf(it) != com.activemind.intellij.pascal.directives.PascalDefineState.DEFINED && !patchLevel.matches(it) }
+            assertEquals("symbols fpc $mode defines that the table reads as undefined", emptyList<String>(), missing)
+
+            val invented = com.activemind.intellij.pascal.directives.PascalPredefinedSymbols.definedSymbolsFor(probe.os, probe.cpu, mode)
+                .filter { it !in macros && !patchLevel.matches(it) }
+            assertEquals("symbols the table defines that fpc $mode does not", emptyList<String>(), invented)
+        }
+    }
 }

@@ -14,6 +14,18 @@ import com.intellij.util.ui.UIUtil
  */
 class PascalToolchainConfigurableTest : BasePlatformTestCase() {
 
+    override fun tearDown() {
+        try {
+            val state = PascalToolchainSettings.getInstance(project).state
+            state.defines = mutableListOf()
+            state.targetOs = ""
+            state.targetCpu = ""
+            com.activemind.intellij.pascal.project.PascalDefinesSettings.getInstance(project).configurationChanged()
+        } finally {
+            super.tearDown()
+        }
+    }
+
     private fun configurableWithField(): Pair<PascalToolchainConfigurable, TextFieldWithBrowseButton> {
         val configurable = PascalToolchainConfigurable(project)
         val panel = configurable.createPanel()
@@ -38,6 +50,42 @@ class PascalToolchainConfigurableTest : BasePlatformTestCase() {
         val (configurable, field) = configurableWithField()
         field.text = "  /usr/bin/fpc  "
         assertEquals("/usr/bin/fpc", configurable.candidatePath())
+    }
+
+    /**
+     * Without `createPanel()` the bound fields are not written back on apply, so the properties can be set
+     * directly: what is under test is what `apply()` does with them, not the UI DSL's binding.
+     */
+    fun testApplyWritesDefinesAndTargetAndAnnouncesTheChange() {
+        val configurable = PascalToolchainConfigurable(project)
+        val defines = com.activemind.intellij.pascal.project.PascalDefinesSettings.getInstance(project)
+        val before = defines.tracker.modificationCount
+
+        configurable.defines = "DEBUG, USE_X;WITH_SPACES  TWICE DEBUG"
+        configurable.targetOs = "win64"
+        configurable.targetCpu = "i386"
+        configurable.apply()
+
+        val state = PascalToolchainSettings.getInstance(project).state
+        assertEquals(listOf("DEBUG", "USE_X", "WITH_SPACES", "TWICE"), state.defines)
+        assertEquals("win64", state.targetOs)
+        assertEquals("i386", state.targetCpu)
+        assertTrue("the conditional configuration must hear about it", defines.tracker.modificationCount > before)
+
+        val unchanged = defines.tracker.modificationCount
+        configurable.apply()
+        assertEquals("applying the same values again announces nothing", unchanged, defines.tracker.modificationCount)
+    }
+
+    fun testResetReadsTheStateBack() {
+        val state = PascalToolchainSettings.getInstance(project).state
+        state.defines = mutableListOf("A", "B")
+        state.targetOs = "darwin"
+        val configurable = PascalToolchainConfigurable(project)
+        configurable.defines = "stale"
+        configurable.reset()
+        assertEquals("A B", configurable.defines)
+        assertEquals("darwin", configurable.targetOs)
     }
 
     fun testAnEmptyFieldIsReportedAsAMissingPathNotAsABrokenCompiler() {

@@ -80,7 +80,8 @@
         <h3>Building, running, Lazarus</h3>
         <p>
             Point the plugin at an <code>fpc</code> executable in <b>Settings | Tools | Free Pascal</b>,
-            test it with one click, and run a program in the IDE console. Compiler errors, warnings,
+            test it with one click, choose the target and the conditional defines, and run a program in
+            the IDE console. Compiler errors, warnings,
             notes and hints are parsed and the ones carrying a position are clickable.
             <b>Tools | Import Lazarus Project&hellip;</b> reads a <code>.lpi</code> and offers its main
             source, search paths, defines and target as additions to your settings, per build mode,

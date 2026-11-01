@@ -4,6 +4,7 @@ import com.activemind.intellij.pascal.lexer.PascalLexerAdapter
 import com.activemind.intellij.pascal.psi.PascalTypes
 import com.intellij.openapi.util.TextRange
 import com.intellij.psi.PsiFile
+import com.intellij.psi.TokenType
 
 /** Why a branch is inactive: what the annotator says, and what a reader of the indices could be told. */
 sealed interface PascalInactiveReason {
@@ -67,9 +68,27 @@ object PascalConditionalBranches {
     }
 
     /** The symbols a `{$MODE}` chooses between; one is defined, the others undefined. */
-    private val MODE_SYMBOLS = listOf(
-        "FPC_FPC", "FPC_OBJFPC", "FPC_DELPHI", "FPC_DELPHIUNICODE", "FPC_TP", "FPC_MACPAS", "FPC_ISO",
-        "FPC_EXTENDEDPASCAL",
+    private val MODE_SYMBOLS = PascalPredefinedSymbols.MODE_SYMBOLS
+
+    /**
+     * Whether [text] is a whole compilation unit — its first token past comments and directives is `unit`,
+     * `program` or `library` — as opposed to an include fragment. Decides the strict/lenient reading
+     * (`PascalDefinesSettings`): a fragment does not know the defines of the file that includes it.
+     */
+    fun declaresUnitOrProgram(text: CharSequence): Boolean {
+        val lexer = PascalLexerAdapter()
+        lexer.start(text)
+        while (lexer.tokenType != null) {
+            val type = lexer.tokenType
+            if (type !in TRIVIA) return type == PascalTypes.UNIT || type == PascalTypes.PROGRAM || type == PascalTypes.LIBRARY
+            lexer.advance()
+        }
+        return false
+    }
+
+    private val TRIVIA = setOf(
+        TokenType.WHITE_SPACE, TokenType.BAD_CHARACTER,
+        PascalTypes.LINE_COMMENT, PascalTypes.BLOCK_COMMENT, PascalTypes.COMPILER_DIRECTIVE,
     )
 
     private class Frame(

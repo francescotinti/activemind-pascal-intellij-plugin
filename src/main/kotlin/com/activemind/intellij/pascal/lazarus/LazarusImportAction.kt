@@ -50,6 +50,10 @@ class LazarusImportAction : AnAction() {
 
         val plan = dialog.plan()
         plan.applyTo(PascalToolchainSettings.getInstance(project).state)
+        // The plan may have changed defines and target: the roots the target selects and the conditional
+        // configuration both have to hear it now, not at the next project open.
+        com.activemind.intellij.pascal.project.PascalLibraryRoots.getInstance(project).refresh()
+        com.activemind.intellij.pascal.project.PascalDefinesSettings.getInstance(project).configurationChanged()
         notify(project, PascalBundle.message("lazarus.import.done"), NotificationType.INFORMATION)
     }
 

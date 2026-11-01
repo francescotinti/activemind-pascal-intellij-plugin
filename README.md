@@ -94,8 +94,10 @@ while staying fully editable; a condition the plugin cannot decide leaves both b
 `{$I file.inc}` is navigable.
 
 **Building and running.** Point the plugin at an `fpc` executable in **Settings → Tools → Free
-Pascal**, test it with one click, then create a *Free Pascal* run configuration to compile a program
-and run it in the IDE console. Compiler errors, warnings, notes and hints are parsed, and the ones
+Pascal**, test it with one click, set the target OS and CPU (empty means the host) and the conditional
+defines passed as `-d` — they decide which RTL directories are indexed and which `{$IFDEF}` branches are
+live, together with the compiler's own predefined symbols — then create a *Free Pascal* run configuration
+to compile a program and run it in the IDE console. Compiler errors, warnings, notes and hints are parsed, and the ones
 carrying a position are clickable.
 
 **Lazarus.** *Tools → Import Lazarus Project…* reads a `.lpi` and offers its main source, search paths,

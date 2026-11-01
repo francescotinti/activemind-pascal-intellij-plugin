@@ -97,9 +97,16 @@ reported as ranges, never removed from the PSI — excluded code stays parsed, e
 
 Intentionally thin. There is no custom `Sdk`; configuration is a project-level
 `PersistentStateComponent` (`toolchain/PascalToolchainSettings.kt`, stored in `.idea/pascal.xml`).
-`project/PascalDefinesSettings.kt` reads the conditional symbols from that same configuration rather
-than keeping a second list: a symbol that changes what fpc compiles and one that changes what the editor
-greys out must be the same symbol, or the editor is lying.
+`project/PascalDefinesSettings.kt` builds the conditional configuration from that same state — the
+`defines` list, the `-d` flags in `extraArguments`, `targetOs`/`targetCpu` (host when empty), `mode` — plus
+the compiler's predefined symbols (`directives/PascalPredefinedSymbols`, read from `fpc -va` and checked
+against it by the opt-in differential test) rather than keeping a second list: a symbol that changes what
+fpc compiles and one that changes what the editor greys out must be the same symbol, or the editor is
+lying. It owns a `SimpleModificationTracker`; **every write to defines, target or mode goes through
+`configurationChanged()`**, which bumps the tracker and restarts the daemon — `PascalInactiveRanges` is
+cached on it, and from 1.28.0 the stub indices depend on this configuration too. It also decides a file's
+reading: strict for a project unit, lenient (unknown symbols keep both branches) for a file under the RTL
+roots or a fragment without a `unit`/`program`/`library` header.
 
 ## Layer D — toolchain
 
@@ -432,8 +439,9 @@ Fase 3:
 - espressioni condizionali FPC — **consegnata in 1.26.0** (`{$IF}`, `{$ELSEIF}`, `{$IFOPT}` come ignoto,
   `{$MODE}`; logica a tre valori);
 - include;
-- mode/target-dependent defines;
-- cache per configuration.
+- mode/target-dependent defines — **consegnata in 1.27.0** (`PascalPredefinedSymbols`, da `fpc -va`);
+- cache per configuration — **consegnata in 1.27.0** (`PascalInactiveRanges`, sul tracker di
+  `PascalDefinesSettings`).
 
 Requisiti:
 

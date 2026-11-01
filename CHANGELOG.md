@@ -7,6 +7,27 @@ All notable, user-visible changes to the Object Pascal plugin. Format based on
 Engineering detail — decisions, verified facts and things deliberately left out — lives in
 `docs/HISTORY.md`. This file records only what a user of the plugin would notice.
 
+## [1.27.0] — 2026-11-01
+
+### Added
+- **Target and defines in Settings › Tools › Free Pascal.** Target OS and CPU (empty means the host) and
+  the conditional defines passed to fpc as `-d`. Applying them re-evaluates every `{$IFDEF}` in the open
+  editors at once; the RTL directories indexed follow the target as before.
+- **The compiler's predefined symbols are known.** `LINUX`, `UNIX`, `CPUX86_64`, `CPU64`, `ENDIAN_LITTLE`,
+  `FPC`, `VER3_2`, `FPC_OBJFPC`, every `FPC_HAS_*` feature flag, `FPC_FULLVERSION` and the other version
+  macros (3.2.2 baseline) — the list `fpc -va` prints, per target, mode and CPU. `{$IFDEF WINDOWS}` is grey
+  on Linux without configuring anything; `{$IFDEF FPC_HAS_FEATURE_ANSISTRINGS}` is live.
+- `-dX` flags written in the extra compiler arguments count as defines.
+
+### Changed
+- **Two readings of an unmentioned symbol.** In a unit, program or library of the project a symbol that
+  neither the configuration nor the compiler defines is undefined, as fpc would conclude. In a file of the
+  Free Pascal sources and in an include fragment it is unknown, and neither branch is greyed: the RTL
+  tests symbols the compiler sets internally and symbols other includes define, and a fragment does not
+  know its includer's defines. What *is* known — another OS, another CPU, another version, another mode —
+  stays decidable everywhere.
+- Importing a Lazarus project now applies the imported target and defines to the editor immediately.
+
 ## [1.26.0] — 2026-11-01
 
 ### Added

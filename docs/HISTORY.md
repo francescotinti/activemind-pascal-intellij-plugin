@@ -3273,3 +3273,78 @@ Un `{$DEFINE}` sotto un frame UNKNOWN non si applica né si ignora: il simbolo d
 Gate: 50 test nel package `directives` (23 sui rami, 10 sull'espressione, 5 sulla logica, 8 sulle direttive, 4
 sull'include); suite completa 981 test, 0 failures; `verifyPlugin` `Compatible` su entrambe le build. Nessuna
 modifica alla grammatica: `stubVersion` resta 9.
+
+## 1.27.0 — La configurazione condizionale: i simboli del compilatore, la UI, il tracker
+
+Seconda release delle tre. Nessun effetto sugli indici ancora; l'annotator è il primo consumatore della
+configurazione completa e la 1.28.0 la darà allo stub builder.
+
+### `fpc -va` è la fonte
+
+Il compilatore stampa `Macro defined: X` per ogni simbolo predefinito: 85 sull'host (3.2.3, linux/x86_64,
+objfpc), di cui 48 `FPC_HAS_*`. La tabella di `PascalPredefinedSymbols` è stata **letta** da quell'output, non
+ricordata, e un test in `PascalFpcIntegrationTest` (opt-in, `FPC_EXECUTABLE`) la confronta col compilatore
+installato in entrambi i modi, in due direzioni: nessun simbolo che fpc definisce può leggersi come non
+definito in una unit del progetto, e nessun simbolo della riga dell'host può essere inventato. L'unica
+tolleranza è il simbolo di versione a livello di patch (`VER3_2_3` sull'host, `VER3_2_2` nella baseline),
+perché la tabella è la baseline 3.2.2 di CLAUDE.md 0-bis 7 e la versione probata non è persistita: un indice
+deve essere funzione deterministica dello stato salvato. Il differenziale passa, 7 test su 7.
+
+Gli altri target non sono installati (`-Twin64` manca): le loro righe seguono la guida FPC e la forma della
+lista dell'host, e si limitano al nome dell'OS, della CPU, alla dimensione della parola e all'endianness —
+ciò su cui la RTL si biforca davvero. Il KDoc lo dichiara.
+
+### Famiglie chiuse
+
+È la risposta alla domanda "come può `{$IFDEF WINDOWS}` essere provatamente falso in un file di libreria, dove
+un simbolo non nominato è ignoto?". I simboli vengono in **famiglie chiuse**: ogni simbolo di OS che il target
+scelto non definisce, ogni simbolo di CPU che la CPU scelta non definisce, ogni `VERx_y` diverso da quelli della
+baseline (un pattern, perché la famiglia è aperta verso l'alto), ogni simbolo di modo diverso da quello scelto
+finisce nell'insieme *undefined* della configurazione. `FPC_HAS_*` è definito **per prefisso**: tutte le feature
+sono accese su un target desktop e la RTL ci guarda dentro metà della `System`. `PascalConditionalConfiguration`
+ha guadagnato le due regole (prefissi definiti, pattern non definiti) accanto ai due insiemi; l'ordine di
+precedenza è: definiti, prefissi, non definiti, pattern, poi `strict` decide.
+
+### Un servizio con un tracker
+
+`PascalDefinesSettings` non è più una funzione che rilegge `state.defines`: costruisce le due configurazioni
+(strict e lenient) una volta per valore del suo `SimpleModificationTracker`, e `configurationChanged()` è
+l'unico modo di dire che qualcosa è cambiato — incrementa il tracker e riavvia il daemon
+(`DaemonCodeAnalyzer.restart(Object)`, perché il `restart()` senza argomenti è deprecato). `PascalInactiveRanges`
+mette in cache i range per file con dipendenze `file` e `tracker`: editare il file o applicare la pagina Settings
+li ricalcola, nient'altro. Il test lo pinna nei due sensi: un cambio di stato non annunciato **non** si vede.
+
+Chi scrive lo stato lo annuncia: `PascalToolchainConfigurable.apply()` (solo se define, target o modo sono
+davvero cambiati) e `LazarusImportAction` dopo `applyTo`, che prima mutava `defines`, `targetOs` e `targetCpu`
+senza avvisare nessuno — nemmeno `PascalLibraryRoots`, che del target decide le directory della RTL: ora
+chiama anche `refresh()`.
+
+### La lettura strict/lenient è una proprietà del file
+
+`configurationFor(virtualFile, text)`: strict se il testo dichiara `unit`/`program`/`library` (primo token non
+trivia, dal lexer: `{$mode objfpc}{$H+}` prima dell'header non fa un frammento) **e** il file non sta sotto
+una root di `PascalLibraryRoots` (`VfsUtilCore.isAncestor`). Un `.inc` è lenient perché non conosce i define
+dell'includer; `rtl/inc/sysh.inc` lo è per entrambe le ragioni. Il test costruisce un albero `fpcsrc` in una
+directory temporanea, lo configura come sorgenti e verifica il selettore su un `VirtualFile` reale.
+
+### La pagina Settings
+
+Tre righe in UI DSL v2: Target OS e Target CPU come combo con la voce vuota resa `Host (linux)`
+(`SimpleListCellRenderer`), Defines come campo di testo separato da spazi, virgole o punti e virgola (gli utenti
+scrivono tutti e tre). Lo stato `targetOs`/`targetCpu`/`defines` esisteva dalla milestone 3 e nessuna schermata lo
+esponeva: si impostava solo con l'import Lazarus o a mano in `pascal.xml`.
+
+### Lezione di test: il progetto light è condiviso
+
+`PascalToolchainSettings` è un servizio di progetto e la fixture light riusa il progetto fra i test **e fra le
+classi**: i define impostati da un test restavano a quello dopo, e un test è fallito aspettandosi un ramo grigio
+che il test precedente aveva acceso. Ogni classe che tocca lo stato ora lo azzera in `setUp` e `tearDown`
+(target, define, extra argument, modo, sorgenti) e chiama `configurationChanged()`; `docs/TESTING.md` lo dice.
+Seconda lezione, più piccola: `BoundConfigurable.apply()` crea il pannello se non esiste, e una combo riscrive
+nella proprietà il suo item selezionato — un valore che non è nella lista diventa stringa vuota.
+
+Gate: 1004 test, 0 failures; `verifyPlugin` `Compatible` su entrambe le build; `fpcIntegrationTest` 7/7 con
+`/usr/bin/fpc`. Il verifier ha fermato una cosa al primo giro: `SimpleListCellRenderer.create(String, Function)` è "scheduled
+for removal", e al secondo giro lo era anche l'overload a `Customizer`. Niente renderer: la voce "host" è un item
+della combo con il suo testo (`Host (linux)`) e il binding la traduce in stringa vuota. È il motivo per cui il
+verifier gira prima di ogni release e non dopo.
