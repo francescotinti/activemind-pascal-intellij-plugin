@@ -7,6 +7,20 @@ All notable, user-visible changes to the Object Pascal plugin. Format based on
 Engineering detail — decisions, verified facts and things deliberately left out — lives in
 `docs/HISTORY.md`. This file records only what a user of the plugin would notice.
 
+## [1.19.0] — 2026-11-01
+
+### Added
+- **Safe Delete.** *Refactor | Safe Delete* (`Alt+Delete`) on a routine, a type, a constant, a property,
+  or a variable or field that declares a single name. Usages are searched across the project — in every
+  spelling, as Pascal requires — and if any remain they are listed and nothing is deleted. A routine
+  loses both halves at once, whichever one you started from; deleting a class takes its method bodies
+  with it; a constant that was the last of its `const` section takes the keyword along, so no section
+  is left standing empty. A recursive call inside the routine being deleted does not count as a usage.
+  A field named in a property's `read` or `write` clause is reported as a conflict, because that clause
+  is not a reference the search would find on its own.
+  Not offered on a parameter — removing one is Change Signature — nor on `A, B: Integer`, where the
+  two names share one declaration: split it first.
+
 ## [1.18.0] — 2026-11-01
 
 ### Added

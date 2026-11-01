@@ -2870,3 +2870,44 @@ ma non su Integer; `.with` non su interface. `.begin` escluso perché non è una
 perché Introduce Variable esiste, `.try` perché finally/except è ambiguo.
 
 Gate: 843 test, 0 failures; `verifyPlugin` `Compatible` su entrambe le build.
+
+## 1.19.0 — Safe Delete sul processor della piattaforma
+
+Terza voce del piano. La piattaforma aveva già tutto il costoso — `ReferencesSearch`, il dialogo dei
+conflitti, la usage view, la cancellazione — e il plugin doveva aggiungere solo ciò che la piattaforma
+non può sapere del Pascal.
+
+### Quattro cose verificate prima di scrivere
+
+1. **La ricerca usi è già case-insensitive**, ma per caso: `CachesBasedRefSearcher.processQuery` passa
+   `element.getLanguage().isCaseSensitive()` a `SearchRequestCollector.searchWord`, e `Language.
+   isCaseSensitive()` è `false` per una lingua senza base language. Il commento in `PascalLanguage`
+   ("la piattaforma non ha un flag") era falso: è un metodo sovrascrivibile, e ora lo è esplicitamente.
+   `PascalUsagesAndRenameTest.testFindUsagesIsCaseInsensitive` passava per questo motivo.
+2. **La cancellazione è `PsiElement.delete()`** su ogni elemento, da `SafeDeleteProcessor.
+   performRefactoring` → `DeleteHandler.deleteElementImpl`. Non c'è un punto in cui dire "cancella
+   anche il wrapper": lo si dice nell'elemento. `PascalStubbedNamedElementImpl.delete()` delega a
+   `PascalDeletion.unitOf`: il `declaration` o `memberDecl` padre, oppure la sezione `const`/`type`/`var`
+   intera (col suo wrapper) quando la dichiarazione era l'ultima. Il test byte-exact sulla `const` sola
+   è passato al primo colpo; la piattaforma reindenta la riga successiva col formatter, il che è
+   coerente col resto del plugin e non viene pinnato.
+3. **I due `findConflicts` senza `MultiMap` sono deprecati**; `preprocessUsages` chiama quello a quattro
+   argomenti.
+4. `SafeDeleteHandler.invoke(project, elements, true)` in test esegue il processor in sincrono e trasforma
+   un uso rimasto in `ConflictsInTestsException`, con `getMessages()`. `UsefulTestCase.assertThrows`
+   non ritorna l'eccezione tipizzata; `org.junit.Assert.assertThrows` sì.
+
+### Cosa il plugin aggiunge
+
+- **Le due metà di una routine** sono un solo elemento da cercare e da cancellare (`PascalRoutinePairs.
+  counterpartsOf`), da qualunque metà si parta. Una chiamata ricorsiva dentro la routine non blocca: il
+  processor salta i riferimenti interni all'insieme cancellato.
+- **Una classe porta via i corpi dei suoi metodi** (`ownerOf` case-insensitive), che altrimenti
+  resterebbero come corpi senza owner, e segnalati come usi del tipo dal loro stesso qualificatore.
+- **La clausola di accessore di una property non è un `PsiReference`** (`propertyAccessor` è una regola
+  privata, i nomi sono `qualifiedName` figli diretti): una ricerca non la vede, e senza il controllo in
+  `findConflicts` un campo si poteva cancellare da sotto la property che lo legge.
+- **Non offerto** su parametri (è Change Signature) e su `A, B: Integer` (un solo elemento, due nomi: la
+  piattaforma non può né cercarne uno né toglierne uno).
+
+Gate: 855 test, 0 failures; `verifyPlugin` `Compatible` su entrambe le build.

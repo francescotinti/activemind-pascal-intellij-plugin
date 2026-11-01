@@ -51,4 +51,14 @@ abstract class PascalStubbedNamedElementImpl<T : PascalNamedStub<*>> :
         PascalNamedElementSupport.rename(this, nameIdentifier, name)
 
     override fun getTextOffset(): Int = nameIdentifier?.textOffset ?: super.getTextOffset()
+
+    /**
+     * Deleting a declaration deletes what the text needs gone with it — its wrapper, and its section
+     * when it was the last thing in it. The platform's Safe Delete calls exactly this, one element at a
+     * time, and knows nothing about `const` keywords left standing alone.
+     */
+    override fun delete() {
+        val unit = PascalDeletion.unitOf(this)
+        if (unit === this) super.delete() else unit.delete()
+    }
 }

@@ -297,3 +297,31 @@ Tre cose verificate con `javap` su 2026.2.0.1, da non riscoprire:
    l'indentazione del motore attiva, la riga vuota dopo `then` finiva a colonne diverse a seconda di ciò
    che seguiva; il plugin la calcola da sé dal rigo dello statement e spegne sia `toIndent` sia
    `toReformat`.
+
+## A.10 Safe Delete (1.19.0)
+
+```xml
+<refactoring.safeDeleteProcessor
+    implementation="com.activemind.intellij.pascal.refactoring.PascalSafeDeleteProcessorDelegate"/>
+```
+
+più `RefactoringSupportProvider.isSafeDeleteAvailable` nel provider già registrato: è ciò che
+`SafeDeleteProcessor.validElement` consulta prima di offrire la voce. Il processor della piattaforma fa
+ricerca (`ReferencesSearch`), dialogo dei conflitti, usage view e cancellazione; il delegate dice cosa
+cercare, cosa cancellare in più e l'unico uso che una ricerca non vede.
+
+Verificato con `javap` su 2026.2.0.1: `SafeDeleteProcessorDelegateBase`, `SafeDeleteProcessor` (statici
+`findGenericElementUsages`, `getDefaultInsideDeletedCondition`) e `NonCodeUsageSearchInfo` sono pubblici
+e puliti; i due `findConflicts` **senza** `MultiMap` sono deprecati e non vanno sovrascritti, quello a
+quattro argomenti è l'unico che `preprocessUsages` chiama.
+
+Due fatti che hanno deciso l'implementazione:
+
+1. **La piattaforma cancella con `PsiElement.delete()`**, un elemento alla volta. Per una dichiarazione
+   Pascal il nodo nominato non è tutto il testo: il `declaration` wrapper, il `memberDecl` wrapper, la
+   sezione `const` rimasta vuota. `PascalStubbedNamedElementImpl.delete()` delega a
+   `psi/impl/PascalDeletion.unitOf`, che sale al wrapper giusto; il `;` è dentro il nodo per grammatica.
+   La riga che segue l'elemento cancellato viene reindentata dalla piattaforma tramite il formatter.
+2. **La ricerca usi era già case-insensitive per caso**: `CachesBasedRefSearcher` passa
+   `Language.isCaseSensitive()`, che senza base language è `false`. `PascalLanguage` ora lo dichiara
+   esplicitamente; il commento che diceva "la piattaforma non ha un flag" era sbagliato.

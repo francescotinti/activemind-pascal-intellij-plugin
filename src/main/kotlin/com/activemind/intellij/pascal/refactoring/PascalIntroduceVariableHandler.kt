@@ -83,4 +83,7 @@ class PascalRefactoringSupportProvider : RefactoringSupportProvider() {
 
     /** Rename is already supported through the named-element PSI, so it needs no extra opt-in here. */
     override fun isMemberInplaceRenameAvailable(element: PsiElement, context: PsiElement?): Boolean = true
+
+    /** Safe Delete: the platform asks here before offering it; the rules are in [PascalSafeDeleteSupport]. */
+    override fun isSafeDeleteAvailable(element: PsiElement): Boolean = PascalSafeDeleteSupport.isAvailable(element)
 }

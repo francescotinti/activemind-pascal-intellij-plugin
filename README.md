@@ -23,9 +23,10 @@ an error-tolerant parser: a broken declaration does not discard the rest of the 
 `TList<Integer>`), class/record/type helpers, operator overloading, `exports`, and `asm … end` blocks.
 
 **Navigation and resolution.** Go to Declaration across units, Go to Symbol over units, types,
-routines, constants, variables and members, Find Usages, and semantic Rename — all case-insensitive as
-Pascal requires. Cross-unit lookups are served from stub indices, so opening a declaration does not
-parse the unit that holds it.
+routines, constants, variables and members, Find Usages, semantic Rename and Safe Delete — all
+case-insensitive as Pascal requires. Safe Delete removes a declaration only when nothing uses it, lists
+the usages otherwise, and takes both halves of a routine and a class's method bodies along. Cross-unit
+lookups are served from stub indices, so opening a declaration does not parse the unit that holds it.
 
 **Editing.** Completion (keywords, compiler builtins, locals, imported symbols, members after `.`,
 ranked by expected type) showing each routine's parameters and result, and offering names from the

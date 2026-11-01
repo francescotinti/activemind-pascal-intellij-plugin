@@ -46,8 +46,9 @@
 
         <h3>Navigation, refactoring, analysis</h3>
         <ul>
-            <li>Go to Declaration across units, Go to Symbol, Find Usages and semantic Rename &mdash; all
-                case-insensitive, as Pascal requires.</li>
+            <li>Go to Declaration across units, Go to Symbol, Find Usages, semantic Rename and Safe Delete
+                &mdash; all case-insensitive, as Pascal requires. Safe Delete removes both halves of a
+                routine and refuses when a usage remains.</li>
             <li>Cross-unit lookups are served from stub indices, so opening a declaration does not parse
                 the unit that holds it.</li>
             <li>Six inspections with quick fixes: unresolved reference, duplicate and unused
@@ -74,8 +75,8 @@
 
         <h3>Not yet</h3>
         <p>
-            No debugger, and the heavier refactorings (Change Signature, Extract Routine, Safe Delete)
-            are not implemented. Delphi's own toolchain and the visual form designers are out of scope.
+            No debugger, and the heavier refactorings (Change Signature, Extract Routine) are not
+            implemented. Delphi's own toolchain and the visual form designers are out of scope.
         </p>
     ]]></description>
 
@@ -316,6 +317,14 @@
             the keys to the popup member completion opens and expands them on Tab, so nothing here
             touches the contributor above.
         -->
+        <!--
+            1.19.0: Safe Delete. The platform processor searches usages and deletes; the delegate says
+            what to search, what goes along (the other half of a routine, a class's method bodies) and
+            the one use a search cannot see (a property's accessor clause).
+        -->
+        <refactoring.safeDeleteProcessor
+            implementation="com.activemind.intellij.pascal.refactoring.PascalSafeDeleteProcessorDelegate"/>
+
         <codeInsight.template.postfixTemplateProvider
             language="Object Pascal"
             implementationClass="com.activemind.intellij.pascal.completion.postfix.PascalPostfixTemplateProvider"/>
