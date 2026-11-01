@@ -1,15 +1,15 @@
 # Roadmap
 
 What a 2.0 would need, why, and what it would cost. Written 2026-07-28; last revised 2026-11-01, with
-1.17.0 shipped.
+1.18.0 shipped.
 
 `CHANGELOG.md` records what a user would notice in each release; `docs/HISTORY.md` records how the current
 state was reached and what remains unproven. This file is the only forward-looking document, and it is
 opinionated on purpose: a list of everything possible would help nobody choose.
 
-## Where 1.17.0 stands
+## Where 1.18.0 stands
 
-- 827 tests green; Plugin Verifier reports `Compatible` against both `262.8665.337` (the compile target)
+- 843 tests green; Plugin Verifier reports `Compatible` against both `262.8665.337` (the compile target)
   and `262.11879.100` (2026.2.4), with no deprecated, experimental or internal API.
 - Corpus: **43.5 % of Free Pascal's own 7 595 source files parse with zero error elements**, at a density
   of **6.2 error elements per 1000 lines** over 3.06 M lines, with zero exceptions and zero files
@@ -18,7 +18,7 @@ opinionated on purpose: a list of everything possible would help nobody choose.
 - Editing, navigation, completion (including the standard library), refactoring, inspections, FPC build
   and run, and read-only Lazarus import all work. There is no debugger.
 
-Since 1.10.3, in seven releases over two days of work (2026-07-28 and 2026-10-31/11-01):
+Since 1.10.3, in eight releases over two days of work (2026-07-28 and 2026-10-31/11-01):
 
 - **1.11.0** — the Marketplace package: name, icon, listing description, vendor contacts, release notes
   from the changelog, signing and publishing wired up and inert until credentials exist.
@@ -34,6 +34,8 @@ Since 1.10.3, in seven releases over two days of work (2026-07-28 and 2026-10-31
   through them. The only operation in the plugin that rewrites existing code, which is why it asks.
 - **1.17.0** — *Override Methods*: the first of the §14.4 refactorings, chosen because it reuses the
   1.12.0–1.15.0 generation machinery and adds one new thing, reading the ancestors' directives.
+- **1.18.0** — postfix completion (`.if`, `.ifn`, `.nil`, `.notnil`, `.for`, `.while`, `.with`), on the
+  platform's engine, with the one platform fact that cost an hour recorded in `docs/HISTORY.md`.
 
 The parser, the indices' handling of conditional compilation, and the debugger are where they were:
 every release in this span was in layer E, on top of a stable layer A and B.
@@ -92,8 +94,9 @@ All three shipped, and the third turned out to be a defect rather than an additi
 - **The Code Style page** had offered spacing switches since Milestone 3 and the formatter ignored every
   one of them. They are honoured now.
 
-What remains in this class: **postfix completion** (`.if`, `.for`, `.begin` on an expression), which is
-the same kind of data-driven addition and was simply not reached.
+~~What remains in this class: **postfix completion**~~ — shipped in 1.18.0 on the platform's own
+`postfixTemplateProvider` engine: seven keys, gated by statement position and, where the text depends on
+it, by type. `.begin` was dropped as not a transformation; `.var` is Introduce Variable already.
 
 ## Worth doing, but not cheap — do not let the grouping fool you
 

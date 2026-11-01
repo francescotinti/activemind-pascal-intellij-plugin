@@ -34,6 +34,10 @@
                 the <code>uses</code> clause.</li>
             <li>Parameter Info as soon as you type <code>(</code>, with overloads and the
                 <code>const</code>/<code>var</code>/<code>out</code> mode of each parameter.</li>
+            <li>Postfix completion: <code>Done.if</code> + Tab gives <code>if Done then</code>; also
+                <code>.ifn</code>, <code>.nil</code>, <code>.notnil</code>, <code>.for</code>,
+                <code>.while</code> and <code>.with</code>, each offered only where its type and position
+                make sense.</li>
             <li>Quick Documentation, live templates, Optimize Imports, folding, and brace matching that
                 pairs <code>end</code> with the block that actually opened it.</li>
             <li>A formatter that honours the Code Style page, and a Structure View showing a type's kind,
@@ -306,6 +310,15 @@
         <completion.contributor
             language="Object Pascal"
             implementationClass="com.activemind.intellij.pascal.completion.PascalCompletionContributor"/>
+
+        <!--
+            1.18.0: postfix completion (`Done.if` → `if Done then`). The platform's own engine: it adds
+            the keys to the popup member completion opens and expands them on Tab, so nothing here
+            touches the contributor above.
+        -->
+        <codeInsight.template.postfixTemplateProvider
+            language="Object Pascal"
+            implementationClass="com.activemind.intellij.pascal.completion.postfix.PascalPostfixTemplateProvider"/>
 
         <!-- Typing `(` is when the parameters are wanted; nothing else asks for them. -->
         <typedHandler

@@ -267,3 +267,33 @@ override fun uiDataSnapshot(sink: DataSink, nodes: List<DiagramNode<PsiElement>>
 
 `UmlFileEditorImpl` consuma quell'hook. `DataSink` è `@NonExtendable`: si chiama, non si implementa —
 nemmeno in un test (§4.5).
+
+## A.9 Postfix completion (1.18.0)
+
+```xml
+<codeInsight.template.postfixTemplateProvider
+    language="Object Pascal"
+    implementationClass="com.activemind.intellij.pascal.completion.postfix.PascalPostfixTemplateProvider"/>
+```
+
+Un `LanguageExtensionPoint` della piattaforma (`PlatformExtensionPoints.xml`), non del plugin Java. Il
+motore (`PostfixLiveTemplate`) fa tutto: calcola la chiave leggendo a ritroso dal caret fino al `.`,
+copia il file senza la chiave, chiama `provider.preCheck` sulla copia, chiede a ogni template
+`isApplicable` e, su Tab, espande sul file vero. Le voci compaiono nel popup di completamento **solo in
+auto-popup** (`PostfixTemplatesCompletionProvider.isCompletionEnabled`): un Ctrl+Space esplicito non le
+mostra con le impostazioni di default, quindi i test di "offerto / non offerto" passano da
+`PostfixLiveTemplate.isApplicableTemplate`, non da `completeBasic()`.
+
+Tre cose verificate con `javap` su 2026.2.0.1, da non riscoprire:
+
+1. `PostfixTemplateProvider`, `PostfixTemplate`, `PostfixTemplateWithExpressionSelector`,
+   `StringBasedPostfixTemplate` e `PostfixTemplateExpressionSelectorBase` sono **puliti a livello di
+   classe**; `@Experimental` sta solo sui membri `prepareCopyForModCommand`, `createModExpander`,
+   `isApplicableForModCommand`, che non vanno sovrascritti.
+2. Il costruttore a cinque argomenti di `StringBasedPostfixTemplate` è `(name, key, example, selector,
+   provider)` e **la chiave porta il punto**. Letto come `(id, name, example, …)` produce un template con
+   chiave `if` che il motore, cercando `.if`, non trova mai — e nessun errore lo dice.
+3. `Template.setToIndent(false)` esiste senza getter (niente sintassi a proprietà in Kotlin). Con
+   l'indentazione del motore attiva, la riga vuota dopo `then` finiva a colonne diverse a seconda di ciò
+   che seguiva; il plugin la calcola da sé dal rigo dello statement e spegne sia `toIndent` sia
+   `toReformat`.

@@ -7,6 +7,20 @@ All notable, user-visible changes to the Object Pascal plugin. Format based on
 Engineering detail — decisions, verified facts and things deliberately left out — lives in
 `docs/HISTORY.md`. This file records only what a user of the plugin would notice.
 
+## [1.18.0] — 2026-11-01
+
+### Added
+- **Postfix completion.** Type an expression as a statement, add a key, press Tab: `Done.if` becomes
+  `if Done then` with the caret on an indented line below. Seven keys: `.if`, `.ifn` (`if not (…) then`),
+  `.nil` and `.notnil` (`= nil` / `<> nil`), `.for`, `.while` and `.with`. The whole statement
+  expression is wrapped, so `A + B.if` gives `if A + B then`. `.for` reads the type: an integer counts
+  `for I := 0 to N - 1 do`, an array runs `for I := Low(A) to High(A) do`, and on a string or an
+  unknown type the key is simply not offered — the two loops are not interchangeable and guessing would
+  compile into the wrong one. `.nil` is kept off integers and `.with` off interfaces for the same reason.
+  The keys work only where a statement can stand: not on the right of `:=`, not in a `uses` clause, not
+  in a comment or a string. They appear in the completion popup as you type, alongside the members, and
+  can be switched off one by one in *Settings | Editor | General | Postfix Completion*.
+
 ## [1.17.0] — 2026-11-01
 
 ### Added

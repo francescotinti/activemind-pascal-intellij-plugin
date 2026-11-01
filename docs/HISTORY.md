@@ -2824,3 +2824,49 @@ constructor, abstract, `class function`, overload e i sette virtual built-in di 
 dichiarare `overload` sui propri overload: errore del fixture, non del codice generato.
 
 Gate: 827 test, 0 failures; `verifyPlugin` `Compatible` su entrambe le build.
+
+## 1.18.0 — postfix completion sul motore della piattaforma
+
+Seconda voce del piano sul punto 5 della roadmap. Decisione di partenza confermata dai fatti: usare
+l'extension point `codeInsight.template.postfixTemplateProvider` e `StringBasedPostfixTemplate`, non un
+ramo nel contributor di completamento. Il motore dà chiave, espansione con Tab, voci nel popup e la
+pagina delle impostazioni; un ramo custom le avrebbe rifatte dentro una classe condivisa con la
+completion dei membri.
+
+### Lo spike ha reso tre fatti che nessuna firma dice
+
+1. **La chiave non si espandeva.** Il controllo manuale (`template.isApplicable` sulla copia) diceva sì,
+   il motore (`PostfixLiveTemplate.isApplicableTemplate`) diceva no. Causa: il costruttore a cinque
+   argomenti di `StringBasedPostfixTemplate` è `(name, key, example, selector, provider)`, con la chiave
+   che porta il punto; letto come `(id, name, example, …)` registra un template con chiave `if` che
+   `findApplicableTemplate`, confrontando `getKey()` con `.if`, scarta in silenzio. Scoperto con `javap -c`
+   sui costruttori, dopo che tutto il resto era stato escluso.
+2. **Le voci postfix non compaiono con Ctrl+Space.** `PostfixTemplatesCompletionProvider.
+   isCompletionEnabled` esce quando la completion non è auto-popup e "show as separate group" è spento
+   (default). Nel plugin nessun handler apre il popup sul `.`, ma l'auto-popup sulle lettere della
+   piattaforma sì: digitando `Done.i` le voci appaiono. I test di "offerto / non offerto" chiamano quindi
+   `isApplicableTemplate`, che è esattamente la domanda che il popup fa.
+3. **L'indentazione del corpo oscillava.** Con `shouldReformat()` e `toIndent` attivi, la riga vuota dopo
+   `then` finiva a 2 colonne se seguiva `end` e a 4 se seguiva uno statement: il motore chiede al
+   formatter `adjustLineIndent` riga per riga, e la risposta per una riga vuota dipende dal contesto. Il
+   plugin spegne entrambi e calcola l'indentazione dal rigo dello statement (`PascalPostfixIndent`),
+   deterministica e pinnata byte per byte, anche a profondità maggiore.
+
+### Il selector, e perché è stretto
+
+L'espressione offerta è **quella intera dello statement** (`assignmentOrCall` con un solo `expr`, figlio
+diretto di `statement`), presa dal leaf a `offset - 1` nel file copiato — il `context` a `offset` è di
+solito lo spazio bianco dopo l'espressione e non sale da nessuna parte. Questo esclude per costruzione il
+lato destro di `:=`, la `uses`, le dichiarazioni; commenti e stringhe sono esclusi dal tipo del leaf.
+`preCheck` inserisce `;` nella **copia** quando segue un altro statement, altrimenti `Done Next;` è un
+error element che il filtro rifiuta; il file vero non cambia.
+
+### I gate di tipo
+
+`.for` è l'unico template il cui testo dipende dal tipo e l'unico che rifiuta Unknown: Integer-family
+→ `0 to N - 1`, array → `Low..High`, stringa o sconosciuto → non offerto. `.nil`/`.notnil` restano su
+Unknown (oggi molti risultati di funzione tipizzano Unknown e nasconderli lì li toglierebbe dove servono)
+ma non su Integer; `.with` non su interface. `.begin` escluso perché non è una trasformazione, `.var`
+perché Introduce Variable esiste, `.try` perché finally/except è ambiguo.
+
+Gate: 843 test, 0 failures; `verifyPlugin` `Compatible` su entrambe le build.

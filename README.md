@@ -30,10 +30,13 @@ parse the unit that holds it.
 **Editing.** Completion (keywords, compiler builtins, locals, imported symbols, members after `.`,
 ranked by expected type) showing each routine's parameters and result, and offering names from the
 standard library you have not imported yet — accepting one writes the `uses` clause. Parameter Info
-opens when you type `(`. Also Quick Documentation, sixteen live templates, Optimize Imports, a
-formatter that honours the Code Style page, folding, brace matching that pairs `end` with the block that
-actually opened it, and a Structure View that shows a type's kind, a field's type, a method's directives
-and the visibility sections their author wrote.
+opens when you type `(`. Postfix completion wraps a statement expression in the construct you name
+after it — `Done.if` + Tab gives `if Done then`, and `.ifn`, `.nil`, `.notnil`, `.for`, `.while` and
+`.with` do the same, with `.for` reading the type to choose between counting to `N - 1` and running
+`Low` to `High`. Also Quick Documentation, sixteen live templates, Optimize Imports, a formatter that
+honours the Code Style page, folding, brace matching that pairs `end` with the block that actually
+opened it, and a Structure View that shows a type's kind, a field's type, a method's directives and the
+visibility sections their author wrote.
 
 **Generation.** Select fields of a class in the Structure View — or put the caret on them in the
 editor — and *Generate* (also on `Alt+Insert`) writes getters, setters and properties, complete: the
