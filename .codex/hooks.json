@@ -1,0 +1,23 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash '/home/francesco/IdeaProjects/activemind-pascal-intellij-plugin/.codex/hooks/block-generated-sources.sh'",
+            "timeout": 10,
+            "statusMessage": "Checking generated sources"
+          },
+          {
+            "type": "command",
+            "command": "bash '/home/francesco/IdeaProjects/activemind-pascal-intellij-plugin/.codex/hooks/grammar-stub-version.sh'",
+            "timeout": 10,
+            "statusMessage": "Checking stub version"
+          }
+        ]
+      }
+    ]
+  }
+}
