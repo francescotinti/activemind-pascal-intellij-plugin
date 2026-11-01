@@ -1,7 +1,6 @@
 package com.activemind.intellij.pascal.refactoring
 
 import com.activemind.intellij.pascal.PascalBundle
-import com.intellij.lang.refactoring.RefactoringSupportProvider
 import com.intellij.openapi.actionSystem.DataContext
 import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.openapi.editor.Editor
@@ -74,16 +73,4 @@ class PascalIntroduceVariableHandler : RefactoringActionHandler {
             file,
         )
     }
-}
-
-/** Registers the Pascal refactorings the platform should offer. */
-class PascalRefactoringSupportProvider : RefactoringSupportProvider() {
-
-    override fun getIntroduceVariableHandler(): RefactoringActionHandler = PascalIntroduceVariableHandler()
-
-    /** Rename is already supported through the named-element PSI, so it needs no extra opt-in here. */
-    override fun isMemberInplaceRenameAvailable(element: PsiElement, context: PsiElement?): Boolean = true
-
-    /** Safe Delete: the platform asks here before offering it; the rules are in [PascalSafeDeleteSupport]. */
-    override fun isSafeDeleteAvailable(element: PsiElement): Boolean = PascalSafeDeleteSupport.isAvailable(element)
 }
