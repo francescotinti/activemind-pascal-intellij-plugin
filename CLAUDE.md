@@ -43,7 +43,7 @@ storia né lavoro da fare.
 
 ## Mappa delle sezioni storiche
 
-Circa 150 commenti nel codice citano sezioni per numero (`CLAUDE.md §15.2`, `§20.5`, …). La
+Circa 190 commenti nel codice citano sezioni per numero (`CLAUDE.md §15.2`, `§20.5`, …). La
 numerazione **non è cambiata**: le sezioni si sono solo spostate. Dove trovarle:
 
 | Sezioni | File |
