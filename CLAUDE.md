@@ -151,6 +151,11 @@ Il rapporto di blocco include comando, output essenziale, file coinvolti e almen
 - **Dichiarare cosa non è stato verificato.** Se la suite non è stata eseguita perché nessun test
   copre il cambiamento, il messaggio lo dice.
 - `git push` e i tag **solo su richiesta esplicita**.
+- **Integrazione:** il branch `feature/*` si pusha, poi `main` si porta in fast-forward allo stesso
+  commit (`git push origin HEAD:main && git branch -f main HEAD`). Niente merge commit né PR.
+- **Tag:** annotati, uno per commit di release, `vX.Y.Z` con messaggio `X.Y.Z — descrizione breve`.
+  Nessun workflow si attiva sui tag: `build.yml` gira solo su push a `main` e PR, la pubblicazione
+  sul Marketplace è manuale.
 - Non committare: `build/`, `.gradle/`, `.intellijPlatform/`, sandbox, `.idea/` (tranne
   `.idea/icon.svg`), binari FPC, credenziali.
 - Una release è: bump di `pluginVersion`, voce in `CHANGELOG.md`, suite verde, `verifyPlugin`
