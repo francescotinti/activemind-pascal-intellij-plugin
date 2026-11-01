@@ -2986,3 +2986,35 @@ non sia vuoto: la prossima azione aggiunta al gruppo senza chiave fa fallire la 
 sandbox. Rimosse le due chiavi, il test torna rosso sul nome esatto della chiave mancante.
 
 Gate: 872 test, 0 failures; `verifyPlugin` `Compatible` su entrambe le build.
+
+## 1.21.0 — i membri della classe nel corpo dei metodi: il resolve aveva un buco grande quanto `Self`
+
+Trovato leggendo, non provando. Pianificando Extract Routine serviva sapere come `FCount := 1` dentro
+`procedure TFoo.Bar;` arriva al campo: la risposta era che **non ci arrivava**. `PascalScopes.visibleDeclarations`
+sale per i parent lessicali — `routineDecl → declaration → implementationSection → file` — e la classe non è
+fra gli antenati di un corpo scritto nell'implementation. Nessun codice iniettava i membri dell'owner:
+`with` sì, `Self` implicito no. Dieci test scritti prima della correzione sono risultati rossi, compreso
+`PascalSafeDeleteTest.testAFieldUsedInAMethodBodyIsAConflict`: Safe Delete 1.19.0 cancellava un campo usato
+solo dai propri metodi senza un conflitto, perché per il resolver quegli usi non esistevano.
+
+### Perché nessuno l'aveva visto
+
+`PascalUnresolvedReferenceInspection` tace su ogni file che contenga una `COMPILER_DIRECTIVE`
+(`fileIsTrustworthy`), e ogni file reale ha `{$mode objfpc}` in testa. Il guard esiste per non segnalare
+simboli nascosti da `{$IFDEF}`, ma ha reso invisibile un resolve monco su tutto il codice vero. Ctrl+Click
+su un campo dentro un metodo non faceva nulla, e questo passa per "non ancora implementato" finché nessuno
+lo cerca. La lezione va nel contratto delle prossime funzioni: un refactoring che si fida del resolve deve
+avere un test con un **metodo** nella fixture, non solo routine piane.
+
+### La regola implementata
+
+`resolve/PascalMethodOwners`: il qualificatore della heading è già un riferimento (`ownerSegmentOf`, 1.9.x),
+quindi l'owner è `routine.reference?.resolve()` → `PascalTypeDecl` → `namedTypeOf`, con cache per
+`PsiModificationTracker`. Quando il walk incontra un `routineDecl` con owner, dopo i suoi parametri e locali
+inietta `PascalMembers.membersOf(owner)` filtrati con la regola Pascal, non con `accessibleMembersOf`: quella
+risponde "da fuori" e avrebbe nascosto i `private` della classe stessa; qui tutto ciò che l'owner dichiara è
+visibile, e di un antenato tutto tranne `strict private`, con `private` solo nella stessa unit. Due guardie
+contro la ricorsione: nessuna iniezione quando l'origine è la routine o sta nella sua heading (il nome
+dell'owner si risolve con lo stesso walk), e `RecursionManager.doPreventingRecursion`.
+
+Gate: 886 test, 0 failures; `verifyPlugin` `Compatible` su entrambe le build.

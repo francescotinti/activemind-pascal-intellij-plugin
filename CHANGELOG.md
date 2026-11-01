@@ -7,6 +7,17 @@ All notable, user-visible changes to the Object Pascal plugin. Format based on
 Engineering detail — decisions, verified facts and things deliberately left out — lives in
 `docs/HISTORY.md`. This file records only what a user of the plugin would notice.
 
+## [1.21.0] — 2026-11-01
+
+### Fixed
+- **The members of a class now resolve inside its method bodies.** In `procedure TFoo.Bar;` a bare
+  `FCount`, `Helper` or `Count` is the field, method or property of `TFoo` — or of an ancestor, across
+  units, with Pascal's visibility rules (`strict private` never, `private` within the unit). Until now
+  these names resolved to nothing, so Go to Declaration did not go, Find Usages and Rename missed every
+  use inside the class's own methods, completion did not offer the members there, and **Safe Delete
+  removed a field used only by its methods without reporting a conflict**. Nested routines of a method see
+  the members too; a parameter or a local of the same name still wins, as in the compiler.
+
 ## [1.20.1] — 2026-11-01
 
 ### Fixed

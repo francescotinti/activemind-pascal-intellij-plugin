@@ -247,6 +247,33 @@ class PascalSafeDeleteTest : BasePlatformTestCase() {
         assertTrue(conflict, conflict.contains("Value"))
     }
 
+    /**
+     * The usage that made the implicit `Self` visible as a gap: until 1.21.0 a field read only by the
+     * class's own methods had no usages at all, and Safe Delete removed it without a word.
+     */
+    fun testAFieldUsedInAMethodBodyIsAConflict() {
+        val conflict = refused(
+            """
+            unit U;
+            interface
+            type
+              TThing = class
+              private
+                FCo<caret>unt: Integer;
+              public
+                procedure Bump;
+              end;
+            implementation
+            procedure TThing.Bump;
+            begin
+              FCount := FCount + 1;
+            end;
+            end.
+            """.trimIndent(),
+        )
+        assertTrue(conflict, conflict.contains("FCount"))
+    }
+
     // ---------------------------------------------------------------- what is not offered
 
     fun testAParameterIsNotOffered() {

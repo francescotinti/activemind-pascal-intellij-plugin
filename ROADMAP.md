@@ -1,15 +1,15 @@
 # Roadmap
 
 What a 2.0 would need, why, and what it would cost. Written 2026-07-28; last revised 2026-11-01, with
-1.20.1 shipped.
+1.21.0 shipped.
 
 `CHANGELOG.md` records what a user would notice in each release; `docs/HISTORY.md` records how the current
 state was reached and what remains unproven. This file is the only forward-looking document, and it is
 opinionated on purpose: a list of everything possible would help nobody choose.
 
-## Where 1.20.1 stands
+## Where 1.21.0 stands
 
-- 872 tests green; Plugin Verifier reports `Compatible` against both `262.8665.337` (the compile target)
+- 886 tests green; Plugin Verifier reports `Compatible` against both `262.8665.337` (the compile target)
   and `262.11879.100` (2026.2.4), with no deprecated, experimental or internal API.
 - Corpus: **43.5 % of Free Pascal's own 7 595 source files parse with zero error elements**, at a density
   of **6.2 error elements per 1000 lines** over 3.06 M lines, with zero exceptions and zero files
@@ -42,6 +42,10 @@ Since 1.10.3, in ten releases over two days of work (2026-07-28 and 2026-10-31/1
   It introduced `refactoring/PascalTextEdits`, the writer the remaining refactorings will share.
 - **1.20.1** — Override Methods made reachable from the Structure View and `Alt+Insert`: its menu entry
   had no text, so the IDE left it out. Found by the manual `runIde` pass, not by the suite.
+- **1.21.0** — the members of a class resolve inside its method bodies (the implicit `Self`). A resolution
+  gap found while planning Extract Routine, not by any report: the unresolved-reference inspection is
+  silent on files with compiler directives, which is every real file. It also fixes Safe Delete, which
+  removed a field used only by its own methods without a conflict.
 
 The parser, the indices' handling of conditional compilation, and the debugger are where they were:
 every release in this span was in layer E, on top of a stable layer A and B.
@@ -83,6 +87,8 @@ documented.
 
 - `goto` labels do not resolve, so there is no navigation from a jump to its label;
 - `class` members are not distinguished from instance members when resolving;
+- ~~the members of a class were not in scope inside its method bodies~~ — **closed in 1.21.0**
+  (`resolve/PascalMethodOwners`); the `class`/instance distinction above still is not made there.
 - ~~there is no interface→implementors index, so that navigation only works in one direction~~ —
   **closed in 1.13.0.** `PascalAncestorIndex` keys every type under the names it derives from, so
   "who implements this interface?" and "who extends this class?" are one keyed lookup. The

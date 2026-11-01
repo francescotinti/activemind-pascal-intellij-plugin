@@ -12,7 +12,7 @@ For a bare name at some position, in order — the first hit wins:
 | Step | Where | Notes |
 |---|---|---|
 | 1. Names introduced by the innermost node, walking outwards | `resolve/PascalScopes.kt` — `visibleDeclarations` | parameters, locals, nested routines, and the members a `with` injects |
-| 2. Members of the enclosing type | `types/PascalMembers.kt` via the scope walk (`CLASS_TYPE`/`RECORD_TYPE` are see-through) | helpers first, then declared, then inherited |
+| 2. Members of the enclosing type — lexically, or as the implicit `Self` of a qualified method body | `types/PascalMembers.kt` via the scope walk (`CLASS_TYPE`/`RECORD_TYPE` are see-through); `resolve/PascalMethodOwners.kt` for `procedure TFoo.Bar;` | helpers first, then declared, then inherited |
 | 3. Declarations of the current file | same walk, sections are see-through | const/type/var/interface/implementation wrappers are transparent |
 | 4. Interface-visible declarations of the units in `uses` | `resolve/PascalImportedSymbols.kt` → stub indices | keyed lookup, not a scan |
 | 5. Compiler builtins | `resolve/PascalBuiltins.kt` | `WriteLn`, `Integer`, `Result`, … |
@@ -22,6 +22,17 @@ sibling *files*, and asking each for its element type loads its AST — so one u
 parse every Pascal file in the directory, on every highlighting pass. Anything beyond the file arrives
 through `uses`, via indices. There is a regression test whose canary is an unrelated unit staying
 stub-backed.
+
+**The implicit `Self` (1.21.0).** A method body in the implementation section has the unit above it, not
+the class, so the lexical walk alone never met its members: `FCount := 1` inside `procedure TFoo.Bar;`
+resolved to nothing until 1.21.0, which is why a field used only by its own methods had no usages and Safe
+Delete removed it silently. `PascalMethodOwners` resolves the heading's qualifier — the reference the
+routine declaration already carries — to the owner type and, when the walk reaches a qualified routine,
+injects `PascalMembers.membersOf(owner)` right after its parameters and locals. The filter is the Pascal
+one, not the "from outside" one: everything the owner declares, and from an ancestor everything but
+`strict private`, with `private` only when the ancestor is in the same unit. Nested routines of a method
+see the same members. The injection is skipped while resolving from the heading itself, because the
+owner's name is resolved through this very walk.
 
 For `receiver.member`, the entry point is `resolve/PascalMemberReference.kt` instead: the receiver's type
 is inferred, then the member is looked up on that type. A chain `a.b.c` is one flat `postfixExpr`, so the

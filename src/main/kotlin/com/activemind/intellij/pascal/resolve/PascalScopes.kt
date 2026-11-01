@@ -40,6 +40,13 @@ object PascalScopes {
                 yieldAll(membersInjectedBy(scope, origin))
             }
 
+            // A method body sees the members of its class — the implicit `Self` — after its own
+            // parameters and locals (yielded just above) and before anything further out. Without this
+            // `FCount := 1` inside `procedure TFoo.Bar;` resolved to nothing (1.21.0).
+            if (scope is PascalRoutineDecl) {
+                yieldAll(PascalMethodOwners.membersVisibleIn(scope, origin))
+            }
+
             // The file is the outermost Pascal scope. Climbing past it reaches the PsiDirectory, whose
             // children are the sibling FILES — and `declarationsDirectlyIn` asks each child for its
             // element type, which loads its AST. Resolving one unresolved name therefore parsed every

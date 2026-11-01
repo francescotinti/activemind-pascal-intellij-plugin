@@ -213,4 +213,34 @@ class PascalCompletionTest : BasePlatformTestCase() {
             myFixture.lookupElementStrings.orEmpty().any { it.equals("mathutils", true) },
         )
     }
+
+    /** 1.21.0: a method body sees the members of its class, so completion offers them there. */
+    fun testAMethodBodyOffersTheFieldsAndMethodsOfItsClass() {
+        myFixture.configureByText(
+            "u.pas",
+            """
+            unit U;
+            interface
+            type
+              TThing = class
+              private
+                FCount: Integer;
+                procedure Bump;
+              public
+                property Count: Integer read FCount;
+              end;
+            implementation
+            procedure TThing.Bump;
+            begin
+              <caret>
+            end;
+            end.
+            """.trimIndent(),
+        )
+        myFixture.completeBasic()
+        val items = myFixture.lookupElementStrings.orEmpty()
+        assertTrue(items.toString(), "FCount" in items)
+        assertTrue(items.toString(), "Count" in items)
+        assertTrue(items.toString(), "Bump" in items)
+    }
 }
