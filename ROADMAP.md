@@ -1,20 +1,40 @@
 # Roadmap
 
-What a 2.0 would need, why, and what it would cost. Written 2026-07-28; last revised with 1.10.3
-shipped.
+What a 2.0 would need, why, and what it would cost. Written 2026-07-28; last revised 2026-11-01, with
+1.16.0 shipped.
 
 `CHANGELOG.md` records what a user would notice in each release; `docs/HISTORY.md` records how the current
 state was reached and what remains unproven. This file is the only forward-looking document, and it is
 opinionated on purpose: a list of everything possible would help nobody choose.
 
-## Where 1.10.3 stands
+## Where 1.16.0 stands
 
-- 616 tests green; Plugin Verifier reports `Compatible` with no deprecated, experimental or internal API.
+- 806 tests green; Plugin Verifier reports `Compatible` against both `262.8665.337` (the compile target)
+  and `262.11879.100` (2026.2.4), with no deprecated, experimental or internal API.
 - Corpus: **43.5 % of Free Pascal's own 7 595 source files parse with zero error elements**, at a density
   of **6.2 error elements per 1000 lines** over 3.06 M lines, with zero exceptions and zero files
-  abandoned.
+  abandoned. Measured at 1.10.3; `Pascal.bnf` and `Pascal.flex` have not changed since, so the numbers
+  still hold.
 - Editing, navigation, completion (including the standard library), refactoring, inspections, FPC build
   and run, and read-only Lazarus import all work. There is no debugger.
+
+Since 1.10.3, in six releases over two days of work (2026-07-28 and 2026-10-31/11-01):
+
+- **1.11.0** — the Marketplace package: name, icon, listing description, vendor contacts, release notes
+  from the changelog, signing and publishing wired up and inert until credentials exist.
+- **1.12.0** — *Generate* getters, setters and properties from a field selection, in the Structure View
+  and on `Alt+Insert`.
+- **1.13.0 / 1.13.1** — the type hierarchy (`Ctrl+H`), the class diagram where the Diagrams plugin is
+  available, and `PascalAncestorIndex`, which closes the interface→implementors gap below.
+- **1.14.0** — collapsing diagram nodes to their names, one at a time or all at once.
+- **1.15.0–1.15.3** — the diagram writes code: a field, a property with its accessors, a derived class in
+  a new unit; then three fixes found by using it (menu placement, redraw on collapse, the unit-name
+  suggestion).
+- **1.16.0** — generating accessors offers to route an existing `read FNome write FNome` property
+  through them. The only operation in the plugin that rewrites existing code, which is why it asks.
+
+The parser, the indices' handling of conditional compilation, and the debugger are where they were:
+every release in this span was in layer E, on top of a stable layer A and B.
 
 ## The headline of a 2.0: the debugger
 
@@ -82,7 +102,7 @@ exist, but each needs its own analysis and its own safety net:
 - **Change Signature** needs to rewrite every call site *and* both halves of a routine;
 - **Extract Routine** needs data-flow analysis to decide parameters and results;
 - **Override Methods** needs the ancestor hierarchy walked and filtered by what is already overridden;
-- **Generate accessors** is the cheapest of the five and could ride along with the group above.
+- ~~**Generate accessors**~~ — shipped in 1.12.0, extended through 1.16.0; see below.
 
 **Formatter wrapping and alignment** belongs here too: exposing options is cheap, deciding where to break
 a line is not.
@@ -90,8 +110,10 @@ a line is not.
 ## Before it can be published
 
 - **Confirm the CI actually runs.** `build.yml` and `compatibility.yml` exist and `docs/HISTORY.md` records
-  them as never executed — no authenticated access was available. Now that everything is pushed, the
-  Actions tab settles it. Green there would be the first time this code was built by anyone but us.
+  them as never executed — no authenticated access was available. `main` was pushed with everything up
+  to 1.16.0 on 2026-11-01, which is the first push that can have triggered `build.yml`; the Actions tab
+  settles it, and nobody has looked yet. Green there would be the first time this code was built by
+  anyone but us.
 - ~~**Generate property/accessors**~~ — shipped in 1.12.0, from the Structure View and `Alt+Insert`;
   extended in 1.15.0 to adding a field, adding a property to a class that has neither, and creating a
   derived class in a new unit, reachable from the class diagram as well. The rest of §14.4 (Safe
@@ -217,9 +239,9 @@ Queste scelte non devono essere inventate da Claude Code.
 5. repository pubblico o privato;
 7. supporto Community/Ultimate dichiarato (dal 2026 le edizioni sono unificate: §0-bis punto 4);
 8. sistema operativo primario;
-9. compatibilità minima oltre 2026.2 — `until-build` è ancora non specificato e la matrice del
-   Plugin Verifier contiene solo il target: decidere l'una o allargare l'altra prima di dichiarare
-   compatibilità futura;
+9. compatibilità minima oltre 2026.2 — `until-build` è ancora non specificato; la matrice del Plugin
+   Verifier copre dal 2026-10-31 entrambi gli estremi del branch 262 (§2.2 di `CLAUDE.md`), quindi la
+   promessa è verificata *dentro* il branch e non oltre: bounding o allargamento restano da decidere;
 10. strategia Marketplace (upload iniziale, screenshot, categoria e tag restano manuali);
 11. governance e maintainer;
 12. telemetria, presumibilmente nessuna;
