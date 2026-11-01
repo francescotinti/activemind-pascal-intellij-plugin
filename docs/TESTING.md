@@ -429,3 +429,7 @@ suo lavoro:
   quindi il processor risponde `false` in unit-test mode e il caso cross-file si verifica sul testo del
   secondo file (`addFileToProject(...).text`). Un conflitto è `ConflictsInTestsException`, come sopra.
   Dopo un undo si confronta `file.fileDocument.text`, non `file.text`: il PSI viene ricommesso in modo lazy.
+- **Undo di un comando multi-file:** la piattaforma chiede conferma quando il comando ha toccato un file
+  non aperto nell'editor (`Undo Move to Unit?`), e nei test la domanda è una `RuntimeException`. Si risponde
+  prima: `TestDialogManager.setTestDialog(TestDialog.OK)` (package `com.intellij.openapi.ui`, **non**
+  `testFramework`), ripristinando il valore precedente in `finally`.

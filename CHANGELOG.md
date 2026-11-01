@@ -7,6 +7,21 @@ All notable, user-visible changes to the Object Pascal plugin. Format based on
 Engineering detail — decisions, verified facts and things deliberately left out — lives in
 `docs/HISTORY.md`. This file records only what a user of the plugin would notice.
 
+## [1.25.0] — 2026-11-01
+
+### Added
+- **Move to another unit.** `F6` (or *Refactor | Move…*) on a routine, type, constant or variable declared
+  at unit level: choose the destination unit and the declaration moves — a routine's heading into the
+  target's interface and its body into the target's implementation, a class together with every one of
+  its method bodies, a constant into the target's `const` section when that is the last one there. Every
+  file that still names the declaration gets the target in its `uses`, in the interface clause when it
+  names it there and in the implementation clause otherwise, so no new cycle of interface imports is
+  created; the target imports the units the moved text draws on, the source included when the text uses
+  something the source still exports. A preview lists the references when they live in other units. The
+  move stops with a conflicts dialog when the target already declares the name, when the moved text uses
+  something the source keeps private, when the target is not a unit, or when the two interfaces would have
+  to import each other. One undo restores both files.
+
 ## [1.24.0] — 2026-11-01
 
 ### Added

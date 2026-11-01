@@ -136,6 +136,10 @@ concern. Two patterns recur:
   container, the role of every variable from `PascalDataFlow` — and `plan` takes the name the dialog asked
   for; the data flow is occurrence order and "used elsewhere", not control flow, conservative by
   construction (a `var` where a value would do costs nothing; the reverse drops a write).
+  `PascalMoveToUnit` (1.25.0) reuses the same-unit planner's text machinery (`Block`, `insertion`,
+  `interfaceAnchor`, now `internal`) and adds the implementation half and the `uses` edits — as text, so
+  that a file's cuts, insertions and imports are one list applied bottom-up in one command, never a
+  document edit followed by a PSI edit on the same file.
 - **Deletion goes through the element.** The platform deletes with `PsiElement.delete()`, so a named
   declaration decides what leaves the tree with it (`psi/impl/PascalDeletion`): its wrapper, or its whole
   section when it was the last entry. Safe Delete and Move declaration both rely on that one answer.

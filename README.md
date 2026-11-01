@@ -35,8 +35,13 @@ conflicts dialog first. Extract Routine (`Ctrl+Alt+M`) turns selected statements
 routine of their own — a private method when taken from a method — and decides the parameters from how
 the selection reads and writes each variable: by value, `var`, or a local of the new routine; it refuses
 rather than guess when an `Exit`, a `Break` whose loop stays behind, `Result`, `inherited` or an unnameable
-type would make the result compile into something else. Cross-unit lookups are served from stub indices,
-so opening a declaration does not parse the unit that holds it.
+type would make the result compile into something else. Move to another unit (`F6` on a unit-level
+declaration) carries a routine's two halves — or a class with all its method bodies — into the unit you
+choose, adds the target to the `uses` of every file that still names the declaration, in the interface or
+the implementation clause depending on where, and gives the target the imports the moved text needs;
+a name clash, a dependency the source does not export or a cycle of interface imports stops it with a
+conflicts dialog. Cross-unit lookups are served from stub indices, so opening a declaration does not
+parse the unit that holds it.
 
 **Editing.** Completion (keywords, compiler builtins, locals, imported symbols, members after `.`,
 ranked by expected type) showing each routine's parameters and result, and offering names from the

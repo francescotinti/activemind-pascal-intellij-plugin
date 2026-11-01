@@ -151,7 +151,7 @@ object PascalMoveDeclaration {
      * otherwise. A comment counts as attached when exactly one line break separates it from the
      * declaration, which is how a comment about a declaration is written.
      */
-    private class Block(
+    internal class Block(
         val unit: PsiElement,
         val comment: String?,
         val start: Int,
@@ -215,7 +215,7 @@ object PascalMoveDeclaration {
      * new section **right after the `uses` clause**: everything that follows may refer to it, so it has
      * to come first, and two `type` sections in a row are ordinary Pascal.
      */
-    private fun insertion(
+    internal fun insertion(
         block: Block,
         target: PsiElement,
         interfaceSection: PascalInterfaceSection,
@@ -245,7 +245,7 @@ object PascalMoveDeclaration {
         if (block.isWholeSection) "\n${block.indent}${block.body}"
         else "\n$keywordIndent$keyword\n${block.indent}${block.body}"
 
-    private fun interfaceAnchor(section: PascalInterfaceSection): Int =
+    internal fun interfaceAnchor(section: PascalInterfaceSection): Int =
         section.declarationList.lastOrNull()?.textRange?.endOffset
             ?: section.usesClause?.textRange?.endOffset
             ?: section.firstChild.textRange.endOffset
@@ -310,7 +310,7 @@ object PascalMoveDeclaration {
         element is PascalRoutineDecl || element is PascalTypeDecl || element is PascalConstDecl || element is PascalVarDecl
 
     /** The `declaration` wrapper that holds [declaration] at section level, if it is at section level. */
-    private fun sectionWrapperOf(declaration: PsiElement): PascalDeclaration? {
+    internal fun sectionWrapperOf(declaration: PsiElement): PascalDeclaration? {
         val wrapper = PsiTreeUtil.getParentOfType(declaration, PascalDeclaration::class.java, false) ?: return null
         val parent = wrapper.parent
         return wrapper.takeIf { parent is PascalInterfaceSection || parent is PascalImplementationSection }
@@ -326,16 +326,16 @@ object PascalMoveDeclaration {
             (a.threadVarSection != null && b.threadVarSection != null)
     }
 
-    private fun unitsNamedBy(uses: PascalUsesClause?): Set<String> =
+    internal fun unitsNamedBy(uses: PascalUsesClause?): Set<String> =
         uses?.usesItemList.orEmpty().map { it.text.toPascalAncestorName().toPascalKey() }.toSet()
 
-    private fun lineStartOf(text: CharSequence, offset: Int): Int {
+    internal fun lineStartOf(text: CharSequence, offset: Int): Int {
         var i = offset
         while (i > 0 && text[i - 1] != '\n') i--
         return i
     }
 
-    private fun indentOf(text: CharSequence, offset: Int): String {
+    internal fun indentOf(text: CharSequence, offset: Int): String {
         val lineStart = lineStartOf(text, offset)
         return text.subSequence(lineStart, offset).takeWhile { it == ' ' || it == '\t' }.toString()
     }

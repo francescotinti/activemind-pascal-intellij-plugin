@@ -58,6 +58,10 @@
                 a routine &mdash; a private method when taken from a method &mdash; with the parameters
                 decided from how the selection reads and writes each variable: by value, <code>var</code>,
                 or a local of the new routine.</li>
+            <li>Move to another unit (<code>F6</code>): a unit-level routine, type, constant or variable
+                moves into the unit you choose &mdash; a class with all its method bodies &mdash; and every
+                file that still names it imports the target, in the interface or the implementation
+                clause depending on where it names it; the target imports what the moved text needs.</li>
             <li>Cross-unit lookups are served from stub indices, so opening a declaration does not parse
                 the unit that holds it.</li>
             <li>Six inspections with quick fixes: unresolved reference, duplicate and unused
@@ -332,6 +336,14 @@
         -->
         <refactoring.safeDeleteProcessor
             implementation="com.activemind.intellij.pascal.refactoring.PascalSafeDeleteProcessorDelegate"/>
+
+        <!--
+            1.25.0: Move declaration to another unit. The platform's MoveHandler asks the delegates; this
+            one answers for a unit-level declaration, chooses the target unit and runs a processor of its
+            own — usage view and conflicts from the platform, both files edited in one command.
+        -->
+        <refactoring.moveHandler
+            implementation="com.activemind.intellij.pascal.refactoring.PascalMoveToUnitHandler"/>
 
         <!--
             1.20.0: Move declaration between interface and implementation, as two intentions. Alt+Enter

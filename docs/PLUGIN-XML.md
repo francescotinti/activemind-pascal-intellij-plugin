@@ -349,3 +349,20 @@ Due fatti verificati con `javap` su 2026.2.0.1:
    Le due intention la forniscono con `generatePreview(project, editor, file)`: pianificano sulla copia,
    applicano gli edit al suo `fileDocument` e ritornano `IntentionPreviewInfo.DIFF`. La ricerca usi è
    saltata sulla copia (cercherebbe nel progetto vero un elemento della copia).
+
+## A.12 Move to another unit (1.25.0)
+
+```xml
+<refactoring.moveHandler
+    implementation="com.activemind.intellij.pascal.refactoring.PascalMoveToUnitHandler"/>
+```
+
+EP `com.intellij.refactoring.moveHandler` (interfaccia `com.intellij.refactoring.move.MoveHandlerDelegate`,
+dichiarato in `META-INF/RefactoringLangExtensionPoints.xml` di `intellij.platform.ide.impl.jar`). La classe
+sta in `intellij.platform.lang.impl.jar` ma nel package pubblico `com.intellij.refactoring.move`, documentato
+nell'SDK, e `javap` la dà pulita a livello di classe. Si sovrascrive `canMove(PsiElement[], PsiElement,
+PsiReference)`: il 2-arg è `@Deprecated`. `tryToMove` gestisce il percorso dall'editor (F6) per intero —
+chooser della unit, poi processor — e ritorna `true`, così `MoveHandler` non cerca un contenitore di
+destinazione per noi; `doMove` serve il percorso da Project View con un file come destinazione. Il processor
+è un `BaseRefactoringProcessor` proprio, come Change Signature (A. — nessun EP: `getChangeSignatureHandler`
+del `lang.refactoringSupport`).

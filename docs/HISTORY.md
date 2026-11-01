@@ -3155,3 +3155,46 @@ contrario perde una scrittura. Rifiutati, con il motivo: statement parziale, `Ex
 selezione dentro `with`, routine annidata, tipo non nominabile, espressione di tipo sconosciuto.
 
 Gate: 939 test, 0 failures; `verifyPlugin` `Compatible` su entrambe le build.
+
+## 1.25.0 — Move to another unit: le `uses` come testo, e l'import va dove sta l'uso
+
+L'ultima voce del punto 5. `MoveHandlerDelegate` è la via della piattaforma per F6: `tryToMove` prende in
+carico il percorso dall'editor per intero e ritorna `true`, perché `MoveHandler` altrimenti cercherebbe un
+contenitore di destinazione con le sue regole (directory, package), che per una unit Pascal non significano
+nulla. Il resto è il `BaseRefactoringProcessor` della 1.23.0, con una sola cosa nuova da decidere: **le
+`uses`**.
+
+### Perché le `uses` sono edit di testo
+
+`PascalUsesInsertion.addUnit` esiste dalla 1.6 ed è PSI-based (`replace`/`addAfter` di frammenti parsati).
+Usarla qui avrebbe significato, sullo stesso file, un edit del Document (il taglio) seguito da un edit del
+PSI (la `uses`): due modelli dello stesso testo nello stesso comando, con il commit in mezzo come unico
+punto fermo, e una forma degli spazi che nessun test pinna. `PascalMoveToUnit.usesEdit` produce invece un
+`PascalTextEdit` — `, Target;` in coda alla clausola esistente, oppure `\nuses\n  Target;` subito dopo la
+keyword di sezione — e finisce nella stessa lista bottom-up dei tagli e degli inserimenti. Un documento,
+un comando, un undo.
+
+### L'import va dove sta l'uso
+
+Il primo test con un terzo file si aspettava `uses U, Target;` nell'interface del chiamante e ha ricevuto
+`uses Target;` nell'implementation: era il test a sbagliare. Un file che nomina il simbolo spostato solo nei
+corpi importa il target nell'implementation; solo chi lo nomina nell'interface importa nell'interface. È
+l'unico modo per non creare cicli: il grafo delle `uses` di interface è il solo che FPC rifiuta quando si
+chiude, e il target che deve importare la sorgente (perché il testo spostato usa un suo tipo esportato) più
+una sorgente che importasse il target nell'interface sarebbe esattamente quel ciclo. Quando il ciclo è
+inevitabile — la sorgente nomina il simbolo spostato nella **propria** interface — è un conflitto, non una
+scrittura.
+
+### Cose scoperte dai test
+
+- `Undo Move to Unit?`: un comando che ha toccato un file non aperto nell'editor chiede conferma all'undo,
+  e nei test la domanda è una `RuntimeException`. `TestDialogManager` sta in `com.intellij.openapi.ui`,
+  non in `testFramework` come il nome suggerisce.
+- Il nome del punto di estensione: `refactoring.moveHandler`, dichiarato in
+  `RefactoringLangExtensionPoints.xml` di `intellij.platform.ide.impl.jar`. Un EP sconosciuto è un errore
+  fatale del descriptor (regola 12 di §0-bis), quindi il nome è stato letto dal jar prima di scriverlo.
+- `Block`, `insertion` e `interfaceAnchor` di `PascalMoveDeclaration` sono passati a `internal` senza
+  cambiare: ciò che lascia una sezione e ciò che entra in un'interface sono le stesse due domande della
+  1.20.0, con un file diverso per la seconda.
+
+Gate: 951 test, 0 failures; `verifyPlugin` `Compatible` su entrambe le build.

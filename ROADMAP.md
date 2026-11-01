@@ -1,15 +1,15 @@
 # Roadmap
 
 What a 2.0 would need, why, and what it would cost. Written 2026-07-28; last revised 2026-11-01, with
-1.24.0 shipped.
+1.25.0 shipped.
 
 `CHANGELOG.md` records what a user would notice in each release; `docs/HISTORY.md` records how the current
 state was reached and what remains unproven. This file is the only forward-looking document, and it is
 opinionated on purpose: a list of everything possible would help nobody choose.
 
-## Where 1.24.0 stands
+## Where 1.25.0 stands
 
-- 939 tests green; Plugin Verifier reports `Compatible` against both `262.8665.337` (the compile target)
+- 951 tests green; Plugin Verifier reports `Compatible` against both `262.8665.337` (the compile target)
   and `262.11879.100` (2026.2.4), with no deprecated, experimental or internal API.
 - Corpus: **43.5 % of Free Pascal's own 7 595 source files parse with zero error elements**, at a density
   of **6.2 error elements per 1000 lines** over 3.06 M lines, with zero exceptions and zero files
@@ -54,6 +54,9 @@ Since 1.10.3, in ten releases over two days of work (2026-07-28 and 2026-10-31/1
 - **1.24.0** — Extract Routine: statements or an expression into a routine or a private method, with the
   parameters decided from occurrence order and "used elsewhere". No platform machinery exists for it;
   the handler is the feature.
+- **1.25.0** — Move declaration to another unit, on `MoveHandlerDelegate` and a processor of its own:
+  both halves or a class with its method bodies, `uses` edits as text, the import placed where the use is
+  so no cycle of interface imports is created. With it, every refactoring of §14.4 is shipped.
 
 The parser, the indices' handling of conditional compilation, and the debugger are where they were:
 every release in this span was in layer E, on top of a stable layer A and B.
@@ -120,8 +123,8 @@ it, by type. `.begin` was dropped as not a transformation; `.var` is Introduce V
 
 ## Worth doing, but not cheap — do not let the grouping fool you
 
-The remaining refactorings of §14.4 share infrastructure with Rename and Introduce Variable, which
-exist, but each needs its own analysis and its own safety net:
+The refactorings of §14.4 shared infrastructure with Rename and Introduce Variable, but each needed its
+own analysis and its own safety net. All of them have shipped, between 1.12.0 and 1.25.0:
 
 - ~~**Safe Delete**~~ — shipped in 1.19.0 on the platform's `SafeDeleteProcessorDelegate`: the search and
   the conflict UI were the platform's; the plugin's part was the unit of deletion (wrapper, section) and
@@ -149,8 +152,8 @@ a line is not.
   extended in 1.15.0 to adding a field, adding a property to a class that has neither, and creating a
   derived class in a new unit, reachable from the class diagram as well. Of §14.4, **Override Methods**
   shipped in 1.17.0, **Safe Delete** in 1.19.0 and **Move declaration** — between the two sections of a
-  unit — in 1.20.0, **Change Signature** in 1.23.0 and **Extract Routine** in 1.24.0; moving to another
-  unit remains.
+  unit — in 1.20.0, **Change Signature** in 1.23.0, **Extract Routine** in 1.24.0 and **Move to another
+  unit** in 1.25.0. §14.4 is complete.
 - **Keep `platformVerifyVersion` honest.** It names the newest 2026.2 patch in use. An IDE upgrade
   that nobody reflects there silently narrows the matrix back to one build.
 - **Cross-platform.** Toolchain detection, run configuration and path handling are exercised on Linux
