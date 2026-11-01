@@ -125,7 +125,13 @@ concern. Two patterns recur:
   the refactorings share `refactoring/PascalTextEdits` for the applying half, and `PascalMoveDeclaration`
   is the template for a refactoring surfaced as an intention: `isAvailable` answers structurally, every
   resolution and search waits for `invoke`, and the preview is written out because an action that does
-  not start in a write action gets none by default.
+  not start in a write action gets none by default. From 1.23.0 `PascalChangeSignatureProcessor` is the
+  template for a refactoring on `BaseRefactoringProcessor`: the planner (`PascalChangeSignature`) stays
+  pure, `findUsages` is `ReferencesSearch` on every target de-duplicated by element and range, conflicts go
+  through `showConflicts`, and the edits are **deferred** — range markers created before anything moves,
+  each edit computing its text from the document as it is when its turn comes, applied bottom-up inside
+  the processor's own command. That is what lets a call nested in another call's argument, or an argument
+  a parameter rename touched, come out right with no ordering rules.
 - **Deletion goes through the element.** The platform deletes with `PsiElement.delete()`, so a named
   declaration decides what leaves the tree with it (`psi/impl/PascalDeletion`): its wrapper, or its whole
   section when it was the last entry. Safe Delete and Move declaration both rely on that one answer.

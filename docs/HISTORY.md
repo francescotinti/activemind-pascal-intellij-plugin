@@ -3059,3 +3059,53 @@ manifest). La modifica è un mixin su due regole esistenti e non cambia la forma
 variazione di numeri attesa.
 
 Gate: 897 test, 0 failures; `verifyPlugin` `Compatible` su entrambe le build.
+
+## 1.23.0 — Change Signature: processor proprio sulla piattaforma, edit differiti con range marker
+
+Il primo dei tre refactoring "non economici" del punto 5. La decisione di design regge dalla pianificazione:
+dalla piattaforma si prende la sola interfaccia `ChangeSignatureHandler` (quattro metodi, è ciò che
+`getChangeSignatureHandler()` restituisce e ciò che mette Ctrl+F6 nel menu) e `BaseRefactoringProcessor`
+(usage view, preview, dialogo conflitti, un comando = un undo). `ChangeInfo`/`ParameterInfo`/
+`ChangeSignatureProcessorBase` esistono e sono pulite, ma modellano Java — `isGenerateDelegate`,
+`isUseAnySingleVariable`, un EP globale di `ChangeSignatureUsageProcessor` — e implementarle avrebbe
+costretto il modello Pascal in una forma non sua. Verificato con `javap`: in `BaseRefactoringProcessor` sono
+`@Internal` il solo `isPreviewUsages()` senza argomenti e `getPrepareSuccessfulSwingThreadCallback()`; si
+sovrascrive `isPreviewUsages(UsageInfo[])`.
+
+### Gli edit non si calcolano prima: si calcolano quando tocca a loro
+
+Il problema di ogni riscrittura multi-sito è la sovrapposizione: `Foo(Foo(1))` è due call site annidati, e un
+parametro rinominato compare dentro gli argomenti di una chiamata che viene a sua volta riscritta. Calcolare
+tutti i testi dal documento originale e applicarli dal basso verso l'alto fallisce appena un edit sta dentro
+un altro. La soluzione è quella della piattaforma: `RangeMarker` creati **prima** che qualcosa si muova, e
+ogni edit che legge il testo dei suoi argomenti dal documento *al momento in cui viene applicato*. Gli edit
+si applicano in ordine di offset originale decrescente; quello interno è già passato quando tocca
+all'esterno, e il marker dell'esterno ha seguito la modifica. Nessuna regola di precedenza da scrivere.
+
+### Cose scoperte dai test
+
+- `runWithDisabledPreview` **non** disattiva la preview: la trasforma in `RuntimeException("Unexpected
+  preview in tests")`. Il processor risponde `false` a `isPreviewUsages` in unit-test mode; il caso
+  cross-file si verifica sul testo dell'altro file.
+- Il type parameter di `runWithDisabledPreview<T : Throwable>` va scritto a mano in Kotlin: da una lambda
+  che non lancia non si inferisce.
+- Dopo `UndoManager.undo` si confronta `fileDocument.text`, non `file.text`: il PSI si ricommette in modo
+  lazy e `file.text` mostra ancora lo stato precedente.
+- Un test aveva una fixture Pascal **non valida**: una variabile locale con lo stesso nome di un parametro,
+  che FPC rifiuta (`Duplicate identifier`). Il resolver dava la precedenza al parametro — la heading viene
+  prima della sezione `var` nel walk — e il test "non rinominare la locale" era sbagliato in partenza. La
+  fixture è stata corretta; la regola del compilatore rende il caso impossibile.
+- La ricerca degli usi di un parametro rinominato non passa da `ReferencesSearch`: un `PascalParameter`
+  dichiara `A, B` come un solo elemento di nome `A`, e la ricerca per parola non cercherebbe mai `B`. Si
+  scandisce il corpo della routine e si tiene ogni identificatore che **risolve** a quel parametro.
+
+### Perimetro
+
+Entrambe le metà; call site cross-unit; override transitivi via `PascalClassGraph.subtypesOf` con il
+checkbox; `inherited Foo(x)` riscritto grazie alla 1.22.0; `inherited;` nudo lasciato stare, perché passa i
+parametri del metodo che lo contiene e resta corretto da solo. Il target su un override risale al **primo
+antenato non override** e cambia quello: deterministico, niente dialogo di scelta. Non in questa release:
+tipo risultato e procedure↔function (mostrato read-only), operatori (rifiutati), rinomina della routine
+(è Rename).
+
+Gate: 918 test, 0 failures; `verifyPlugin` `Compatible` su entrambe le build.

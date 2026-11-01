@@ -7,6 +7,21 @@ All notable, user-visible changes to the Object Pascal plugin. Format based on
 Engineering detail — decisions, verified facts and things deliberately left out — lives in
 `docs/HISTORY.md`. This file records only what a user of the plugin would notice.
 
+## [1.23.0] — 2026-11-01
+
+### Added
+- **Change Signature.** *Refactor | Change Signature…* (`Ctrl+F6`) on a routine — its heading, its body or
+  a call to it. Add, remove, reorder and rename parameters, change their type or their passing mode
+  (`const`, `var`, `out`, `constref`); a new parameter takes a default value in the heading or a value
+  written at every existing call. Both halves of the routine are rewritten, every call in the project is
+  updated — a call without parentheses gets its argument list — and, with the checkbox on, so are the
+  overrides in descendant classes together with their `inherited` calls. Changing an override changes the
+  method it overrides: the root of the chain is what the dialog shows. A usage preview opens when calls
+  live in other units, and a conflicts dialog stops the refactoring for a duplicate or invalid name, a
+  default before a mandatory parameter, a name a body already declares, or a call that could also mean
+  another overload. `A, B: Integer` stays grouped when the two still match. Operators and the result type
+  are not changed here.
+
 ## [1.22.0] — 2026-11-01
 
 ### Added

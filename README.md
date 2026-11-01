@@ -28,7 +28,10 @@ case-insensitive as Pascal requires. Safe Delete removes a declaration only when
 the usages otherwise, and takes both halves of a routine and a class's method bodies along. `Alt+Enter`
 on a unit-level declaration moves it between the interface and the implementation section — a routine's
 heading is copied or removed and its body stays — refusing when the move would expose a private type or
-break another unit. Cross-unit lookups are served from stub indices, so opening a declaration does not
+break another unit. Change Signature (`Ctrl+F6`) adds, removes, reorders and renames parameters or changes
+their type and passing mode, rewriting both halves of the routine, every call in the project and, when
+asked, the overrides in descendant classes — `inherited` calls included — with a usage preview and a
+conflicts dialog first. Cross-unit lookups are served from stub indices, so opening a declaration does not
 parse the unit that holds it.
 
 **Editing.** Completion (keywords, compiler builtins, locals, imported symbols, members after `.`,

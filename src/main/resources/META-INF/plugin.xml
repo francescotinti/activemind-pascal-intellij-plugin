@@ -50,6 +50,10 @@
                 &mdash; all case-insensitive, as Pascal requires. Safe Delete removes both halves of a
                 routine and refuses when a usage remains; <code>Alt+Enter</code> moves a declaration
                 between the interface and the implementation section, with a preview.</li>
+            <li>Change Signature (<code>Ctrl+F6</code>): add, remove, reorder and rename parameters,
+                change their type or passing mode; both halves of the routine, every call across the
+                project and &mdash; on request &mdash; the overrides in descendant classes are rewritten,
+                with a usage preview and a conflicts dialog before anything changes.</li>
             <li>Cross-unit lookups are served from stub indices, so opening a declaration does not parse
                 the unit that holds it.</li>
             <li>Six inspections with quick fixes: unresolved reference, duplicate and unused
@@ -76,8 +80,8 @@
 
         <h3>Not yet</h3>
         <p>
-            No debugger, and the heavier refactorings (Change Signature, Extract Routine) are not
-            implemented. Delphi's own toolchain and the visual form designers are out of scope.
+            No debugger, and Extract Routine is not implemented. Delphi's own toolchain and the visual
+            form designers are out of scope.
         </p>
     ]]></description>
 

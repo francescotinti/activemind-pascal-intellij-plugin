@@ -1,15 +1,15 @@
 # Roadmap
 
 What a 2.0 would need, why, and what it would cost. Written 2026-07-28; last revised 2026-11-01, with
-1.22.0 shipped.
+1.23.0 shipped.
 
 `CHANGELOG.md` records what a user would notice in each release; `docs/HISTORY.md` records how the current
 state was reached and what remains unproven. This file is the only forward-looking document, and it is
 opinionated on purpose: a list of everything possible would help nobody choose.
 
-## Where 1.22.0 stands
+## Where 1.23.0 stands
 
-- 897 tests green; Plugin Verifier reports `Compatible` against both `262.8665.337` (the compile target)
+- 918 tests green; Plugin Verifier reports `Compatible` against both `262.8665.337` (the compile target)
   and `262.11879.100` (2026.2.4), with no deprecated, experimental or internal API.
 - Corpus: **43.5 % of Free Pascal's own 7 595 source files parse with zero error elements**, at a density
   of **6.2 error elements per 1000 lines** over 3.06 M lines, with zero exceptions and zero files
@@ -48,6 +48,9 @@ Since 1.10.3, in ten releases over two days of work (2026-07-28 and 2026-10-31/1
   removed a field used only by its own methods without a conflict.
 - **1.22.0** — `inherited Foo(x)` is a reference: navigation, usages, rename. The one grammar change of
   the cycle (a mixin; `stubVersion` 9), shipped alone so Change Signature finds every call site.
+- **1.23.0** — Change Signature on a processor of its own: both halves, every call, the overrides with
+  their `inherited` calls, usage preview and conflicts from the platform. Edits are deferred through range
+  markers, which is the piece Move to another unit will reuse.
 
 The parser, the indices' handling of conditional compilation, and the debugger are where they were:
 every release in this span was in layer E, on top of a stable layer A and B.
@@ -120,7 +123,8 @@ exist, but each needs its own analysis and its own safety net:
 - ~~**Safe Delete**~~ — shipped in 1.19.0 on the platform's `SafeDeleteProcessorDelegate`: the search and
   the conflict UI were the platform's; the plugin's part was the unit of deletion (wrapper, section) and
   the one usage a search cannot see, a property's accessor clause;
-- **Change Signature** needs to rewrite every call site *and* both halves of a routine;
+- ~~**Change Signature**~~ — shipped in 1.23.0: both halves, every call site, the overrides; the result
+  type and procedure↔function stay read-only;
 - **Extract Routine** needs data-flow analysis to decide parameters and results;
 - ~~**Override Methods**~~ — shipped in 1.17.0: the ancestor chain is walked nearest-first, a method is
   keyed by name and arity, and `TObject`'s virtuals come from a built-in table because `System` never
@@ -141,7 +145,7 @@ a line is not.
   extended in 1.15.0 to adding a field, adding a property to a class that has neither, and creating a
   derived class in a new unit, reachable from the class diagram as well. Of §14.4, **Override Methods**
   shipped in 1.17.0, **Safe Delete** in 1.19.0 and **Move declaration** — between the two sections of a
-  unit — in 1.20.0; moving to another unit, Change Signature and Extract Routine remain.
+  unit — in 1.20.0 and **Change Signature** in 1.23.0; moving to another unit and Extract Routine remain.
 - **Keep `platformVerifyVersion` honest.** It names the newest 2026.2 patch in use. An IDE upgrade
   that nobody reflects there silently narrows the matrix back to one build.
 - **Cross-platform.** Toolchain detection, run configuration and path handling are exercised on Linux

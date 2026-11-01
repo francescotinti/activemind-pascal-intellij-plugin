@@ -407,7 +407,7 @@ class PascalCompilerOutputParserTest {
 
 Il frammento è illustrativo; la fixture testuale è preferibile per output complessi.
 
-## B.5 Test dei refactoring sulla piattaforma (1.19.0, 1.20.0)
+## B.5 Test dei refactoring sulla piattaforma (1.19.0, 1.20.0, 1.23.0)
 
 Quando il refactoring è la piattaforma a eseguirlo, il test guida **la piattaforma**, non una copia del
 suo lavoro:
@@ -422,3 +422,10 @@ suo lavoro:
 - **Planner + writer:** come per Introduce Variable, `plan(...)` sulla dichiarazione al caret e
   `PascalTextEdits.apply` per il testo finale, confrontato byte per byte: la forma di ciò che resta e di
   ciò che arriva è il contenuto del refactoring.
+- **Processor proprio (`BaseRefactoringProcessor`):** si costruisce il processor con i target e il modello
+  e lo si esegue dentro `BaseRefactoringProcessor.runWithDisabledPreview<RuntimeException> { processor.run() }`
+  (il type parameter va scritto: Kotlin non lo inferisce da una lambda che non lancia). Con la preview
+  disabilitata **ogni** `isPreviewUsages == true` diventa `RuntimeException("Unexpected preview in tests")`,
+  quindi il processor risponde `false` in unit-test mode e il caso cross-file si verifica sul testo del
+  secondo file (`addFileToProject(...).text`). Un conflitto è `ConflictsInTestsException`, come sopra.
+  Dopo un undo si confronta `file.fileDocument.text`, non `file.text`: il PSI viene ricommesso in modo lazy.
