@@ -147,8 +147,12 @@ object PascalImportedSymbols {
             )
         }
 
+    // Explicit units first, the implicit ones (`System`, `ObjPas`) after them: what a file names shadows what
+    // the compiler slips in before its `uses` clause.
     private fun usedUnitFiles(file: PascalFile): List<PascalFile> =
-        usesItemsOf(file).mapNotNull { it.reference?.resolve() as? PascalFile }.distinct()
+        (usesItemsOf(file).mapNotNull { it.reference?.resolve() as? PascalFile } + PascalImplicitUnits.unitsFor(file))
+            .filter { it != file }
+            .distinct()
 
     private fun usesItemsOf(file: PascalFile): List<PascalUsesItem> =
         PsiTreeUtil.findChildrenOfType(file, PascalUsesClause::class.java)

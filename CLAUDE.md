@@ -2,7 +2,7 @@
 
 ## Active Mind Object Pascal — plugin linguistico nativo per IntelliJ IDEA
 
-**Stato:** 1.31.0 · milestone 0–10 consegnate · nessun debugger · 1044 test verdi  
+**Stato:** 1.32.0 · milestone 0–10 consegnate · nessun debugger · 1049 test verdi  
 **Target di compilazione:** IntelliJ IDEA 2026.2.0.1, build `262.8665.337`, `since-build 262`  
 **Verificato su:** `262.8665.337` **e** `262.11879.100` (2026.2.4, la build in uso) — entrambe
 `Compatible`  
@@ -243,7 +243,9 @@ vincola il codice.
     vietato — è una convenzione, non una regola — e `PascalHeritageResolver` rifiuta per principio di
     classificare ciò che non può provare. Conseguenza di costo, misurata: enumerare i tipi del progetto
     e cercarne i sottotipi non carica nessun AST; **classificare** una clausola di eredità carica il
-    file del soggetto e quello dell'antenato, quindi si classifica solo ciò che si disegna.
+    file del soggetto e quello dell'antenato, quindi si classifica solo ciò che si disegna. Dalla 1.32.0 lo
+    stub di un `typeDecl` porta un `kind` (class/object/interface/record), letto dal suo stesso corpo senza
+    risolvere nulla: dice *che cosa* dichiara il tipo, non che cosa sono i suoi antenati — la regola resta.
 
 14. **Gli stub dipendono dalla configurazione condizionale.** Una dichiarazione in un ramo `{$IFDEF}` che la
     configurazione prova morto non ha stub (`PascalDeclarationStubFactory.shouldCreateStub`), e la piattaforma

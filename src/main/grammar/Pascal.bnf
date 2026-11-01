@@ -157,8 +157,9 @@ private usesRecover ::= !(';' | INTERFACE | IMPLEMENTATION | declarationStart | 
 // Declarations
 // ============================================================================
 
+// A global `property cmdline: PChar read get_cmdline;` is a declaration too (`rtl/linux/system.pp`).
 declaration ::= constSection | typeSection | varSection | threadVarSection
-              | resourceStringSection | labelSection | exportsClause | routineDecl
+              | resourceStringSection | labelSection | exportsClause | routineDecl | propertyDecl
               { recoverWhile=declarationRecover }
 
 // CLASS belongs here now that `class function` is a declaration: this set is what every recovery
@@ -167,7 +168,7 @@ declaration ::= constSection | typeSection | varSection | threadVarSection
 // know the construct, while the rule for it was right there.
 private declarationStart ::= CONST | TYPE | VAR | THREADVAR | RESOURCESTRING | LABEL | EXPORTS
                            | PROCEDURE | FUNCTION | CONSTRUCTOR | DESTRUCTOR | OPERATOR
-                           | GENERIC | CLASS
+                           | GENERIC | CLASS | PROPERTY
 private declarationRecover ::= !(declarationStart | INTERFACE | IMPLEMENTATION
                               | INITIALIZATION | FINALIZATION | BEGIN | END | USES)
 
@@ -284,7 +285,11 @@ private routineKind ::= PROCEDURE | FUNCTION | CONSTRUCTOR | DESTRUCTOR | OPERAT
 // CONTEXTUAL keywords: ordinary identifiers everywhere else, so they must not enter the lexer's keyword
 // table. Found in the Win32 header conversions, where this one shape accounted for ~3,500 error elements
 // across a single family of files.
+// `[public, alias: 'FPC_SysEntry'];`, `[internproc: fpc_in_pi_real];` — the bracketed spelling of directives
+// the RTL uses on its own routines.
 routineDirective ::= (FORWARD | INLINE | IDENTIFIER) directiveArgument* ';'
+                   | '[' bracketedDirective (',' bracketedDirective)* ']' ';'
+private bracketedDirective ::= IDENTIFIER (':' directiveArgument)?
 private directiveArgument ::= STRING_LITERAL | INTEGER_LITERAL | IDENTIFIER
 
 private routineBody ::= <<routineHasBody>> declaration* block ';'?
@@ -310,7 +315,9 @@ classOfType ::= CLASS OF typeRef { pin=2 }
 // `sysutilh.inc` line 41, with `Exception` and the whole exception hierarchy behind it.
 distinctType ::= TYPE typeRef { pin=1 }
 
-simpleType ::= qualifiedName | STRING | FILE
+// `string[8]` (short string with a length), `AnsiString(CP_UTF8)` (a codepage string, `systemh.inc`): the
+// suffix is part of the type, never of what follows — nothing legal puts `(` or `[` right after a type name.
+simpleType ::= qualifiedName ('(' expr ')')? | STRING ('[' expr ']' | '(' expr ')')? | FILE
 pointerType ::= '^' typeRef { pin=1 }
 // `array of const` is the open array of variants a `Format`-like routine takes; legal only as a parameter
 // type (fpc rejects it as a type declaration), but the grammar need not know that: `Exception.CreateFmt`

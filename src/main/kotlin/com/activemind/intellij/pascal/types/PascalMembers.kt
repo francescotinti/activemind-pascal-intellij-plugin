@@ -7,6 +7,7 @@ import com.activemind.intellij.pascal.psi.PascalPropertyDecl
 import com.activemind.intellij.pascal.psi.PascalRoutineDecl
 import com.activemind.intellij.pascal.psi.PascalConstDecl
 import com.activemind.intellij.pascal.psi.PascalTypeDecl
+import com.activemind.intellij.pascal.resolve.PascalImplicitUnits
 import com.activemind.intellij.pascal.psi.PascalTypes
 import com.activemind.intellij.pascal.psi.impl.PascalAncestorRefMixin
 import com.activemind.intellij.pascal.stubs.PascalDeclarationStub
@@ -106,7 +107,30 @@ object PascalMembers {
         if (stub.ancestorNames.isNotEmpty()) return null
 
         val declared = stub.childrenStubs.mapNotNull { it.psi as? PascalNamedElement }
-        return helperMembersOf(helpersOnDeclaration(type, context)) + declared
+        // A class with no ancestor clause still descends from TObject; the stub knows it is a class (`kind`),
+        // so the implicit members come in without loading the body — a record gets none.
+        val implicit = if (stub.kind == PascalTypeKind.CLASS) implicitAncestorMembers(declaration, context, mutableSetOf(), 0) else emptyList()
+        return helperMembersOf(helpersOnDeclaration(type, context)) + declared + implicit
+    }
+
+    /**
+     * The members of the implicit `TObject` for a class that names no base class (1.32.0): FPC's rule, and the
+     * only way `.Free`, `.Create` or `.ClassName` resolve on a plain `class … end`. `TObject` comes from the
+     * scope of [context] — through the implicit `System` unit in practice — and never contributes to itself.
+     */
+    private fun implicitAncestorMembers(
+        owner: PascalTypeDecl?,
+        context: PsiElement?,
+        visited: MutableSet<String>,
+        depth: Int,
+    ): List<PascalNamedElement> {
+        if (owner?.name?.toPascalKey() == TOBJECT) return emptyList()
+        if (!visited.add(TOBJECT) || depth > MAX_INHERITANCE_DEPTH) return emptyList()
+        val project = (context ?: owner)?.project ?: return emptyList()
+        val declaration = PascalImplicitUnits.implicitTObject(project) ?: return emptyList()
+        if (declaration == owner) return emptyList()
+        // Through membersOf, not the body: TObject's own declaration may be stub-backed, with no body loaded.
+        return membersOf(PascalTypeInference.namedTypeOf(declaration), context ?: declaration)
     }
 
     /** The underlying generic of a specialization, or the type itself. */
@@ -160,12 +184,18 @@ object PascalMembers {
         val classType = body as? PascalClassType ?: return emptyList()
         val heritage = PascalHeritageResolver.heritageOf(classType)
 
-        val contributors = when (PascalHeritageResolver.kindOf(classType)) {
+        val kind = PascalHeritageResolver.kindOf(classType)
+        val contributors = when (kind) {
             PascalTypeKind.INTERFACE -> heritage.interfaces
             else -> listOfNotNull(heritage.baseClass)
         }
 
         val inherited = mutableListOf<PascalNamedElement>()
+        // No base class named (interfaces only, or nothing at all): a class descends from TObject.
+        if (kind == PascalTypeKind.CLASS && heritage.baseClass == null && heritage.unclassified.isEmpty()) {
+            val owner = PsiTreeUtil.getParentOfType(classType, PascalTypeDecl::class.java)
+            inherited += implicitAncestorMembers(owner, context ?: classType, visited, depth)
+        }
         contributors.forEach { ancestor ->
             val key = ancestor.text.toPascalKey()
             if (!visited.add(key)) return@forEach // already walked: cyclic or diamond
@@ -225,4 +255,5 @@ object PascalMembers {
     }
 
     private const val MAX_INHERITANCE_DEPTH = 20
+    private const val TOBJECT = "tobject"
 }

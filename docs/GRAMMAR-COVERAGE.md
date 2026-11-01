@@ -86,6 +86,9 @@ Foundational lexer/parser decisions for all tranches are fixed in `docs/GRAMMAR-
 | `array of const` (open array of variants, parameters) | ✅ | ✅ | ✅ | — | — | ✅ | done (1.31.0) — `arrayType … OF (typeRef | CONST)` |
 | `class property` | ✅ | ✅ | ✅ | ◐ | ◐ | ✅ | done (1.31.0) — `propertyDecl` takes a leading CLASS; resolution/completion as an ordinary property |
 | dead conditional branches | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | **1.31.0, ADR-0002** — a branch the configuration proves dead is one `INACTIVE_CODE` leaf for the parser (comment group); the live branch parses alone, so a conditional inside a construct parses. Undecidable branches: both sides parsed, as before |
+| `string[N]`, `AnsiString(CP)` (short string with length, codepage string) | ✅ | ✅ | ✅ | — | — | ✅ | done (1.32.0) — suffixes of `simpleType` |
+| global `property` at unit level | ✅ | ✅ | ✅ | ◐ | ◐ | ✅ | done (1.32.0) — `propertyDecl` is a `declaration` (`property cmdline: PChar read get_cmdline;` in `system.pp`) |
+| bracketed routine directives `[public, alias: '…'];` | ✅ | ✅ | ✅ | — | — | ✅ | done (1.32.0) — a `routineDirective` alternative |
 | hint directives on declarations (`deprecated 'msg'`, `platform`, `experimental`, `unimplemented`, `library`) | ✅ | ✅ | ✅ | — | — | ✅ | done (1.29.0) — on `const`, `type`, `var` and fields, stackable; a public `hintDirective` node, so the directive's word is never mistaken for the declared name. On routine headings they were already read as a `routineDirective`. Same release: `recordType` tolerates a stray `;` between members like `classBody`, so a broken field costs the field, not the record. Not yet interpreted: no "deprecated symbol" inspection |
 
 ## Dialect scope reminder (CLAUDE.md §3.1)

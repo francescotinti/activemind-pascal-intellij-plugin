@@ -14,8 +14,9 @@ compilation; the plugin provides the interactive IDE experience around it.
 
 **The standard library.** The Free Pascal sources are indexed as a read-only library, so `SysUtils`,
 `Classes`, `Math`, `contnrs` and the rest complete, resolve and navigate like any other unit — including
-the declarations they reach through `{$i}`, which is most of what `SysUtils` exports. The path is
-detected; if nothing is found, install your distribution's FPC source package.
+the declarations they reach through `{$i}`, which is most of what `SysUtils` exports. `System` (and `ObjPas`
+in the `objfpc`/`delphi` modes) is imported implicitly, as the compiler does, so `TObject`'s members resolve on
+every class. The path is detected; if nothing is found, install your distribution's FPC source package.
 
 **Language.** `.pas`, `.pp`, `.p`, `.lpr`, `.dpr`, `.dpk`, `.inc` are recognised as Object Pascal, with
 an error-tolerant parser: a broken declaration does not discard the rest of the file. Both `objfpc` and

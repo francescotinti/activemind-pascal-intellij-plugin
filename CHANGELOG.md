@@ -7,6 +7,20 @@ All notable, user-visible changes to the Object Pascal plugin. Format based on
 Engineering detail — decisions, verified facts and things deliberately left out — lives in
 `docs/HISTORY.md`. This file records only what a user of the plugin would notice.
 
+## [1.32.0] — 2026-11-01
+
+### Added
+- **The implicit `System` unit** (and `ObjPas` in the `objfpc`/`delphi` modes). Every file imports them as the
+  compiler does, before its `uses` clause: `Halt`, `ParamStr`, `Pi`, `TObject`, `TClass`, `IUnknown` and the rest
+  of `System`'s interface resolve and complete without being named. A class that names no ancestor descends from
+  `TObject`, so `Ctrl+B` on `.Free`, `.Create`, `.ClassName`, `.InheritsFrom` lands in `objpash.inc` for any class —
+  yours or the RTL's — on both the PSI and the stub path.
+- The forms the `System` unit is written with: `string[N]` (the short string with a length), codepage strings
+  (`type AnsiString(CP_UTF8)`), a global `property` at unit level, and bracketed routine directives
+  (`[public, alias: 'FPC_SysEntry'];`).
+- The stub version moved to 14 (the type stubs now record whether they are a class, an object, an interface or a
+  record), so the first start after updating reindexes once.
+
 ## [1.31.0] — 2026-11-01
 
 ### Changed

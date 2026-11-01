@@ -107,8 +107,12 @@ class PascalStubDefinition : LanguageStubDefinition {
      *
      * Version 13 is the version-8 kind: no grammar change, but the parser now skips every provably dead
      * conditional branch (ADR-0002, `PascalConditionalLexer`), so the same text parses into a different tree.
+     *
+     * Version 14: the typeDecl stub records the type's kind (class, object, interface, record), so the stub
+     * path can give a class without an ancestor clause the members of the implicit `TObject` without loading
+     * its file — and a grammar change (`string[N]`, codepage strings, global properties, `[directives]`).
      */
-    override val stubVersion: Int get() = 13
+    override val stubVersion: Int get() = 14
 
     override val builder: StubBuilder get() = PascalStubBuilder()
 }
@@ -251,6 +255,15 @@ private fun helperTargetNameOf(psi: com.intellij.psi.PsiElement): String? {
     return suffix.typeRef?.text?.trim()?.substringAfterLast('.')
 }
 
+/** The kind of type a `typeDecl` declares, read from its own body without resolving anything (§11.5). */
+private fun kindOf(psi: com.intellij.psi.PsiElement): com.activemind.intellij.pascal.types.PascalTypeKind {
+    val typeRef = (psi as? com.activemind.intellij.pascal.psi.PascalTypeDecl)?.typeRef
+        ?: return com.activemind.intellij.pascal.types.PascalTypeKind.UNKNOWN
+    typeRef.classType?.let { return com.activemind.intellij.pascal.types.PascalHeritageResolver.kindOf(it) }
+    if (typeRef.recordType != null) return com.activemind.intellij.pascal.types.PascalTypeKind.RECORD
+    return com.activemind.intellij.pascal.types.PascalTypeKind.UNKNOWN
+}
+
 /**
  * True when the declaration is `X = class/record/… end` rather than an alias to another type — or a forward
  * declaration. `TStream = class;` has a classType but no `end`: it declares no body, and from 1.31.0 the stub
@@ -286,6 +299,7 @@ abstract class PascalDeclarationStubFactory<S : PascalDeclarationStub<P>, P : co
         ancestorNames: List<String>,
         declaresBody: Boolean,
         helperTargetName: String?,
+        kind: com.activemind.intellij.pascal.types.PascalTypeKind,
     ): S
 
     protected abstract fun indexKeys(): List<StubIndexKey<String, out com.intellij.psi.PsiElement>>
@@ -308,6 +322,7 @@ abstract class PascalDeclarationStubFactory<S : PascalDeclarationStub<P>, P : co
         ancestorNamesOf(psi),
         declaresBodyOf(psi),
         helperTargetNameOf(psi),
+        kindOf(psi),
     )
 
     override fun serialize(stub: S, dataStream: StubOutputStream) {
@@ -319,6 +334,7 @@ abstract class PascalDeclarationStubFactory<S : PascalDeclarationStub<P>, P : co
         stub.ancestorNames.forEach { dataStream.writeName(it) }
         dataStream.writeBoolean(stub.declaresBody)
         dataStream.writeName(stub.helperTargetName)
+        dataStream.writeVarInt(stub.kind.ordinal)
     }
 
     override fun deserialize(dataStream: StubInputStream, parentStub: StubElement<*>?): S {
@@ -339,6 +355,8 @@ abstract class PascalDeclarationStubFactory<S : PascalDeclarationStub<P>, P : co
             ancestors,
             dataStream.readBoolean(),
             dataStream.readNameString(),
+            com.activemind.intellij.pascal.types.PascalTypeKind.entries
+                .getOrElse(dataStream.readVarInt()) { com.activemind.intellij.pascal.types.PascalTypeKind.UNKNOWN },
         )
     }
 
@@ -374,7 +392,8 @@ object PascalTypeDeclStubFactory :
         ancestorNames: List<String>,
         declaresBody: Boolean,
         helperTargetName: String?,
-    ) = PascalTypeDeclStubImpl(parent, names, visible, visibility, ancestorNames, declaresBody, helperTargetName)
+        kind: com.activemind.intellij.pascal.types.PascalTypeKind,
+    ) = PascalTypeDeclStubImpl(parent, names, visible, visibility, ancestorNames, declaresBody, helperTargetName, kind)
     override fun indexKeys() = listOf(PascalTypeIndex.KEY)
 
     /**
@@ -407,7 +426,8 @@ object PascalRoutineDeclStubFactory :
         ancestorNames: List<String>,
         declaresBody: Boolean,
         helperTargetName: String?,
-    ) = PascalRoutineDeclStubImpl(parent, names, visible, visibility, ancestorNames, declaresBody, helperTargetName)
+        kind: com.activemind.intellij.pascal.types.PascalTypeKind,
+    ) = PascalRoutineDeclStubImpl(parent, names, visible, visibility, ancestorNames, declaresBody, helperTargetName, kind)
     // Both indices: a routine inside a class body is a routine AND a member, and which one a caller
     // reaches for depends on whether it is resolving `Something.Method` or a bare name.
     override fun indexKeys() = listOf(PascalRoutineIndex.KEY, PascalMemberIndex.KEY)
@@ -425,7 +445,8 @@ object PascalConstDeclStubFactory :
         ancestorNames: List<String>,
         declaresBody: Boolean,
         helperTargetName: String?,
-    ) = PascalConstDeclStubImpl(parent, names, visible, visibility, ancestorNames, declaresBody, helperTargetName)
+        kind: com.activemind.intellij.pascal.types.PascalTypeKind,
+    ) = PascalConstDeclStubImpl(parent, names, visible, visibility, ancestorNames, declaresBody, helperTargetName, kind)
     override fun indexKeys() = listOf(PascalConstantIndex.KEY)
     override fun createPsi(stub: PascalConstDeclStubImpl): PascalConstDecl =
         PascalConstDeclImpl(stub, PascalTypes.CONST_DECL)
@@ -441,7 +462,8 @@ object PascalVarDeclStubFactory :
         ancestorNames: List<String>,
         declaresBody: Boolean,
         helperTargetName: String?,
-    ) = PascalVarDeclStubImpl(parent, names, visible, visibility, ancestorNames, declaresBody, helperTargetName)
+        kind: com.activemind.intellij.pascal.types.PascalTypeKind,
+    ) = PascalVarDeclStubImpl(parent, names, visible, visibility, ancestorNames, declaresBody, helperTargetName, kind)
     override fun indexKeys() = listOf(PascalConstantIndex.KEY)
     override fun createPsi(stub: PascalVarDeclStubImpl): PascalVarDecl =
         PascalVarDeclImpl(stub, PascalTypes.VAR_DECL)
@@ -457,7 +479,8 @@ object PascalFieldDeclStubFactory :
         ancestorNames: List<String>,
         declaresBody: Boolean,
         helperTargetName: String?,
-    ) = PascalFieldDeclStubImpl(parent, names, visible, visibility, ancestorNames, declaresBody, helperTargetName)
+        kind: com.activemind.intellij.pascal.types.PascalTypeKind,
+    ) = PascalFieldDeclStubImpl(parent, names, visible, visibility, ancestorNames, declaresBody, helperTargetName, kind)
     override fun indexKeys() = listOf(PascalMemberIndex.KEY)
     override fun createPsi(stub: PascalFieldDeclStubImpl): PascalFieldDecl =
         PascalFieldDeclImpl(stub, PascalTypes.FIELD_DECL)
@@ -473,7 +496,8 @@ object PascalPropertyDeclStubFactory :
         ancestorNames: List<String>,
         declaresBody: Boolean,
         helperTargetName: String?,
-    ) = PascalPropertyDeclStubImpl(parent, names, visible, visibility, ancestorNames, declaresBody, helperTargetName)
+        kind: com.activemind.intellij.pascal.types.PascalTypeKind,
+    ) = PascalPropertyDeclStubImpl(parent, names, visible, visibility, ancestorNames, declaresBody, helperTargetName, kind)
     override fun indexKeys() = listOf(PascalMemberIndex.KEY)
     override fun createPsi(stub: PascalPropertyDeclStubImpl): PascalPropertyDecl =
         PascalPropertyDeclImpl(stub, PascalTypes.PROPERTY_DECL)
@@ -489,7 +513,8 @@ object PascalEnumMemberStubFactory :
         ancestorNames: List<String>,
         declaresBody: Boolean,
         helperTargetName: String?,
-    ) = PascalEnumMemberStubImpl(parent, names, visible, visibility, ancestorNames, declaresBody, helperTargetName)
+        kind: com.activemind.intellij.pascal.types.PascalTypeKind,
+    ) = PascalEnumMemberStubImpl(parent, names, visible, visibility, ancestorNames, declaresBody, helperTargetName, kind)
     override fun indexKeys() = listOf(PascalMemberIndex.KEY)
     override fun createPsi(stub: PascalEnumMemberStubImpl): PascalEnumMember =
         PascalEnumMemberImpl(stub, PascalTypes.ENUM_MEMBER)

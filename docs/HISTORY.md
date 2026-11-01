@@ -3683,3 +3683,49 @@ metrica; la densità misura quanto del resto viene guardato. Pavimento a 0,50.
 
 Un test della 1.26.0 pinnava il contratto opposto ("il ramo inattivo resta PSI raggiungibile"): riscritto, per
 decisione, come "una foglia, nessuno statement dentro".
+
+## 1.32.0 — La unit `System` implicita: `TObject` esiste
+
+Secondo sì dell'owner (2026-11-01). Finora nessun file importava `System`, quindi `TObject`, `TClass`, `Halt`,
+`ParamStr` non esistevano, e `.Free`, `.Create`, `.ClassName` su qualunque classe erano "Cannot find
+declaration" — probabilmente la segnalazione "classi e metodi delle unit che ho scritto" della 1.30.0, visto che
+le classi dell'utente risolvevano e i loro metodi ereditati da `TObject` no.
+
+### Le unit implicite
+
+`PascalImplicitUnits.namesFor` → `System` sempre, `ObjPas` in `objfpc`/`delphi` (il mode del progetto);
+`PascalImportedSymbols.usedUnitFiles` le appende **dopo** le unit esplicite, com'è l'ordine del compilatore,
+scartando il file stesso (in `system.pp` `System` non è implicita). Risolte dall'indice delle unit come una
+voce di `uses`: con `/usr/share/fpcsrc` configurato, `System` è `rtl/linux/system.pp` e `TObject` sta due
+include sotto, `sysunixh.inc` → `systemh.inc` → `objpash.inc` (`rtl/unix` e `rtl/inc` sono root). Senza sorgenti
+FPC non cambia nulla.
+
+### L'antenato implicito, su entrambe le vie
+
+Una classe senza clausola di eredità discende da `TObject`. Sulla via PSI (`inheritedMembers`) basta vedere
+`kind == CLASS` e nessuna base. Sulla via degli stub no: lo stub di un `typeDecl` non diceva se è una classe o
+un record, e dare `.Free` a un record sarebbe sbagliato. La regola 13 di CLAUDE.md ("il kind non è nello
+stub") riguarda la *classificazione degli antenati*, che richiede risoluzione; il kind del tipo stesso si legge
+dal suo corpo senza risolvere nulla (§11.5). Lo stub porta quindi un campo `kind` (class/object/interface/record/
+unknown): formato cambiato, `stubVersion` 14, un parametro in più nelle sette factory.
+
+Il primo tentativo cercava `TObject` con `PascalScopes.resolve(context, "TObject")` dal punto del riferimento:
+`StackOverflowError` in `PascalVisibilityAndWithTest`, perché dentro un `with` lo scope inietta i membri
+dell'espressione, che richiede i membri, che richiede `TObject`… `TObject` si prende invece dalla unit `System`
+stessa (`PascalImplicitUnits.implicitTObject`: dichiarazioni pubbliche della unit, `preferComplete` sulla
+forward `TObject = class;` di `objpash.inc`), e i suoi membri passano da `membersOf`, non dal corpo — che su uno
+stub non è caricato. Il secondo tentativo, con `namedTypeOf(...).body`, dava liste vuote esattamente per questo.
+
+### Le forme di `system.pp`
+
+Per leggere l'interface della unit: `string[N]` (la faccia 2 della coda lunga) e `AnsiString(CP_UTF8)` come
+suffissi di `simpleType`; `property cmdline: PChar read get_cmdline;` a livello di unit (`propertyDecl` fra le
+`declaration`, `PROPERTY` fra i `declarationStart`); le direttive fra parentesi quadre `[public, alias:'…'];`.
+Fixture compilata con fpc; `[internproc]` e `alias` nell'interface fpc li rifiuta, la grammatica li tollera.
+
+### Gate
+
+1049 test, 0 failures (RTL reale 6/6, compresi `O.Free`, `TMine.Create`, `M.ClassName` → `objpash.inc`);
+`verifyPlugin` `Compatible` su entrambe le build. Corpus (`PASCAL_CORPUS_DIR=/usr/share/fpcsrc`): **4 012 file puliti,
+52,8 %** (erano 3 907, 51,4 %), 29 743 error element, 9,73 per 1000 righe (erano 30 671 e 10,03): `string[N]`, le
+property globali e le direttive fra quadre sono forme comuni nei package. Pavimento a 0,52.

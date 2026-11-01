@@ -2,6 +2,7 @@ package com.activemind.intellij.pascal.stubs
 
 import com.activemind.intellij.pascal.psi.PascalTypes
 import com.activemind.intellij.pascal.psi.PascalUnitHeader
+import com.activemind.intellij.pascal.types.PascalTypeKind
 import com.activemind.intellij.pascal.types.PascalVisibility
 import com.intellij.psi.PsiElement
 import com.intellij.psi.stubs.StubBase
@@ -80,6 +81,14 @@ interface PascalDeclarationStub<T : PsiElement> : PascalNamedStub<T> {
      * layer exists to avoid, on the member-completion path of all things.
      */
     val helperTargetName: String?
+
+    /**
+     * What kind of type a `typeDecl` declares — class, object, interface, record — and UNKNOWN for an alias or
+     * for any other declaration. Read straight off the AST at stub time (no resolution, §11.5): it is what lets
+     * the stub path give a class without an ancestor clause the members of the implicit `TObject`, and not a
+     * record. `classType` itself is still not stubbed (CLAUDE.md 0-bis 13); this is one enum, not the clause.
+     */
+    val kind: PascalTypeKind
 }
 
 /**
@@ -97,6 +106,7 @@ abstract class PascalDeclarationStubBase<T : PsiElement>(
     override val ancestorNames: List<String> = emptyList(),
     override val declaresBody: Boolean = false,
     override val helperTargetName: String? = null,
+    override val kind: PascalTypeKind = PascalTypeKind.UNKNOWN,
 ) : StubBase<T>(parent, elementType), PascalDeclarationStub<T>
 
 class PascalTypeDeclStubImpl(
@@ -107,8 +117,9 @@ class PascalTypeDeclStubImpl(
     ancestorNames: List<String> = emptyList(),
     declaresBody: Boolean = false,
     helperTargetName: String? = null,
+    kind: PascalTypeKind = PascalTypeKind.UNKNOWN,
 ) : PascalDeclarationStubBase<com.activemind.intellij.pascal.psi.PascalTypeDecl>(
-    parent, PascalTypes.TYPE_DECL, names, interfaceVisible, visibility, ancestorNames, declaresBody, helperTargetName,
+    parent, PascalTypes.TYPE_DECL, names, interfaceVisible, visibility, ancestorNames, declaresBody, helperTargetName, kind,
 )
 
 class PascalRoutineDeclStubImpl(
@@ -119,8 +130,9 @@ class PascalRoutineDeclStubImpl(
     ancestorNames: List<String> = emptyList(),
     declaresBody: Boolean = false,
     helperTargetName: String? = null,
+    kind: PascalTypeKind = PascalTypeKind.UNKNOWN,
 ) : PascalDeclarationStubBase<com.activemind.intellij.pascal.psi.PascalRoutineDecl>(
-    parent, PascalTypes.ROUTINE_DECL, names, interfaceVisible, visibility, ancestorNames, declaresBody, helperTargetName,
+    parent, PascalTypes.ROUTINE_DECL, names, interfaceVisible, visibility, ancestorNames, declaresBody, helperTargetName, kind,
 )
 
 class PascalConstDeclStubImpl(
@@ -131,8 +143,9 @@ class PascalConstDeclStubImpl(
     ancestorNames: List<String> = emptyList(),
     declaresBody: Boolean = false,
     helperTargetName: String? = null,
+    kind: PascalTypeKind = PascalTypeKind.UNKNOWN,
 ) : PascalDeclarationStubBase<com.activemind.intellij.pascal.psi.PascalConstDecl>(
-    parent, PascalTypes.CONST_DECL, names, interfaceVisible, visibility, ancestorNames, declaresBody, helperTargetName,
+    parent, PascalTypes.CONST_DECL, names, interfaceVisible, visibility, ancestorNames, declaresBody, helperTargetName, kind,
 )
 
 class PascalVarDeclStubImpl(
@@ -143,8 +156,9 @@ class PascalVarDeclStubImpl(
     ancestorNames: List<String> = emptyList(),
     declaresBody: Boolean = false,
     helperTargetName: String? = null,
+    kind: PascalTypeKind = PascalTypeKind.UNKNOWN,
 ) : PascalDeclarationStubBase<com.activemind.intellij.pascal.psi.PascalVarDecl>(
-    parent, PascalTypes.VAR_DECL, names, interfaceVisible, visibility, ancestorNames, declaresBody, helperTargetName,
+    parent, PascalTypes.VAR_DECL, names, interfaceVisible, visibility, ancestorNames, declaresBody, helperTargetName, kind,
 )
 
 /**
@@ -167,8 +181,9 @@ class PascalFieldDeclStubImpl(
     ancestorNames: List<String> = emptyList(),
     declaresBody: Boolean = false,
     helperTargetName: String? = null,
+    kind: PascalTypeKind = PascalTypeKind.UNKNOWN,
 ) : PascalDeclarationStubBase<com.activemind.intellij.pascal.psi.PascalFieldDecl>(
-    parent, PascalTypes.FIELD_DECL, names, interfaceVisible, visibility, ancestorNames, declaresBody, helperTargetName,
+    parent, PascalTypes.FIELD_DECL, names, interfaceVisible, visibility, ancestorNames, declaresBody, helperTargetName, kind,
 )
 
 class PascalPropertyDeclStubImpl(
@@ -179,8 +194,9 @@ class PascalPropertyDeclStubImpl(
     ancestorNames: List<String> = emptyList(),
     declaresBody: Boolean = false,
     helperTargetName: String? = null,
+    kind: PascalTypeKind = PascalTypeKind.UNKNOWN,
 ) : PascalDeclarationStubBase<com.activemind.intellij.pascal.psi.PascalPropertyDecl>(
-    parent, PascalTypes.PROPERTY_DECL, names, interfaceVisible, visibility, ancestorNames, declaresBody, helperTargetName,
+    parent, PascalTypes.PROPERTY_DECL, names, interfaceVisible, visibility, ancestorNames, declaresBody, helperTargetName, kind,
 )
 
 class PascalEnumMemberStubImpl(
@@ -191,6 +207,7 @@ class PascalEnumMemberStubImpl(
     ancestorNames: List<String> = emptyList(),
     declaresBody: Boolean = false,
     helperTargetName: String? = null,
+    kind: PascalTypeKind = PascalTypeKind.UNKNOWN,
 ) : PascalDeclarationStubBase<com.activemind.intellij.pascal.psi.PascalEnumMember>(
-    parent, PascalTypes.ENUM_MEMBER, names, interfaceVisible, visibility, ancestorNames, declaresBody, helperTargetName,
+    parent, PascalTypes.ENUM_MEMBER, names, interfaceVisible, visibility, ancestorNames, declaresBody, helperTargetName, kind,
 )

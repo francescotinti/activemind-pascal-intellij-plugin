@@ -46,6 +46,18 @@ class PascalRtlIntegrationTest : BasePlatformTestCase() {
                 myFixture.addFileToProject("rtl/${fragment.fileName}", readIgnoringEncoding(fragment))
             }
         }
+        // The System unit too, since 1.32.0: `rtl/linux/system.pp` over `rtl/unix`, `rtl/inc` and `rtl/objpas`.
+        myFixture.addFileToProject("rtl/system.pp", readIgnoringEncoding(real.resolve("rtl/linux/system.pp")))
+        myFixture.addFileToProject("rtl/objpas.pp", readIgnoringEncoding(real.resolve("rtl/objpas/objpas.pp")))
+        for (dir in listOf("rtl/inc", "rtl/unix", "rtl/linux", "rtl/objpas")) {
+            Files.list(real.resolve(dir)).use { entries ->
+                entries.filter { it.toString().endsWith(".inc") }.forEach { fragment ->
+                    if (myFixture.findFileInTempDir("rtl/${fragment.fileName}") == null) {
+                        myFixture.addFileToProject("rtl/${fragment.fileName}", readIgnoringEncoding(fragment))
+                    }
+                }
+            }
+        }
         available = true
     }
 
@@ -200,5 +212,25 @@ class PascalRtlIntegrationTest : BasePlatformTestCase() {
             mapOf("Exception;" to "sysutilh.inc", "TStringList;" to "classesh.inc", "TFileStream;" to "classesh.inc", "Add('x')" to "classesh.inc"),
             results,
         )
+    }
+
+    /**
+     * The implicit `System` unit (1.32.0): `TObject` lives in `rtl/inc/objpash.inc`, two includes below
+     * `rtl/linux/system.pp` (`sysunixh.inc` → `systemh.inc` → `objpash.inc`), and nobody writes `uses System`.
+     * `O.Free`, `.ClassName` and the `Create` every class inherits must resolve there without a `uses` clause.
+     */
+    fun testTObjectComesFromTheImplicitSystemUnit() {
+        if (!available) return
+
+        val text = "program Main5;\ntype\n  TMine = class\n  end;\nvar\n  O: TObject;\n  M: TMine;\nbegin\n  O.Free;\n  M := TMine.Create;\n  WriteLn(M.ClassName);\nend."
+        myFixture.configureByText("Main5.pas", text)
+        val file = myFixture.file
+        fun fileOf(marker: String, skip: Int): String {
+            val reference = file.findReferenceAt(text.indexOf(marker) + skip) ?: return "no reference at '$marker'"
+            val targets = (reference as? PsiPolyVariantReference)?.multiResolve(false)?.mapNotNull { it.element } ?: listOfNotNull(reference.resolve())
+            return targets.map { it.containingFile.name }.toSet().joinToString("+").ifEmpty { "unresolved" }
+        }
+        val results = mapOf("O.Free" to fileOf("O.Free", 3), "TMine.Create" to fileOf("TMine.Create", 7), "M.ClassName" to fileOf("M.ClassName", 3), "TObject" to fileOf("TObject;", 1))
+        assertEquals(results.toString(), mapOf("O.Free" to "objpash.inc", "TMine.Create" to "objpash.inc", "M.ClassName" to "objpash.inc", "TObject" to "objpash.inc"), results)
     }
 }

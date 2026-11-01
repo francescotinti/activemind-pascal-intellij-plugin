@@ -7,15 +7,14 @@ What a 2.0 would need, why, and what it would cost. Written 2026-07-28; last rev
 state was reached and what remains unproven. This file is the only forward-looking document, and it is
 opinionated on purpose: a list of everything possible would help nobody choose.
 
-## Where 1.31.0 stands
+## Where 1.32.0 stands
 
-- 1044 tests green; Plugin Verifier reports `Compatible` against both `262.8665.337` (the compile target)
+- 1049 tests green; Plugin Verifier reports `Compatible` against both `262.8665.337` (the compile target)
   and `262.11879.100` (2026.2.4), with no deprecated, experimental or internal API.
-- Corpus: **51.4 % of Free Pascal's own 7 595 source files parse with zero error elements** (3 907 files),
-  at **10.03 error elements per 1000 lines** (30 671 elements) over 3.06 M lines, zero exceptions, zero files
-  abandoned. Measured at 1.31.0 (`PASCAL_CORPUS_DIR=/usr/share/fpcsrc`). The density doubled from 1.30.0
-  (5.69) while 294 more files became clean: out-of-scope files are now read declaration by declaration instead
-  of being abandoned in one error element (`docs/HISTORY.md`, 1.31.0). The clean share is the metric.
+- Corpus: **52.8 % of Free Pascal's own 7 595 source files parse with zero error elements** (4 012 files),
+  at **9.73 error elements per 1000 lines** (29 743 elements) over 3.06 M lines, zero exceptions, zero files
+  abandoned. Measured at 1.32.0 (`PASCAL_CORPUS_DIR=/usr/share/fpcsrc`); the per-release trail is in
+  `docs/HISTORY.md`. The clean share is the metric; the density counts how much of the rest is looked at.
 - Editing, navigation, completion (including the standard library), refactoring, inspections, FPC build
   and run, and read-only Lazarus import all work. There is no debugger.
 
@@ -110,7 +109,7 @@ includer→define index); `PascalIncludeIndex` still records an `{$I}` in a dead
 follow it); and the inspections that reason about absence still stand down on any file with a directive —
 relaxing that guard is the visible payoff, and a release of its own.
 
-**The parser's long tail.** 51.4 % clean is honest but not a 2.0 number. Much of the remainder is out of
+**The parser's long tail.** 52.8 % clean is honest but not a 2.0 number. Much of the remainder is out of
 scope by specification — Objective-C bridge bindings, Amiga/MorphOS platform code, generated ARM register
 maps — but not all of it. Target above 70 % by attacking the generic clusters and leaving the exotic ones
 documented. The method that works, shown by 1.29.0: find a cluster with a face — hint directives on record
@@ -129,8 +128,7 @@ the previous grammar with one-line fixtures — in this order:
 1. **string-literal juxtaposition**: `'a'#13#10'b'` and even `#13#10` are two tokens the expression grammar
    does not join (one error element per `#NN` after the first). Ubiquitous in real code; `keyboard.pp` alone
    has 298 rows of it;
-2. **`string[N]`**: the short-string type with a length — `S: string[8];` as a var, a field or a typed
-   constant — is not a `typeRef`. The record it sits in survives since 1.29.0, the field does not;
+2. ~~**`string[N]`**~~ — done in 1.32.0, with the codepage string `AnsiString(CP)`;
 3. ~~**variant records**~~ — done in 1.30.0, together with `class of`, `type T`, interface GUIDs and nested
    `type`/`const` sections, the five forms the `SysUtils` and `Classes` headers open with.
 4. **a calling convention after a procedural type**: `TProc = procedure(Buf: PChar); cdecl;` — the directive
@@ -198,7 +196,8 @@ own analysis and its own safety net. All of them have shipped, between 1.12.0 an
   order and "used elsewhere", no control flow;
 - ~~**Override Methods**~~ — shipped in 1.17.0: the ancestor chain is walked nearest-first, a method is
   keyed by name and arity, and `TObject`'s virtuals come from a built-in table because `System` never
-  resolves;
+  resolved — it does since 1.32.0 (`PascalImplicitUnits`); replacing the table with the real `TObject` is a
+  small follow-up, as is rooting the type hierarchy (`Ctrl+H`) at `TObject`;
 - ~~**Generate accessors**~~ — shipped in 1.12.0, extended through 1.16.0; see below.
 
 **Formatter wrapping and alignment** belongs here too: exposing options is cheap, deciding where to break
