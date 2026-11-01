@@ -54,6 +54,10 @@
                 change their type or passing mode; both halves of the routine, every call across the
                 project and &mdash; on request &mdash; the overrides in descendant classes are rewritten,
                 with a usage preview and a conflicts dialog before anything changes.</li>
+            <li>Extract Routine (<code>Ctrl+Alt+M</code>): selected statements, or an expression, become
+                a routine &mdash; a private method when taken from a method &mdash; with the parameters
+                decided from how the selection reads and writes each variable: by value, <code>var</code>,
+                or a local of the new routine.</li>
             <li>Cross-unit lookups are served from stub indices, so opening a declaration does not parse
                 the unit that holds it.</li>
             <li>Six inspections with quick fixes: unresolved reference, duplicate and unused
@@ -80,8 +84,7 @@
 
         <h3>Not yet</h3>
         <p>
-            No debugger, and Extract Routine is not implemented. Delphi's own toolchain and the visual
-            form designers are out of scope.
+            No debugger. Delphi's own toolchain and the visual form designers are out of scope.
         </p>
     ]]></description>
 

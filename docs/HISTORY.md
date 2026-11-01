@@ -3109,3 +3109,49 @@ tipo risultato e procedure↔function (mostrato read-only), operatori (rifiutati
 (è Rename).
 
 Gate: 918 test, 0 failures; `verifyPlugin` `Compatible` su entrambe le build.
+
+## 1.24.0 — Extract Routine: il data-flow è l'ordine di valutazione, non quello del testo
+
+L'ultimo dei refactoring "pesanti" di §14.4 con un handler proprio: la piattaforma non ha nulla di
+language-neutral dietro Ctrl+Alt+M. Verificato sui jar della 2026.2: `ExtractMethodHandler` e
+`ExtractMethodProcessor` stanno in `intellij.java.impl.refactorings.jar`; nel platform ci sono solo i
+duplicate finder (`ExtractMethodHelper`), un `ExtractMethodSettings` e la base del dialogo. `ExtractMethodAction`
+chiama `RefactoringSupportProvider.getExtractMethodHandler()`: il nostro `RefactoringActionHandler` è
+l'intera funzione.
+
+### Due passi perché il nome arriva in mezzo
+
+`analyze(file, range)` decide tutto ciò che il codice da solo permette — statement interi di una sola
+lista o una espressione (`PascalSelections`, condiviso con Introduce Variable), il contenitore, i rifiuti,
+il ruolo di ogni variabile, i tipi — e `plan(analysis, name)` prende il nome dal dialogo, lo controlla
+contro ciò che è già in scope e produce gli edit. Il dialogo valida in `doValidate` chiamando lo stesso
+`plan`: una sola regola per il nome.
+
+### Cosa hanno insegnato i test rossi
+
+- **L'ordine delle occorrenze è quello di valutazione.** `Total := Total + I` ha la scrittura di `Total`
+  per prima nel testo, e la prima versione la classificava WRITE-first → locale della nuova routine,
+  perdendo il valore in ingresso. La scrittura di un assegnamento ordina alla **fine** dello statement;
+  `X[i] := …` legge `X` prima di scriverlo; un argomento passato a un parametro `var` — o a `Inc`,
+  `SetLength`, `Val` — è una lettura seguita da una scrittura, perché il chiamato può fare entrambe.
+- **Le globali di un `program` non sono parametri.** La nuova routine va prima del `begin` principale e
+  vede le variabili del programma come le vedeva il blocco: il test che si aspettava `Show(N: Integer)`
+  era sbagliato, `Show;` è giusto. Il criterio è "dichiarata dentro il contenitore": per una routine i
+  suoi parametri e locali, per un programma niente.
+- **`string` è un tipo nominabile**, ma `simpleType ::= qualifiedName | STRING | FILE` non ha un
+  `qualifiedName` per esso: il controllo "si può scrivere in una lista parametri" guarda i figli del
+  `typeRef` — nome qualificato o token `STRING`, `specializedType`, `array of` dinamico — e rifiuta
+  record/enum/set inline, array statici e puntatori, che FPC non accetta come tipo di parametro.
+- **`A, B: Integer`** è un solo `varDecl` di nome `A`: il controllo "usata dopo la selezione" confrontava
+  con il primo nome e dichiarava `Total` inutilizzata. Ogni confronto passa per la chiave del nome che
+  compare nella selezione, mai per `name`.
+
+### Il perimetro conservativo
+
+Niente control flow: solo ordine di occorrenza e "usata altrove", con un ciclo che racchiude la
+selezione a contare ogni uso esterno come successivo. Un `var` dove bastava un valore non costa nulla; il
+contrario perde una scrittura. Rifiutati, con il motivo: statement parziale, `Exit`/`Halt`, `Break`/
+`Continue` con il ciclo fuori dalla selezione, `goto`/label, `Result` in una function, `inherited`,
+selezione dentro `with`, routine annidata, tipo non nominabile, espressione di tipo sconosciuto.
+
+Gate: 939 test, 0 failures; `verifyPlugin` `Compatible` su entrambe le build.

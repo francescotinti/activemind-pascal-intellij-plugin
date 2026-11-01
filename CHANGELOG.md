@@ -7,6 +7,23 @@ All notable, user-visible changes to the Object Pascal plugin. Format based on
 Engineering detail — decisions, verified facts and things deliberately left out — lives in
 `docs/HISTORY.md`. This file records only what a user of the plugin would notice.
 
+## [1.24.0] — 2026-11-01
+
+### Added
+- **Extract Routine.** *Refactor | Extract | Routine…* (`Ctrl+Alt+M`) on selected statements of one
+  block, or on one expression. The selection becomes a routine placed right before the one it came from
+  — or a `private` method of the class, declared in the class body and defined after the class's last
+  method, when taken from a method; a program's main block gets the routine before `begin`. Parameters
+  come from how the selection uses each local or parameter of the enclosing routine: read only, by
+  value; written and still needed afterwards, `var`; written before it is read and never needed again, a
+  local of the new routine. An argument passed to a `var` parameter, a `for` control variable and the
+  builtins that write their argument (`Inc`, `SetLength`, `Val`, …) count as writes. An expression
+  becomes a function whose result type is the expression's. The selection is replaced by the call.
+  Refused, with the reason shown, when the result would not mean the same: a partial statement, `Exit`
+  or `Halt`, a `Break`/`Continue` whose loop stays behind, `goto`, `Result` in a function, `inherited`,
+  a selection inside `with`, a nested routine, a variable whose type cannot be written in a parameter
+  list, an expression whose type is not known, or a name already in scope.
+
 ## [1.23.0] — 2026-11-01
 
 ### Added

@@ -31,8 +31,12 @@ heading is copied or removed and its body stays — refusing when the move would
 break another unit. Change Signature (`Ctrl+F6`) adds, removes, reorders and renames parameters or changes
 their type and passing mode, rewriting both halves of the routine, every call in the project and, when
 asked, the overrides in descendant classes — `inherited` calls included — with a usage preview and a
-conflicts dialog first. Cross-unit lookups are served from stub indices, so opening a declaration does not
-parse the unit that holds it.
+conflicts dialog first. Extract Routine (`Ctrl+Alt+M`) turns selected statements, or one expression, into a
+routine of their own — a private method when taken from a method — and decides the parameters from how
+the selection reads and writes each variable: by value, `var`, or a local of the new routine; it refuses
+rather than guess when an `Exit`, a `Break` whose loop stays behind, `Result`, `inherited` or an unnameable
+type would make the result compile into something else. Cross-unit lookups are served from stub indices,
+so opening a declaration does not parse the unit that holds it.
 
 **Editing.** Completion (keywords, compiler builtins, locals, imported symbols, members after `.`,
 ranked by expected type) showing each routine's parameters and result, and offering names from the

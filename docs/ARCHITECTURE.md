@@ -132,6 +132,10 @@ concern. Two patterns recur:
   each edit computing its text from the document as it is when its turn comes, applied bottom-up inside
   the processor's own command. That is what lets a call nested in another call's argument, or an argument
   a parameter rename touched, come out right with no ordering rules.
+  `PascalExtractRoutine` (1.24.0) is the two-step planner: `analyze` reads the code alone — selection,
+  container, the role of every variable from `PascalDataFlow` — and `plan` takes the name the dialog asked
+  for; the data flow is occurrence order and "used elsewhere", not control flow, conservative by
+  construction (a `var` where a value would do costs nothing; the reverse drops a write).
 - **Deletion goes through the element.** The platform deletes with `PsiElement.delete()`, so a named
   declaration decides what leaves the tree with it (`psi/impl/PascalDeletion`): its wrapper, or its whole
   section when it was the last entry. Safe Delete and Move declaration both rely on that one answer.

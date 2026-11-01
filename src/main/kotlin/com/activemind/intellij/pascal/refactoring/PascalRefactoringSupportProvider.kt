@@ -13,6 +13,9 @@ class PascalRefactoringSupportProvider : RefactoringSupportProvider() {
     /** Rename is already supported through the named-element PSI, so it needs no extra opt-in here. */
     override fun isMemberInplaceRenameAvailable(element: PsiElement, context: PsiElement?): Boolean = true
 
+    /** Extract Routine (Ctrl+Alt+M): the platform's action dispatches here; everything behind it is ours. */
+    override fun getExtractMethodHandler(): RefactoringActionHandler = PascalExtractRoutineHandler()
+
     /** Change Signature (Ctrl+F6): the handler is the platform's interface, the dialog and processor are ours. */
     override fun getChangeSignatureHandler(): ChangeSignatureHandler = PascalChangeSignatureHandler()
 
