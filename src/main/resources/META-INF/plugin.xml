@@ -380,6 +380,9 @@
 
         <psiDocumentationTargetProvider
             implementation="com.activemind.intellij.pascal.documentation.PascalDocumentationTargetProvider"/>
+        <!-- Builtins have no PSI element to document; this provider answers by offset (1.33.0). -->
+        <platform.backend.documentation.targetProvider
+            implementation="com.activemind.intellij.pascal.documentation.PascalBuiltinDocumentationTargetProvider"/>
 
         <codeInsight.lineMarkerProvider
             language="Object Pascal"

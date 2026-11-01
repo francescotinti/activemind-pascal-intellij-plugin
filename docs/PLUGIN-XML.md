@@ -103,6 +103,12 @@ Le extension esatte per references spesso nascono direttamente da `PsiReference`
 
 Per Quick Documentation usare l'extension/API moderna indicata dalla Documentation Target API 2026.2. Non registrare il vecchio `documentationProvider` senza prima verificarne lo stato.
 
+Due registrazioni (1.33.0): `psiDocumentationTargetProvider` per le dichiarazioni (`PascalDocumentationTargetProvider`,
+riceve l'elemento risolto) e `platform.backend.documentation.targetProvider` per i builtin
+(`PascalBuiltinDocumentationTargetProvider`, riceve file e offset: `WriteLn` non ha un elemento da risolvere).
+L'interfaccia `DocumentationTargetProvider` è pubblica (`@OverrideOnly` a livello di classe); solo il campo
+`EP_NAME` è `@Internal` e non va usato — si registra dal descriptor (`docs/VERIFICATION.md` §4).
+
 ## A.5 Milestone 8
 
 ```xml

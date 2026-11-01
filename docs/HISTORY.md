@@ -3729,3 +3729,23 @@ Fixture compilata con fpc; `[internproc]` e `alias` nell'interface fpc li rifiut
 `verifyPlugin` `Compatible` su entrambe le build. Corpus (`PASCAL_CORPUS_DIR=/usr/share/fpcsrc`): **4 012 file puliti,
 52,8 %** (erano 3 907, 51,4 %), 29 743 error element, 9,73 per 1000 righe (erano 30 671 e 10,03): `string[N]`, le
 property globali e le direttive fra quadre sono forme comuni nei package. Pavimento a 0,52.
+
+## 1.33.0 — Quick Documentation sui builtin
+
+Terzo sì dell'owner. `WriteLn`, `Length`, `Inc`, `Exit`, `Integer`, `MaxInt`: nessuna dichiarazione da nessuna
+parte, `Ctrl+B` non può andare, e la risposta giusta è `Ctrl+Q`. Il provider PSI esistente riceve l'elemento
+risolto e per un builtin non ne ha; `PascalBuiltinDocumentationTargetProvider` implementa invece
+`DocumentationTargetProvider`, che riceve file e offset: identificatore sotto il caret, nome in `PascalBuiltins`,
+riferimento che **non** risolve → un `DocumentationTarget` con il testo di `PascalBuiltinDocumentation`. La
+condizione "non risolve" è quella che conta: con i sorgenti FPC configurati `Abs`, `Pi`, `TObject` sono
+dichiarazioni vere (dalla 1.32.0) e vince il loro testo. API verificata con `javap` a livello di classe
+(`@OverrideOnly`; `@Internal` solo su `EP_NAME`, che non si usa) e registrata dal descriptor.
+
+Il testo: firma, descrizione e un rigo "dichiarato dal compilatore, senza una unit", per ogni voce di
+`PascalBuiltins` (tipi, routine, costanti, `Result`/`Self`), secondo il manuale di riferimento FPC per
+`objfpc`; `testEveryBuiltinIsDocumented` tiene allineate le due tabelle. Nessun FPC eseguito, nessuna rete.
+
+### Gate
+
+1052 test, 0 failures; `verifyPlugin` `Compatible` su entrambe le build. Non eseguito: `corpusTest`
+(nessuna modifica al parser).

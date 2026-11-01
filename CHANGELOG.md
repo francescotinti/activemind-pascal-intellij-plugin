@@ -7,6 +7,15 @@ All notable, user-visible changes to the Object Pascal plugin. Format based on
 Engineering detail — decisions, verified facts and things deliberately left out — lives in
 `docs/HISTORY.md`. This file records only what a user of the plugin would notice.
 
+## [1.33.0] — 2026-11-01
+
+### Added
+- **Quick Documentation for the compiler builtins.** `Ctrl+Q` on `WriteLn`, `Length`, `SetLength`, `Inc`,
+  `Exit`, `High`, `Integer`, `Pointer`, `MaxInt` and the rest of the names the compiler provides without a
+  declaration shows the signature, a description and the reason `Ctrl+B` has nowhere to go. Shown only when the
+  name does not resolve: with the FPC sources configured, `Abs`, `Pi` or `TObject` are real declarations and
+  their own documentation wins.
+
 ## [1.32.0] — 2026-11-01
 
 ### Added

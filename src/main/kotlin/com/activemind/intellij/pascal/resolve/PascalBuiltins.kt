@@ -93,6 +93,9 @@ object PascalBuiltins {
      */
     fun presentableNames(): List<String> = ALL.map { PRESENTATION[it] ?: it }.sorted()
 
+    /** The spelling a builtin is shown with (`WriteLn` for `writeln`); the key itself when none is recorded. */
+    fun presentable(name: String): String = PRESENTATION[name.toPascalKey()] ?: name
+
     private val PRESENTATION: Map<String, String> = mapOf(
         "writeln" to "WriteLn", "readln" to "ReadLn", "setlength" to "SetLength",
         "sizeof" to "SizeOf", "upcase" to "UpCase", "lowercase" to "LowerCase",

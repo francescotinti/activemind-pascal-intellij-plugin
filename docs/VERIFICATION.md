@@ -82,7 +82,12 @@ valid properties. The actual legacy ones are `targetOutputDir` (lexer) and `targ
   `simple_language_plugin` sample.
 - Quick Documentation: `DocumentationTargetProvider` is the current API (since 2023.1); the old
   `com.intellij.lang.documentation.DocumentationProvider` is deprecated. Spec §13.4 already
-  chooses the new one.
+  chooses the new one. Re-checked with `javap -v -p` on `262.8665.337` for 1.33.0: both
+  `PsiDocumentationTargetProvider` and the offset-based `DocumentationTargetProvider` carry
+  `@ApiStatus.OverrideOnly` at class level and **`@ApiStatus.Internal` only on their `EP_NAME` field**
+  (`RuntimeInvisibleAnnotations` of the field, not of the class). Implementing them and registering through
+  `plugin.xml` (`platform.backend.documentation.targetProvider`, declared in `LangExtensionPoints.xml`) uses
+  no internal member; `verifyPlugin` agrees.
 - Kotlin UI DSL **v2** (`com.intellij.ui.dsl.builder`) is current; v1 (`com.intellij.ui.layout.*`)
   is an **error since 2025.1** and **fully removed in 2026.3**. Never touch `com.intellij.ui.layout`.
 - `<depends>com.intellij.modules.platform</depends>` remains the correct minimal dependency.
