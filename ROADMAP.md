@@ -1,15 +1,15 @@
 # Roadmap
 
-What a 2.0 would need, why, and what it would cost. Written 2026-07-28; last revised 2026-11-01 (1.27.0), with
+What a 2.0 would need, why, and what it would cost. Written 2026-07-28; last revised 2026-11-01 (1.28.0), with
 1.25.0 shipped.
 
 `CHANGELOG.md` records what a user would notice in each release; `docs/HISTORY.md` records how the current
 state was reached and what remains unproven. This file is the only forward-looking document, and it is
 opinionated on purpose: a list of everything possible would help nobody choose.
 
-## Where 1.27.0 stands
+## Where 1.28.0 stands
 
-- 1004 tests green; Plugin Verifier reports `Compatible` against both `262.8665.337` (the compile target)
+- 1015 tests green; Plugin Verifier reports `Compatible` against both `262.8665.337` (the compile target)
   and `262.11879.100` (2026.2.4), with no deprecated, experimental or internal API.
 - Corpus: **43.5 % of Free Pascal's own 7 595 source files parse with zero error elements**, at a density
   of **6.2 error elements per 1000 lines** over 3.06 M lines, with zero exceptions and zero files
@@ -65,10 +65,14 @@ Since 1.10.3, in ten releases over two days of work (2026-07-28 and 2026-10-31/1
 - **1.27.0** — the configuration: the compiler's predefined symbols per target/CPU/mode, read from `fpc -va`
   and checked against it by a differential test; target and defines in Settings; a modification tracker
   every cache of inactive ranges depends on; strict reading for project units, lenient for library files
-  and fragments. The indices are still untouched: that is the third release.
+  and fragments.
+- **1.28.0** — the indices honour the configuration: a declaration in a provably dead branch gets no stub
+  (`shouldCreateStub` on the factories, the one predicate the index and the AST spine share), the same
+  predicate hides it from same-file resolution, and a configuration change reindexes every Pascal file
+  synchronously and reparses the open ones. `stubVersion` 10. The correctness debt below is settled.
 
-The parser and the debugger are where they were. Conditional compilation in the indices is two thirds
-done: evaluator (1.26.0) and configuration (1.27.0) are in; the stub builder follows.
+The parser and the debugger are where they were; layer B gained the configuration dependency it was
+always meant to have.
 
 ## The headline of a 2.0: the debugger
 
@@ -91,17 +95,19 @@ This is the largest item here. On its own it justifies the major version.
 
 ## The correctness debt to settle in the same cycle
 
-**Conditional compilation lies to the indices.** Inactive branches are greyed out in the editor, but the
-stubs index *both* branches: a symbol that exists only under `{$IFDEF WINDOWS}` still resolves when
-building for Linux. On real code — and the RTL is full of it — the symbol table asserts things that are
-false. This is the one place where the plugin can make a user *wrong* rather than merely unhelped, and
-`CLAUDE.md` §34 names it as a top risk. Fixing it means teaching the stub builder about the project's
-active defines, and versioning the indices on that configuration. **In progress, three releases:** 1.26.0
-shipped the evaluator (three-valued, on the lexer, `{$IF}` included); 1.27.0 the configuration — the
-compiler's predefined symbols from `fpc -va`, target and defines in Settings, a change tracker; next is
-the stub builder, which will skip declarations in provably dead branches and reindex on a configuration
-change. Two semantics, decided 2026-11-01: in a project unit an unmentioned symbol is undefined, as for
-`fpc`; in a library file or an include fragment it is unknown and both branches stay.
+~~**Conditional compilation lies to the indices.**~~ **Settled in 1.26.0–1.28.0.** Inactive branches
+used to be greyed out in the editor while the stubs indexed *both* branches, so a symbol that exists only
+under `{$IFDEF WINDOWS}` resolved when building for Linux — the one place where the plugin could make a
+user *wrong* rather than merely unhelped. Now the evaluator is three-valued and runs on the lexer with
+`{$IF}` (1.26.0), the configuration carries the compiler's predefined symbols read from `fpc -va` plus the
+target and defines set in Settings (1.27.0), and a declaration in a provably dead branch gets no stub,
+while a configuration change reindexes every Pascal file (1.28.0). Two semantics, decided 2026-11-01: in a
+project unit an unmentioned symbol is undefined, as for `fpc`; in a library file or an include fragment it
+is unknown and both branches stay. **What remains**, small: an include fragment does not see the defines of
+the file that includes it (lenient reading makes that harmless, composing them would need an
+includer→define index); `PascalIncludeIndex` still records an `{$I}` in a dead branch (the resolver does not
+follow it); and the inspections that reason about absence still stand down on any file with a directive —
+relaxing that guard is the visible payoff, and a release of its own.
 
 **The parser's long tail.** 43.5 % clean is honest but not a 2.0 number. Much of the remainder is out of
 scope by specification — Objective-C bridge bindings, Amiga/MorphOS platform code, generated ARM register
@@ -200,7 +206,7 @@ a line is not.
 ## Suggested order
 
 1. Debugger — Linux/GDB, breakpoints through locals.
-2. Conditional compilation in the indices — the correctness debt, in the same cycle.
+2. ~~Conditional compilation in the indices~~ — done in 1.26.0–1.28.0; what is left of it is listed above.
 3. ~~Optimize Imports, live templates, Code Style page~~ — done in 1.10.0.
 4. Everything else, in a 2.1.
 

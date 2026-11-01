@@ -3348,3 +3348,61 @@ Gate: 1004 test, 0 failures; `verifyPlugin` `Compatible` su entrambe le build; `
 for removal", e al secondo giro lo era anche l'overload a `Customizer`. Niente renderer: la voce "host" è un item
 della combo con il suo testo (`Host (linux)`) e il binding la traduce in stringa vuota. È il motivo per cui il
 verifier gira prima di ogni release e non dopo.
+
+## 1.28.0 — Gli indici onorano la configurazione: il verdetto sta in `shouldCreateStub`, non nel builder
+
+Terza e ultima release del debito di correttezza. Il piano diceva: `PascalStubBuilder` ridefinisce
+`skipChildProcessingWhenBuildingStubs(parent, node)` e salta i nodi dentro un range inattivo. Fatto così, i test
+degli indici passavano e **i primi caricamenti di un albero fallivano**: `Stub count (4) doesn't match stubbed
+node length (6)`. L'errore di CLAUDE.md 0-bis 2, con una causa nuova.
+
+### La spine non passa dal builder
+
+La piattaforma confronta lo stub tree letto dall'indice con la *spine stubbata* dell'AST — l'elenco dei nodi
+il cui tipo ha una factory di stub — e la spine la calcola `FileElement`, non il builder: per ogni nodo di tipo
+stubbato chiede alla factory `shouldCreateStub(node)` (verificato nel bytecode: i chiamanti sono
+`DefaultStubBuilder$StubBuildingWalkingVisitor`, `FileElement$1`, `StubElementUtil`). Un builder che salta da
+solo produce un albero di 4 stub per una spine di 6 nodi. Il verdetto è quindi in
+`PascalDeclarationStubFactory.shouldCreateStub` — `!PascalInactiveRanges.isInactive(node.psi)` — lo stesso
+predicato per l'indice e per la spine; `skipChildProcessingWhenBuildingStubs` resta come **potatura** di un
+sottoalbero morto intero (un `classType` spento non viene nemmeno visitato), consistente perché ogni nodo
+stubbato dentro un range morto fallisce anche `shouldCreateStub`. È la regola 14 di 0-bis.
+
+### La copia dell'indexer
+
+Lo stub builder riceve un `PsiFile` usa e getta, costruito da `PsiFileFactory.createFileFromText(…, original)`
+su una `LightVirtualFile` il cui `originalFile` è il file vero. `PascalDefinesSettings.configurationFor(PsiFile)`
+risale a quello per decidere se il file sta sotto le root della RTL; senza, ogni file di libreria sarebbe stato
+letto strict e la `System` avrebbe perso le dichiarazioni dietro i suoi simboli interni. Un test costruisce la
+copia esattamente come fa l'indexer e verifica che resti lenient.
+
+### Un cambio di configurazione, nell'ordine giusto
+
+`configurationChanged()` fa, nell'ordine: tracker; `requestReindex` su ogni file Pascal enumerato da
+`FileTypeIndex.processFiles` (un indice, non una scansione) in una `ReadAction.computeBlocking` — le
+`ReadAction.run/compute` sono deprecate in 2026.2, `runBlocking`/`computeBlocking` no; il verifier ha poi
+respinto `FileBasedIndex.ensureUpToDate` come `@Internal`, e non serve: la prima query reindicizza da sola;
+`FileContentUtilCore.reparseFiles` sugli stessi file, perché gli alberi in memoria erano
+legati ai vecchi stub e il test con il file già caricato restituiva ancora la heading del ramo vecchio finché
+non li si riparsifica; `dropPsiCaches`; riavvio del daemon. In dumb mode `requestRebuild(StubUpdatingIndex.
+INDEX_ID)`. I `PsiFile` tenuti in mano prima del cambio diventano invalidi ("different providers"): è il
+comportamento voluto, e il test li rilegge da `PsiManager.findFile`.
+
+### Nel file corrente
+
+Lo stesso predicato nei quattro punti dove la PSI enumera dichiarazioni: `PascalScopes.declarationsDirectlyIn`,
+`PascalMembers.declaredMembersOf` (così il percorso PSI e `membersFromStub` concordano, pinnato da un test che
+carica l'AST e riconfronta), `PascalImportedSymbols.publicDeclarationsOf` (con il tracker fra le dipendenze delle
+tre cache), `PascalIncludes.includeDirectivesIn` (un `{$I}` spento non si segue; il `PascalIncludeIndex`, senza
+progetto, registra ancora l'arco: pinnato).
+
+### Cosa resta, e dove
+
+I define dell'includer non entrano nel frammento (lenient lo rende innocuo); la guard delle inspection
+sull'assenza resta com'era, e allentarla è la ricompensa visibile di queste tre release — una voce a sé in
+ROADMAP. `stubVersion` 10: nessuna modifica a grammatica o formato, ma cambia *quali* nodi hanno uno stub
+(la regola della versione 8), quindi la prima apertura reindicizza.
+
+Gate: 1015 test, 0 failures; `verifyPlugin` `Compatible` su entrambe le build. Non eseguiti: `corpusTest`
+(nessuna modifica al parser), la prova manuale in `runIde` sul progetto dell'utente con `uses SysUtils, Classes`
+— la prova vera della lettura lenient sulla RTL, che una fixture light non può fare.

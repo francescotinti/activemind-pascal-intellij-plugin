@@ -1,6 +1,9 @@
 package com.activemind.intellij.pascal.resolve
 
+import com.activemind.intellij.pascal.directives.PascalConditionalBranches
+import com.activemind.intellij.pascal.directives.PascalInactiveRanges
 import com.activemind.intellij.pascal.index.PascalIncludeIndex
+import com.intellij.openapi.util.TextRange
 import com.activemind.intellij.pascal.psi.PascalFile
 import com.activemind.intellij.pascal.psi.PascalTypes
 import com.activemind.intellij.pascal.psi.PascalUnitHeader
@@ -57,11 +60,19 @@ object PascalIncludes {
         return includeDirectivesIn(file).mapNotNull { name -> resolve(file, name, directory) }
     }
 
-    private fun includeDirectivesIn(file: PsiFile): List<String> =
-        PsiTreeUtil.findChildrenOfType(file, PsiElement::class.java)
-            .filter { it.node?.elementType == PascalTypes.COMPILER_DIRECTIVE }
-            .mapNotNull { PascalIncludeIndex.includedNameIn(it.text) }
+    /**
+     * The include directives of [file] that are live under the configuration: an `{$I}` inside a dead
+     * branch pulls nothing in (§20.4). Found by lexing the text, like the evaluator itself; the include
+     * *index*, which has no project, keeps recording both branches — a harmless over-approximation of the
+     * edges, pinned by a test.
+     */
+    private fun includeDirectivesIn(file: PsiFile): List<String> {
+        val inactive = PascalInactiveRanges.of(file)
+        return PascalConditionalBranches.directivesIn(file.viewProvider.contents)
+            .filterNot { PascalInactiveRanges.covers(inactive, TextRange(it.startOffset, it.endOffset)) }
+            .mapNotNull { PascalIncludeIndex.includedNameOf(it.directive) }
             .distinct()
+    }
 
     /**
      * Finds the file an include names.

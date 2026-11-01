@@ -13,6 +13,7 @@ import com.activemind.intellij.pascal.psi.PascalTypes
 import com.activemind.intellij.pascal.psi.PascalVarDecl
 import com.activemind.intellij.pascal.psi.PascalWithStatement
 import com.activemind.intellij.pascal.util.toPascalKey
+import com.activemind.intellij.pascal.directives.PascalInactiveRanges
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.util.PsiTreeUtil
@@ -94,6 +95,10 @@ object PascalScopes {
         val found = mutableListOf<PascalNamedElement>()
 
         scope.children.forEach { child ->
+            // A declaration in a conditional branch the configuration proves dead does not exist, in the
+            // file any more than in the indices (§20.4). Checked here, where the PSI path enumerates, so
+            // the walk and the stubs answer the same.
+            if (PascalInactiveRanges.isInactive(child)) return@forEach
             when (child) {
                 is PascalConstDecl, is PascalTypeDecl, is PascalRoutineDecl,
                 is PascalPropertyDecl, is PascalEnumMember, is PascalParameter,

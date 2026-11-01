@@ -17,6 +17,14 @@ For a bare name at some position, in order — the first hit wins:
 | 4. Interface-visible declarations of the units in `uses` | `resolve/PascalImportedSymbols.kt` → stub indices | keyed lookup, not a scan |
 | 5. Compiler builtins | `resolve/PascalBuiltins.kt` | `WriteLn`, `Integer`, `Result`, … |
 
+**Dead branches do not exist (1.28.0).** Before any of the steps above, a declaration inside a conditional
+branch the project's configuration proves dead is invisible: the stub factories refuse it a stub
+(`shouldCreateStub`), so steps 4 and every index-backed feature never see it, and the PSI enumerations of
+steps 1–3 (`PascalScopes.declarationsDirectlyIn`, `PascalMembers.declaredMembersOf`,
+`PascalImportedSymbols.publicDeclarationsOf`) skip it through the same predicate, `PascalInactiveRanges.
+isInactive`. "Proves dead" is three-valued (`directives/`): a symbol the configuration does not mention is
+undefined in a project unit and unknown — both branches stay — in a library file or an include fragment.
+
 **The walk stops at the file.** Climbing past it reaches the `PsiDirectory`, whose children are the
 sibling *files*, and asking each for its element type loads its AST — so one unresolved name used to
 parse every Pascal file in the directory, on every highlighting pass. Anything beyond the file arrives
@@ -162,9 +170,10 @@ comes from the VFS rather than from parsed content. That was measured, after a p
 
 ## What resolution does not do
 
-- No `{$IF <expression>}` evaluation (§20.4 phase 3), so a declaration behind one is not hidden. Anything
-  reasoning about absence therefore stands down in files using directives.
-- No composition of `{$I}` include declarations into the including unit (§20.5 later phase). Navigation
-  works; symbols do not flow.
+- No defines of the *includer* inside an include fragment: a fragment is evaluated on its own, leniently,
+  so a `{$IFDEF INTERFACE}` guarded by the includer's `{$DEFINE INTERFACE}` keeps both branches rather than
+  being decided. Anything reasoning about absence therefore still stands down in files using directives
+  (`PascalInspectionGuards`), until that guard is relaxed on purpose.
+- The include *index* records an `{$I}` in a dead branch; the resolver does not follow it.
 - No binary symbol sources: no PPU parsing, no DCU. Builtins are a documented minimal table, versioned so
   a provider reading the configured toolchain's RTL can replace it.

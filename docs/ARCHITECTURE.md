@@ -65,7 +65,11 @@ answer. The current API is used throughout — `LanguageStubDefinition` + `StubR
 SDK documentation still describes it.
 
 Stubs exist for the unit header, top-level declarations (type, routine, const, var) and members (field,
-property, enum member). Each carries: every name it introduces (`A, B: Integer` declares two), whether
+property, enum member) — **except inside a conditional branch the project's configuration proves dead**
+(1.28.0). The verdict is `PascalDeclarationStubFactory.shouldCreateStub`, because the platform compares the
+stub tree read from the index with the stubbed *spine* of the AST through that predicate and not through
+the builder; `PascalStubBuilder.skipChildProcessingWhenBuildingStubs` only prunes dead subtrees early. The
+stubs therefore depend on `PascalDefinesSettings`, and every change to it reindexes (0-bis 14). Each carries: every name it introduces (`A, B: Integer` declares two), whether
 it is visible to importers, its Pascal visibility, its ancestor names, whether it declares a body of its
 own, and the type a helper extends. Six indices are keyed on those:
 `PascalUnitIndex`, `PascalTypeIndex`, `PascalRoutineIndex`, `PascalConstantIndex`, `PascalMemberIndex`,

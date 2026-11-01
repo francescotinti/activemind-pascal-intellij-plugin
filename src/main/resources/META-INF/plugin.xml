@@ -72,9 +72,11 @@
                 methods with complete bodies &mdash; from the Structure View, <code>Alt+Insert</code> or
                 the class diagram, each as one undo.</li>
             <li><code>{$IFDEF}</code>, <code>{$IF defined(A) and not defined(B)}</code> and
-                <code>{$ELSEIF}</code> are evaluated against the project's defines and inactive branches are
-                greyed out while staying editable; what cannot be decided is left alone;
-                <code>{$I file.inc}</code> is navigable.</li>
+                <code>{$ELSEIF}</code> are evaluated against the target, the mode and the project's defines:
+                inactive branches are greyed out while staying editable, and what they declare is absent from
+                the indices &mdash; a symbol that exists only under <code>{$IFDEF WINDOWS}</code> does not
+                resolve, complete or appear in the hierarchy when building for Linux. What cannot be decided
+                is left alone; <code>{$I file.inc}</code> is navigable.</li>
         </ul>
 
         <h3>Building, running, Lazarus</h3>

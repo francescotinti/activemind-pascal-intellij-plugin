@@ -7,6 +7,22 @@ All notable, user-visible changes to the Object Pascal plugin. Format based on
 Engineering detail — decisions, verified facts and things deliberately left out — lives in
 `docs/HISTORY.md`. This file records only what a user of the plugin would notice.
 
+## [1.28.0] — 2026-11-01
+
+### Changed
+- **The indices honour conditional compilation.** A declaration inside a branch the configuration proves
+  dead gets no stub: it does not resolve from another unit, is not offered by completion or Go to Symbol,
+  does not appear in the class hierarchy, and inside its own file a name resolves past it to the live
+  declaration. A symbol that exists only under `{$IFDEF WINDOWS}` no longer answers when building for
+  Linux. What the plugin cannot decide — an unknown symbol in a library file or an include fragment,
+  `{$IF declared(…)}`, `{$IFOPT}` — keeps both branches, as before.
+- **Changing the target, the mode or the defines rebuilds the indices at once**, from Settings or from a
+  Lazarus import: the stubs of every Pascal file are recomputed and the open editors reparsed, so
+  navigation agrees with the editor without reopening the project. Expect a pause proportional to the
+  number of Pascal files, the RTL included.
+- A `{$I file.inc}` inside a dead branch contributes no declarations to the including unit.
+- First start after the update reindexes Pascal files once (`stubVersion` 10).
+
 ## [1.27.0] — 2026-11-01
 
 ### Added

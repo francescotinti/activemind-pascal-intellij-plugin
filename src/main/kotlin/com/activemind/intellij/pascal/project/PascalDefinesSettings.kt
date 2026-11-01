@@ -5,7 +5,18 @@ import com.activemind.intellij.pascal.directives.PascalConditionalConfiguration
 import com.activemind.intellij.pascal.directives.PascalPredefinedSymbols
 import com.activemind.intellij.pascal.toolchain.PascalLibrarySources
 import com.activemind.intellij.pascal.toolchain.PascalToolchainSettings
+import com.activemind.intellij.pascal.lang.PascalFileType
 import com.intellij.codeInsight.daemon.DaemonCodeAnalyzer
+import com.intellij.openapi.application.ReadAction
+import com.intellij.openapi.application.WriteAction
+import com.intellij.openapi.project.DumbService
+import com.intellij.psi.PsiManager
+import com.intellij.psi.search.FileTypeIndex
+import com.intellij.psi.search.GlobalSearchScope
+import com.intellij.psi.stubs.StubUpdatingIndex
+import com.intellij.testFramework.LightVirtualFile
+import com.intellij.util.indexing.FileBasedIndex
+import com.intellij.util.FileContentUtilCore
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.project.Project
@@ -54,18 +65,62 @@ class PascalDefinesSettings(private val project: Project) {
     fun configurationFor(file: VirtualFile?, text: CharSequence): PascalConditionalConfiguration =
         configuration(strict = PascalConditionalBranches.declaresUnitOrProgram(text) && !isLibraryFile(file))
 
-    fun configurationFor(file: PsiFile): PascalConditionalConfiguration =
-        configurationFor(file.viewProvider.virtualFile, file.viewProvider.contents)
+    /**
+     * For a `PsiFile`, including the throwaway copy an indexer builds: that copy's view provider sits on a
+     * `LightVirtualFile` whose `originalFile` is the real one, and the real one is what decides whether
+     * the file is under the library roots.
+     */
+    fun configurationFor(file: PsiFile): PascalConditionalConfiguration {
+        val virtualFile = file.viewProvider.virtualFile.let { (it as? LightVirtualFile)?.originalFile ?: it }
+        return configurationFor(virtualFile, file.viewProvider.contents)
+    }
 
     fun isLibraryFile(file: VirtualFile?): Boolean {
         if (file == null) return false
         return PascalLibraryRoots.getInstance(project).roots().any { VfsUtilCore.isAncestor(it, file, false) }
     }
 
-    /** Tell the caches and the daemon that defines, target or mode changed. */
+    /**
+     * Tell everyone that defines, target or mode changed — **in this order**.
+     *
+     * 1. The tracker: every cached list of inactive ranges is now stale.
+     * 2. The indices: the stub tree of every Pascal file was built under the old configuration, and the
+     *    platform rebuilds that tree from the AST through the same builder whenever a file with a stub is
+     *    loaded; a persisted tree that disagrees with the fresh one is the `Stub count doesn't match`
+     *    error, logged by `PsiFileImpl.loadTreeElement`. So every file is marked for reindexing first —
+     *    the next query reindexes it on demand — then the files are reparsed and the PSI caches dropped,
+     *    so that no tree in memory stays bound to an old stub. Enumerated through `FileTypeIndex`, an index, not a scan
+     *    (CLAUDE.md §0.1); in dumb mode, where that index cannot be read, the whole stub index is rebuilt.
+     * 3. The daemon, so open editors are re-highlighted.
+     */
     fun configurationChanged() {
         tracker.incModificationCount()
+        cached = null
+        val reindexed = reindexPascalFiles()
+        // The trees in memory were parsed and bound under the old configuration: reparse them, so their
+        // stubbed spine is recomputed against the stubs just rebuilt, then drop whatever else is cached.
+        FileContentUtilCore.reparseFiles(reindexed)
+        WriteAction.run<RuntimeException> { PsiManager.getInstance(project).dropPsiCaches() }
         DaemonCodeAnalyzer.getInstance(project).restart("Pascal conditional configuration changed")
+    }
+
+    /**
+     * Marks every Pascal file for reindexing. The next index query brings the stub index up to date on its
+     * own (`ensureUpToDate` is the platform's, and `@Internal`: it must not be called from here).
+     */
+    private fun reindexPascalFiles(): List<VirtualFile> {
+        val index = FileBasedIndex.getInstance()
+        if (project.isDefault) return emptyList()
+        if (DumbService.isDumb(project)) {
+            index.requestRebuild(StubUpdatingIndex.INDEX_ID)
+            return emptyList()
+        }
+        return ReadAction.computeBlocking<List<VirtualFile>, RuntimeException> {
+            val scope = GlobalSearchScope.allScope(project)
+            val files = mutableListOf<VirtualFile>()
+            FileTypeIndex.processFiles(PascalFileType, { files += it; index.requestReindex(it); true }, scope)
+            files
+        }
     }
 
     private fun configuration(strict: Boolean): PascalConditionalConfiguration {

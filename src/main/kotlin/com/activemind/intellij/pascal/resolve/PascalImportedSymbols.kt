@@ -1,6 +1,8 @@
 package com.activemind.intellij.pascal.resolve
 
+import com.activemind.intellij.pascal.directives.PascalInactiveRanges
 import com.activemind.intellij.pascal.index.PascalConstantIndex
+import com.activemind.intellij.pascal.project.PascalDefinesSettings
 import com.activemind.intellij.pascal.index.PascalDeclarationVisibility
 import com.activemind.intellij.pascal.index.PascalRoutineIndex
 import com.activemind.intellij.pascal.index.PascalTypeIndex
@@ -93,6 +95,7 @@ object PascalImportedSymbols {
             CachedValueProvider.Result.create(
                 usedUnitFiles(file).flatMap(::publicDeclarationsCached),
                 PsiModificationTracker.MODIFICATION_COUNT,
+                PascalDefinesSettings.getInstance(file.project).tracker,
             )
         }.asSequence()
     }
@@ -110,8 +113,9 @@ object PascalImportedSymbols {
     fun publicDeclarationsCached(unit: PascalFile): List<PascalNamedElement> =
         CachedValuesManager.getCachedValue(unit) {
             val included = PascalIncludes.transitiveIncludes(unit)
-            // Depend on the fragments too: editing one must be reflected in the unit that includes it.
-            val dependencies = (listOf<Any>(unit) + included).toTypedArray()
+            // Depend on the fragments too: editing one must be reflected in the unit that includes it —
+            // and on the conditional configuration, which decides which declarations exist at all.
+            val dependencies = (listOf<Any>(unit, PascalDefinesSettings.getInstance(unit.project).tracker) + included).toTypedArray()
             CachedValueProvider.Result.create(publicDeclarationsOf(unit, included), *dependencies)
         }
 
@@ -161,7 +165,8 @@ object PascalImportedSymbols {
                 .filter { PascalDeclarationVisibility.isInterfaceVisible(it) }
         }
 
-        return own + fromIncludes
+        // What a dead branch declares is not exported (§20.4); the stub path never saw it either.
+        return (own + fromIncludes).filterNot { PascalInactiveRanges.isInactive(it) }
     }
 
     /**

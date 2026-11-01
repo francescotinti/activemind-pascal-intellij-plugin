@@ -33,6 +33,11 @@ import com.activemind.intellij.pascal.util.toPascalKey
 import com.activemind.intellij.pascal.parser.PascalParserDefinition
 import com.activemind.intellij.pascal.psi.PascalFile
 import com.intellij.psi.PsiFile
+import com.intellij.lang.ASTNode
+import com.activemind.intellij.pascal.directives.PascalConditionalBranches
+import com.activemind.intellij.pascal.directives.PascalInactiveBranch
+import com.activemind.intellij.pascal.directives.PascalInactiveRanges
+import com.activemind.intellij.pascal.project.PascalDefinesSettings
 import com.intellij.psi.StubBuilder
 import com.intellij.psi.stubs.PsiFileStub
 import com.intellij.psi.stubs.PsiFileStubImpl
@@ -85,8 +90,14 @@ class PascalStubDefinition : LanguageStubDefinition {
      * Version 9 is a grammar change again: `inheritedStatement` and `inheritedExpr` gained a mixin so
      * `inherited Foo` is a reference. No stub format changed, but a mixin changes the PSI class the
      * parser instantiates for those nodes, and the rule is the rule — every edit to `Pascal.bnf` bumps.
+     *
+     * Version 10 is the version-8 kind again: neither grammar nor format changed, but **which nodes get a
+     * stub** did — declarations inside a conditional branch the configuration proves dead no longer do.
+     * A stub tree persisted by 1.27.0 has them; the tree 1.28.0 derives from the same AST does not, and
+     * binding one to the other is the `Stub count doesn't match` error. Bumping makes every file reindex
+     * once at the first start.
      */
-    override val stubVersion: Int get() = 9
+    override val stubVersion: Int get() = 10
 
     override val builder: StubBuilder get() = PascalStubBuilder()
 }
@@ -169,11 +180,36 @@ object PascalFileStubSerializer : ObjectStubSerializer<PsiFileStub<PascalFile>, 
     override fun indexStub(stub: PsiFileStub<PascalFile>, sink: IndexSink) = Unit
 }
 
-/** Builds the tree with [PascalFileStub] as its root, so the serializer above is the one used. */
+/**
+ * Builds the tree with [PascalFileStub] as its root, so the serializer above is the one used — and leaves
+ * out every node inside a conditional branch the project's configuration can prove dead (§20.4: "non
+ * indicizzare simboli inattivi come attivi nella configurazione selezionata").
+ *
+ * **Where the verdict lives matters.** The platform compares the stub tree it reads from the index with
+ * the *stubbed spine* of the AST — the nodes whose element type has a stub factory — and the spine does not
+ * go through this builder: it asks each factory `shouldCreateStub(node)`. A builder that skipped nodes on
+ * its own produced `Stub count (4) doesn't match stubbed node length (6)` the moment a tree was loaded.
+ * So the decision is [PascalDeclarationStubFactory.shouldCreateStub], the same predicate for the index
+ * and for the spine, and [skipChildProcessingWhenBuildingStubs] only prunes dead subtrees early — a whole
+ * `classType` body rather than its leaves one by one — which is consistent because every stubbed node
+ * inside a dead range fails `shouldCreateStub` too.
+ *
+ * The ranges come from `PascalInactiveRanges`, computed from the file's **text** through the lexer and
+ * cached on the file — including the throwaway copy an indexer hands over, whose tree must not be loaded
+ * to find a handful of directive leaves. Nothing here resolves or reads another file (SPEC §11.5).
+ */
 class PascalStubBuilder : DefaultStubBuilder() {
 
-    override fun createStubForFile(file: PsiFile): StubElement<*> =
-        PascalFileStub(file as PascalFile)
+    private var inactive: List<PascalInactiveBranch> = emptyList()
+
+    override fun createStubForFile(file: PsiFile): StubElement<*> {
+        inactive = PascalInactiveRanges.of(file)
+        return PascalFileStub(file as PascalFile)
+    }
+
+    /** Pruning only: the verdict per stubbed node is [PascalDeclarationStubFactory.shouldCreateStub]'s. */
+    override fun skipChildProcessingWhenBuildingStubs(parent: ASTNode, node: ASTNode): Boolean =
+        inactive.isNotEmpty() && PascalInactiveRanges.covers(inactive, node.textRange)
 }
 
 /**
@@ -238,6 +274,12 @@ abstract class PascalDeclarationStubFactory<S : PascalDeclarationStub<P>, P : co
     protected abstract fun indexKeys(): List<StubIndexKey<String, out com.intellij.psi.PsiElement>>
 
     override fun getExternalId(): String = externalId
+
+    /**
+     * A declaration inside a conditional branch the configuration proves dead gets no stub. Consulted by the
+     * platform both when indexing and when binding a loaded tree to its stubs: see [PascalStubBuilder].
+     */
+    override fun shouldCreateStub(node: ASTNode): Boolean = !PascalInactiveRanges.isInactive(node.psi)
 
     override fun createStub(psi: P, parentStub: StubElement<*>?): S = create(
         parentStub,

@@ -2,7 +2,7 @@
 
 ## Active Mind Object Pascal — plugin linguistico nativo per IntelliJ IDEA
 
-**Stato:** 1.27.0 · milestone 0–10 consegnate · nessun debugger · 1004 test verdi  
+**Stato:** 1.28.0 · milestone 0–10 consegnate · nessun debugger · 1015 test verdi  
 **Target di compilazione:** IntelliJ IDEA 2026.2.0.1, build `262.8665.337`, `since-build 262`  
 **Verificato su:** `262.8665.337` **e** `262.11879.100` (2026.2.4, la build in uso) — entrambe
 `Compatible`  
@@ -244,6 +244,16 @@ vincola il codice.
     classificare ciò che non può provare. Conseguenza di costo, misurata: enumerare i tipi del progetto
     e cercarne i sottotipi non carica nessun AST; **classificare** una clausola di eredità carica il
     file del soggetto e quello dell'antenato, quindi si classifica solo ciò che si disegna.
+
+14. **Gli stub dipendono dalla configurazione condizionale.** Una dichiarazione in un ramo `{$IFDEF}` che la
+    configurazione prova morto non ha stub (`PascalDeclarationStubFactory.shouldCreateStub`), e la piattaforma
+    confronta lo stub tree letto dall'indice con la *spine* stubbata dell'AST usando **quello stesso predicato**
+    — non il builder: un `skipChildProcessingWhenBuildingStubs` da solo produce `Stub count doesn't match` al
+    primo caricamento di un albero. Conseguenza: **ogni scrittura** di `defines`, `targetOs`, `targetCpu`,
+    `mode` o `extraArguments` passa da `PascalDefinesSettings.configurationChanged()`, che reindicizza e
+    riparsifica; uno stub costruito con una configurazione e legato a un albero letto con un'altra è lo
+    stesso errore. Nei test il progetto light è condiviso fra le classi: chi tocca quello stato lo azzera in
+    `setUp`/`tearDown`.
 
 **Vincolo d'ambiente:** una sessione remota non raggiunge `*.jetbrains.com`, quindi i task che
 scaricano la piattaforma girano solo in locale. Conseguenza imparata: i difetti che solo il Plugin

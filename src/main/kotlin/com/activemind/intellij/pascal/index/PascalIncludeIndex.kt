@@ -77,8 +77,9 @@ class PascalIncludeIndex : ScalarIndexExtension<String>() {
         }
 
         /** The bare file name an include directive names, or null when the directive is not one. */
-        fun includedNameIn(directiveText: String): String? {
-            val directive = PascalDirective.parse(directiveText) ?: return null
+        fun includedNameIn(directiveText: String): String? = includedNameOf(PascalDirective.parse(directiveText) ?: return null)
+
+        fun includedNameOf(directive: PascalDirective): String? {
             if (directive.kind != PascalDirectiveKind.INCLUDE) return null
 
             val path = directive.argument.trim().trim('\'')

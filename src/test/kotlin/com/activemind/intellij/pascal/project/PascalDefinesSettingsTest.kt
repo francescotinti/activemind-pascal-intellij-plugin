@@ -123,6 +123,12 @@ class PascalDefinesSettingsTest : BasePlatformTestCase() {
             assertTrue(settings().isLibraryFile(virtualFile))
             assertFalse("a unit header does not make a library file strict", settings().configurationFor(virtualFile, "unit System; interface implementation end.").strict)
             assertFalse(settings().isLibraryFile(myFixture.configureByText("u.pas", unit()).virtualFile))
+
+            // What an indexer hands the stub builder: a copy on a LightVirtualFile whose original is the real file.
+            val indexerCopy = com.intellij.psi.PsiFileFactory.getInstance(project).createFileFromText(
+                "sysh.inc", com.activemind.intellij.pascal.lang.PascalLanguage, "unit System; interface implementation end.", false, false, false, virtualFile,
+            )
+            assertFalse("the indexer's copy is still a library file", settings().configurationFor(indexerCopy).strict)
         } finally {
             sources.toFile().deleteRecursively()
         }

@@ -10,6 +10,7 @@ import com.activemind.intellij.pascal.psi.PascalTypes
 import com.activemind.intellij.pascal.psi.impl.PascalAncestorRefMixin
 import com.activemind.intellij.pascal.stubs.PascalDeclarationStub
 import com.activemind.intellij.pascal.util.toPascalKey
+import com.activemind.intellij.pascal.directives.PascalInactiveRanges
 import com.intellij.psi.StubBasedPsiElement
 import com.intellij.psi.PsiElement
 import com.intellij.psi.util.PsiTreeUtil
@@ -114,6 +115,8 @@ object PascalMembers {
     fun declaredMembersOf(body: PsiElement): List<PascalNamedElement> {
         val members = mutableListOf<PascalNamedElement>()
         body.children.forEach { child ->
+            // Same rule as the stub builder, so the PSI path and `membersFromStub` agree (§20.4).
+            if (PascalInactiveRanges.isInactive(child)) return@forEach
             when (child) {
                 is PascalFieldDecl, is PascalRoutineDecl, is PascalPropertyDecl ->
                     members += child as PascalNamedElement
