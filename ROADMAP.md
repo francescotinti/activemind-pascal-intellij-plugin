@@ -7,16 +7,14 @@ What a 2.0 would need, why, and what it would cost. Written 2026-07-28; last rev
 state was reached and what remains unproven. This file is the only forward-looking document, and it is
 opinionated on purpose: a list of everything possible would help nobody choose.
 
-## Where 1.29.0 stands
+## Where 1.30.0 stands
 
-- 1026 tests green; Plugin Verifier reports `Compatible` against both `262.8665.337` (the compile target)
+- 1033 tests green; Plugin Verifier reports `Compatible` against both `262.8665.337` (the compile target)
   and `262.11879.100` (2026.2.4), with no deprecated, experimental or internal API.
-- Corpus: **44.2 % of Free Pascal's own 7 595 source files parse with zero error elements** (3 357 files),
-  at a density of **6.45 error elements per 1000 lines** (19 734 elements) over 3.06 M lines, with zero
-  exceptions and zero files abandoned. Measured at 1.29.0 (`PASCAL_CORPUS_DIR=/usr/share/fpcsrc`); at
-  1.10.3 it was 43.5 % and 6.2: more files clean *and* more error elements, because a record now keeps
-  parsing past a broken member instead of being abandoned silently, so constructs the grammar does not know
-  are counted where they used to vanish into recovery (`docs/HISTORY.md`, 1.29.0, has the comparison).
+- Corpus: **47.6 % of Free Pascal's own 7 595 source files parse with zero error elements** (3 613 files),
+  at a density of **5.69 error elements per 1000 lines** (17 383 elements) over 3.06 M lines, with zero
+  exceptions and zero files abandoned. Measured at 1.30.0 (`PASCAL_CORPUS_DIR=/usr/share/fpcsrc`); 1.10.3 was
+  43.5 % and 6.2, 1.29.0 44.2 % and 6.45 (`docs/HISTORY.md` has the per-release comparison).
 - Editing, navigation, completion (including the standard library), refactoring, inspections, FPC build
   and run, and read-only Lazarus import all work. There is no debugger.
 
@@ -111,7 +109,7 @@ includer→define index); `PascalIncludeIndex` still records an `{$I}` in a dead
 follow it); and the inspections that reason about absence still stand down on any file with a directive —
 relaxing that guard is the visible payoff, and a release of its own.
 
-**The parser's long tail.** 44.2 % clean is honest but not a 2.0 number. Much of the remainder is out of
+**The parser's long tail.** 47.6 % clean is honest but not a 2.0 number. Much of the remainder is out of
 scope by specification — Objective-C bridge bindings, Amiga/MorphOS platform code, generated ARM register
 maps — but not all of it. Target above 70 % by attacking the generic clusters and leaving the exotic ones
 documented. The method that works, shown by 1.29.0: find a cluster with a face — hint directives on record
@@ -132,13 +130,27 @@ the previous grammar with one-line fixtures — in this order:
    has 298 rows of it;
 2. **`string[N]`**: the short-string type with a length — `S: string[8];` as a var, a field or a typed
    constant — is not a `typeRef`. The record it sits in survives since 1.29.0, the field does not;
-3. **variant records**: `case Tag: Integer of 0: (A: Word); 1: (B, C: Byte);` inside a record — `typinfo.pp`,
-   `varianth.inc`, every binary-format unit. A `variantPart` under `memberDecl`, with the branches' field
-   lists as ordinary fields.
+3. ~~**variant records**~~ — done in 1.30.0, together with `class of`, `type T`, interface GUIDs and nested
+   `type`/`const` sections, the five forms the `SysUtils` and `Classes` headers open with.
+4. **the `absolute` clause** (`var K: array[0..3] of Byte absolute AKey;`) and **C-style assignment operators**
+   (`a += 1`, `b -= 3`, `{$COPERATORS ON}`, the default in `{$mode objfpc}`): `generics.hashes.pas` is 324 error
+   elements of these two alone, counted since 1.30.0 lets its class bodies close.
 
 Each is a grammar release of its own (`stubVersion`, fingerprint, parser tests compiled with fpc first).
 
-**Three mapped resolution gaps**, all small and well bounded, from `docs/GRAMMAR-COVERAGE.md`:
+**What 1.30.0 found at the end of that road, measured on `/usr/share/fpcsrc`:** with the five forms in,
+`sysutilh.inc` parses to line 99 and `classesh.inc` to line 459, and what stops both is open question 14 —
+`TByteArray = Array[0..{$ifdef CPU16}32766{$else}32767{$endif}] of Byte;` and
+`function QueryInterface({$IFDEF FPC_HAS_CONSTREF}constref{$ELSE}const{$ENDIF} IID: TGUID; out Obj): HResult;`.
+Each costs the rest of its `type` section: `Exception` (line 112), `TStringList`, `TFileStream` and every
+method on them have no declaration to go to, while `TStream = class;`, `fmCreate`, `IntToStr` and the file
+API do. Recovery cannot absorb it: a predicate loose enough to eat the debris of a dropped class body eats the
+routine headings that legitimately follow a type section. The evaluator has known since 1.26.0 that `CPU16`
+and the `const` branch are dead; only the parser does not. Decide 14 before any further grammar face.
+
+**Four mapped resolution gaps**, all small and well bounded, from `docs/GRAMMAR-COVERAGE.md` (the fourth
+since 1.30.0: a nested type used as a qualified type name, `D: TFPList.TDirection`, goes through the type-name
+reference, which knows unit qualifiers only):
 
 - `goto` labels do not resolve, so there is no navigation from a jump to its label;
 - `class` members are not distinguished from instance members when resolving;
@@ -326,9 +338,17 @@ Queste scelte non devono essere inventate da Claude Code.
 13. politica security disclosure;
 14. **i rami condizionali morti: PSI o trivia?** Oggi entrambi i rami sono PSI ordinaria e il ramo morto è
     solo spento (annotator) e privo di stub (1.28.0). Un condizionale *dentro* un costrutto
-    (`FindHandle : {$ifdef X}Pointer{$else}THandle{$endif};` in `filutilh.inc`) è quindi irrecuperabile dal
-    parser. L'alternativa — il range inattivo emesso come un unico token di trivia — ripara quei casi ma toglie
-    al codice spento structure view, rename e inspection. Da decidere con i numeri del corpus in mano.
+    (`FindHandle : {$ifdef X}Pointer{$else}THandle{$endif};` in `filutilh.inc`;
+    `Array[0..{$ifdef CPU16}32766{$else}32767{$endif}]` in `sysutilh.inc`;
+    `QueryInterface({$IFDEF FPC_HAS_CONSTREF}constref{$ELSE}const{$ENDIF} IID…)` in `classesh.inc`) è quindi
+    irrecuperabile dal parser, e ognuno costa il resto della sua sezione `type`: dopo la 1.30.0 è l'**unico**
+    motivo per cui `Exception`, `TStringList` e `TFileStream` non risolvono. L'alternativa — il range
+    provatamente inattivo emesso dal lexer del parser come un unico token di trivia, sulla lettura lenient
+    (famiglie chiuse, prefissi, define dell'utente: mai un simbolo ignoto) — ripara quei casi, allinea la PSI
+    agli stub (che già saltano i rami morti) e lascia il testo spento nell'albero come foglia: evidenziato e
+    grigio, ma senza structure view, rename e inspection al suo interno. Il lexer di highlighting resta
+    com'è. Raccomandazione: trivia. Costo: il lexer del parser deve conoscere la configurazione (progetto,
+    non file), e un cambio di configurazione deve riparsare — già fatto da `configurationChanged()`.
 
 ---
 

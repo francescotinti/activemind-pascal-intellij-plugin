@@ -5,6 +5,7 @@ import com.activemind.intellij.pascal.psi.PascalFieldDecl
 import com.activemind.intellij.pascal.psi.PascalNamedElement
 import com.activemind.intellij.pascal.psi.PascalPropertyDecl
 import com.activemind.intellij.pascal.psi.PascalRoutineDecl
+import com.activemind.intellij.pascal.psi.PascalConstDecl
 import com.activemind.intellij.pascal.psi.PascalTypeDecl
 import com.activemind.intellij.pascal.psi.PascalTypes
 import com.activemind.intellij.pascal.psi.impl.PascalAncestorRefMixin
@@ -118,7 +119,9 @@ object PascalMembers {
             // Same rule as the stub builder, so the PSI path and `membersFromStub` agree (§20.4).
             if (PascalInactiveRanges.isInactive(child)) return@forEach
             when (child) {
-                is PascalFieldDecl, is PascalRoutineDecl, is PascalPropertyDecl ->
+                // A nested constant or type (`TFPList.DefaultCapacity`, `TFPList.TDirection`) is a member too:
+                // its stub sits under the class's typeDecl stub, so `membersFromStub` already says so.
+                is PascalFieldDecl, is PascalRoutineDecl, is PascalPropertyDecl, is PascalConstDecl, is PascalTypeDecl ->
                     members += child as PascalNamedElement
                 else -> if (child.isTransparentMemberWrapper()) members += declaredMembersOf(child)
             }
@@ -214,7 +217,11 @@ object PascalMembers {
 
     private fun PsiElement.isTransparentMemberWrapper(): Boolean {
         val type = node?.elementType ?: return false
-        return type == PascalTypes.MEMBER_DECL || type == PascalTypes.VISIBILITY_SECTION
+        // A variant part and its branches wrap fields the way memberDecl does, and a nested `type`/`const`
+        // section wraps declarations: all are see-through, their contents are members.
+        return type == PascalTypes.MEMBER_DECL || type == PascalTypes.VISIBILITY_SECTION ||
+            type == PascalTypes.VARIANT_PART || type == PascalTypes.VARIANT_BRANCH ||
+            type == PascalTypes.TYPE_SECTION || type == PascalTypes.CONST_SECTION
     }
 
     private const val MAX_INHERITANCE_DEPTH = 20

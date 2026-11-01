@@ -340,9 +340,12 @@ class PascalCorpusTest : BasePlatformTestCase() {
          * record is now read to its end and every member the grammar does not know is counted instead of
          * vanishing into recovery (docs/HISTORY.md, 1.29.0).
          *
+         * Re-measured at 1.30.0 (variant records, `class of`, `type T`, interface GUIDs, nested sections):
+         * **47.6% clean**, 17 383 error elements, 5.69 per 1000 lines.
+         *
          * The floor sits a little under it. Raise it as triage lands; never lower it to make a run pass —
          * a threshold moved to accommodate a regression is a threshold that has stopped doing anything.
          */
-        const val CLEAN_SHARE_FLOOR = 0.43
+        const val CLEAN_SHARE_FLOOR = 0.46
     }
 }

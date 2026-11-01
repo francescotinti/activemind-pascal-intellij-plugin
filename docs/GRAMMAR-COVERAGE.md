@@ -78,6 +78,11 @@ Foundational lexer/parser decisions for all tranches are fixed in `docs/GRAMMAR-
 | exports clause | ✅ | ✅ | ✅ | ⬜ | — | ✅ | done (`exports Foo, Foo name 'Bar';`); `package` files still planned |
 | dotted unit names | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | done — indexed under the full name |
 | escaped identifiers (`&begin`) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | done — distinguished from the `&777` octal literal |
+| `TFoo = type Bar;` (distinct type) | ✅ | ✅ | ✅ | ✅ | — | ✅ | done (1.30.0) — `distinctType` node; `sysutilh.inc` opens with `TFileName = type string;` |
+| `TFooClass = class of TFoo;` (class reference) | ✅ | ✅ | ✅ | — | — | ✅ | done (1.30.0) — `classOfType` node, parsed before `classType` so the kind keyword's pin does not claim it; no metaclass semantics yet (`C.Create` on a class reference does not resolve) |
+| interface GUID `['{…}']` / `[SGUIDConst]` | ✅ | ✅ | ✅ | — | — | ✅ | done (1.30.0) — `interfaceGuid` node after the heritage; a constant name is a `qualifiedName` |
+| variant records `case [Tag:] T of 0: (…); …` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | done (1.30.0) — `variantPart`/`variantBranch`, nestable, `()` allowed, trailing `;` optional; the tag is a field; branch fields are members (`PascalMembers` sees through the wrappers) |
+| `type`/`const` sections inside a class body | ✅ | ✅ | ✅ | ◐ | — | ✅ | done (1.30.0) — `typeSection`/`constSection` as `memberDecl`; `constSection` looks ahead for `=`/`:` so a visibility word after it stays a visibility word. A nested constant resolves as a member (`TFPList.DefaultCapacity`); a nested type used as a qualified type name (`TFPList.TDirection`) does not yet |
 | hint directives on declarations (`deprecated 'msg'`, `platform`, `experimental`, `unimplemented`, `library`) | ✅ | ✅ | ✅ | — | — | ✅ | done (1.29.0) — on `const`, `type`, `var` and fields, stackable; a public `hintDirective` node, so the directive's word is never mistaken for the declared name. On routine headings they were already read as a `routineDirective`. Same release: `recordType` tolerates a stray `;` between members like `classBody`, so a broken field costs the field, not the record. Not yet interpreted: no "deprecated symbol" inspection |
 
 ## Dialect scope reminder (CLAUDE.md §3.1)

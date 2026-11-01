@@ -171,7 +171,10 @@ private declarationStart ::= CONST | TYPE | VAR | THREADVAR | RESOURCESTRING | L
 private declarationRecover ::= !(declarationStart | INTERFACE | IMPLEMENTATION
                               | INITIALIZATION | FINALIZATION | BEGIN | END | USES)
 
-constSection ::= CONST constDecl* { pin=1 }
+// A constant declaration is only entered when `=` or `:` follows the name. In a class body a `const`
+// section is followed by the next visibility word (`const X = 1; public …`), and constDecl pins on its
+// first token: without the look-ahead `public` would be committed to a constant and the body would fail.
+constSection ::= CONST (&(IDENTIFIER ('=' | ':')) constDecl)* { pin=1 }
 constDecl ::= IDENTIFIER (':' typeRef)? '=' expr hintDirective* ';' { pin=1 recoverWhile=memberRecover }
 
 typeSection ::= TYPE typeDecl* { pin=1 }
@@ -282,8 +285,18 @@ private parameterModifier ::= CONST | VAR | OUT | CONSTREF
 // Types
 // ============================================================================
 
-typeRef ::= specializedType | arrayType | setType | pointerType | recordType | classType
-          | typeHelperType | enumType | subrangeType | routineType | simpleType
+// Order matters twice. `classOfType` precedes `classType`, whose pin on the kind keyword would otherwise
+// commit `class of` to a class declaration; `distinctType` follows `typeHelperType`, which pins only on its
+// `helper` suffix and so backtracks cleanly from `type string`.
+typeRef ::= specializedType | arrayType | setType | pointerType | recordType | classOfType | classType
+          | typeHelperType | distinctType | enumType | subrangeType | routineType | simpleType
+
+// `TExceptionClass = class of Exception;` — a class reference (metaclass). `classesh.inc` line 143: the one
+// declaration that, through recovery, cost every type after it, TStream and TStringList included.
+classOfType ::= CLASS OF typeRef { pin=2 }
+// `TFileName = type string;` — a distinct type with the same representation, told apart by RTTI only.
+// `sysutilh.inc` line 41, with `Exception` and the whole exception hierarchy behind it.
+distinctType ::= TYPE typeRef { pin=1 }
 
 simpleType ::= qualifiedName | STRING | FILE
 pointerType ::= '^' typeRef { pin=1 }
@@ -300,12 +313,21 @@ routineType ::= (PROCEDURE | FUNCTION) parameterList? (':' typeRef)? (OF OBJECT)
 // in TSearchRec reaches the parser as `Pointer THandle ;`), and without this tolerance the record failed at
 // its `end`, the type section after it was mangled, and `filutilh.inc` lost every heading of the SysUtils
 // file API. A broken field costs the field (§9.8).
-recordType ::= PACKED? RECORD helperSuffix? (memberDecl | ';')* END { pin=2 }
+recordType ::= PACKED? RECORD helperSuffix? (memberDecl | ';')* variantPart? END { pin=2 }
+
+// The variant part closes a record body: `case Kind: Integer of 0: (Lo, Hi: Word); 1: (Bytes: …);`. The tag
+// is a field of its own when named (`Kind`), and the branches hold fields, nestable, with `()` allowed and
+// the last `;` optional. `LongRec` in `sysutilh.inc` line 45 — and behind it, until this rule, the whole
+// `Exception` hierarchy lost to recovery; `typinfo.pp` and `varianth.inc` are made of these.
+variantPart ::= CASE (fieldDecl | typeRef) OF variantBranch (';' variantBranch)* ';'? { pin=1 }
+variantBranch ::= expr (',' expr)* ':' '(' (fieldDecl | ';')* variantPart? ')' { pin=4 }
 // The body is OPTIONAL because `TA = class;` is a forward declaration — verified with fpc 3.2.3, and
 // idiomatic wherever two classes refer to each other. Requiring `END` made every forward declaration an
 // error, and in generated bindings there are hundreds of them inside a single `type` section: the
 // resulting recovery cascade is what made one 119k-line RTL file dominate an entire corpus run.
-classType ::= PACKED? classKind helperSuffix? classHeritage? classBody? { pin=2 }
+classType ::= PACKED? classKind helperSuffix? classHeritage? interfaceGuid? classBody? { pin=2 }
+// `IFoo = interface ['{…}']` or, as `classesh.inc` writes it, `interface [SGUIDObserved]` with a constant.
+interfaceGuid ::= '[' (STRING_LITERAL | qualifiedName) ']' { pin=1 }
 // A stray `;` is accepted between members. Not because Pascal has empty members, but because the
 // alternative is catastrophic: `memberDecl*` stops at the first token it cannot start with, `END` then
 // fails, and the whole body — being optional — is abandoned. One unrecognised member used to erase the
@@ -339,16 +361,20 @@ ancestorRef ::= SPECIALIZE? qualifiedName typeArguments?
 // the field failed to parse.
 // `class var` before the routines: a leading `class` is ambiguous between the two, and a field section
 // is decided by the `var` that follows it.
-memberDecl ::= classVarSection | fieldDecl | routineDecl | propertyDecl | visibilitySection
+// `type` and `const` sections live inside class bodies too (`TFPList` in `classesh.inc`: `public Type
+// TDirection = (…);`); typeSection is reused as is, constSection carries the look-ahead described above it.
+memberDecl ::= classVarSection | typeSection | constSection | fieldDecl | routineDecl | propertyDecl | visibilitySection
              { recoverWhile=memberDeclRecover }
 classVarSection ::= CLASS VAR fieldDecl* { pin=2 }
 
-private memberDeclRecover ::= !(END | ';' | declarationStart | PROPERTY | IDENTIFIER)
+private memberDeclRecover ::= !(END | ';' | declarationStart | PROPERTY | IDENTIFIER | CASE | ')')
 
 // A visibility marker is an identifier NOT followed by ':' ',' '=' or '(' — those shapes mean a
 // field, a list, an initialiser or a call instead.
 visibilitySection ::= IDENTIFIER !(':' | ',' | '=' | '(')
-fieldDecl ::= identifierList ':' typeRef hintDirective* ';' { pin=2 }
+// The terminator may be a look-ahead: the last field of a variant branch ends at `)`, the tag field of a
+// variant part at `of`.
+fieldDecl ::= identifierList ':' typeRef hintDirective* (';' | &(')' | OF)) { pin=2 }
 // The trailing `default;` marks an indexed property as the class's default one — `A[I]` for
 // `A.Items[I]` — and is written AFTER the property's semicolon, so it is a second statement as far as
 // the class body is concerned. It is a contextual keyword: `default clWhite` inside a property is a

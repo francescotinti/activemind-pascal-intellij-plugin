@@ -7,6 +7,25 @@ All notable, user-visible changes to the Object Pascal plugin. Format based on
 Engineering detail — decisions, verified facts and things deliberately left out — lives in
 `docs/HISTORY.md`. This file records only what a user of the plugin would notice.
 
+## [1.30.0] — 2026-11-01
+
+### Added
+- **Four type forms the RTL headers are written with**, each of which used to stop the parse of the whole
+  `type` section after it: `TFileName = type string;` (a distinct type), `TExceptionClass = class of Exception;`
+  (a class reference), an interface GUID given as a constant (`interface [SGUIDObserved]`) or a literal, and
+  **variant records** (`case Kind: Integer of 0: (Lo, Hi: Word); …`, nestable, with empty branches). Fields in a
+  variant branch are members: `R.Lo` resolves and completes.
+- **`type` and `const` sections inside a class body** (`TFPList` declares `TDirection` and its constants that
+  way). A nested constant is a member: `TFPList.DefaultCapacity` resolves.
+- The stub version moved to 12 (a grammar change), so the first start after updating reindexes once.
+
+### Known limit
+- `sysutilh.inc` and `classesh.inc` still do not parse to the end: what stops them now is a conditional
+  *inside* a construct — `array[0..{$ifdef CPU16}32766{$else}32767{$endif}]`,
+  `QueryInterface({$IFDEF FPC_HAS_CONSTREF}constref{$ELSE}const{$ENDIF} IID: TGUID; …)` — where both branches
+  reach the parser. `Exception`, `TStringList`, `TFileStream` and their methods therefore still have no
+  declaration to go to. This is a design decision, not a grammar fix (`ROADMAP.md`, open question 14).
+
 ## [1.29.0] — 2026-11-01
 
 ### Added

@@ -3543,3 +3543,64 @@ Un inciampo di strumento, registrato in `docs/TROUBLESHOOTING.md`: in un checkou
 da solo fallisce con `ClassNotFoundException: …PascalFileType`, perché il task copia classpath e proprietà da
 `test` ma non ne eredita la dipendenza da `prepareTestSandbox`; `./gradlew prepareTestSandbox corpusTest` (o un
 `test` qualunque prima) lo risolve. Nel progetto principale non si vede mai, perché `test` è sempre già girato.
+
+## 1.30.0 — Le forme con cui si aprono gli header della RTL, e il muro dietro di esse
+
+Segnalazione del 2026-11-01, dopo la 1.29.0: `Ctrl+B` funziona su `FileExists`, non su `WriteLn`, non sulle
+classi e i metodi della libreria standard, non su classi e metodi delle unit dell'utente. Riprodotto in una
+fixture con la RTL vera (`rtl/unix/sysutils.pp`, `rtl/unix/classes.pp` e i loro frammenti) e con le unit del
+progetto `pascal002`: le unit dell'utente **risolvono** (`TCliente`, `Cliente.LoadFromStream`, `Cliente.Nome`),
+`WriteLn` è un builtin senza dichiarazione (per costruzione: `PascalBuiltins`), e la libreria standard no —
+`TStream`, `Exception`, `TStringList`, `TFileStream` **non erano nell'indice**. Non per lo scope, stavolta: per
+il parser. `sysutilh.inc` si fermava alla riga 41 su `TFilename = type string;`, `classesh.inc` alla 143 su
+`TExceptionClass = class of Exception;` e alla 162 su `IFPObserved = Interface [SGUIDObserved]`; e dopo ciascun
+errore il recupero risincronizza solo alla parola chiave di sezione successiva, quindi il resto della `type`
+section — centinaia di tipi — spariva. In un frammento, peggio: i tipi orfani (`PWordarray = ^TWordArray;`)
+vengono letti come *statement* di assegnazione, senza nemmeno un errore.
+
+### Cinque forme, una release
+
+`distinctType ::= TYPE typeRef` (dopo `typeHelperType`, che pinna solo sul suffisso `helper`),
+`classOfType ::= CLASS OF typeRef` (prima di `classType`, il cui pin sulla parola chiave altrimenti se lo
+prenderebbe), `interfaceGuid ::= '[' (STRING_LITERAL | qualifiedName) ']'` dopo l'eredità. Poi, appena quei tre
+passavano, `sysutilh.inc` si fermava alla 45 su `LongRec = packed record case Integer of …` e `classesh.inc`
+alla 234 su `public Type TDirection = (…)` dentro `TFPList`: **record varianti** (`variantPart`/`variantBranch`,
+annidabili, `()` ammesso, `;` finale opzionale, il tag `Kind:` è un `fieldDecl` grazie a un terminatore in
+look-ahead `&(')' | OF)`) e **sezioni `type`/`const` nel corpo di una classe** (`typeSection` riusata;
+`constSection` guarda avanti `&(IDENTIFIER ('=' | ':'))` perché `constDecl` pinna sul primo token e `const X = 1;
+public` avrebbe preso `public` per una costante). `PascalMembers` vede attraverso i nuovi wrapper, e una costante
+o un tipo annidato è un membro: lo stub lo diceva già (ogni stub sotto il `typeDecl` della classe è un membro), ora
+la PSI concorda — `TFPList.DefaultCapacity` risolve. `TFPList.TDirection` come **nome di tipo** qualificato no:
+passa dal riferimento ai nomi di tipo, che conosce solo qualificatori di unit; in ROADMAP fra i gap di risoluzione.
+Fixture compilate con fpc 3.2.3, `stubVersion` 12, impronta nuova. Tutti i test rossi prima, verdi dopo, incluso
+`R.Lo`/`S.Depth` che risolvono su campi varianti.
+
+### Il muro
+
+Con le cinque forme, `sysutilh.inc` arriva alla riga 99 e `classesh.inc` alla 459. Lì ci sono
+`TByteArray = Array[0..{$ifdef CPU16}32766{$else}32767{$endif}] of Byte;` e
+`function QueryInterface({$IFDEF FPC_HAS_CONSTREF}constref{$ELSE}const{$ENDIF} IID: TGUID; out Obj): HResult;`:
+condizionali **dentro** un costrutto, entrambi i rami al parser, `[0..32766 32767]` e `constref const IID`.
+Nessuna regola li legge. E il recupero non li assorbe: ho esaminato la strada dei predicati di `recoverWhile`
+("mangia fino a `IDENTIFIER =`") e si ferma a un bivio senza uscita — un predicato abbastanza largo da digerire i
+detriti di un corpo di classe abbandonato (`private FOwnerInterface: IInterface; function QueryInterface …`)
+mangia anche le heading di routine che seguono legittimamente una `type` section nell'interface di una unit;
+uno stretto lascia i detriti alla sezione esterna, che li scarta fino alla prossima parola chiave. Dietro quei
+due punti stanno `Exception` (riga 112), `TStringList`, `TFileStream` e tutti i loro metodi: **è l'unico motivo
+rimasto** per cui `Ctrl+B` su di essi non arriva. L'evaluator sa dalla 1.26.0 che `CPU16` è indefinito e che
+`FPC_HAS_CONSTREF` è definito; il parser no. Questa è la questione aperta 14 di ROADMAP, con i casi e una
+raccomandazione (range inattivi provati → un token di trivia per il lexer del parser), e non va decisa qui.
+
+### Gate
+
+1033 test, 0 failures (RTL reale 4/4); `verifyPlugin` `Compatible` su entrambe le build. Corpus
+(`PASCAL_CORPUS_DIR=/usr/share/fpcsrc`, stesso albero della 1.29.0): **3 613 file puliti, 47,6 %** (erano 3 357,
+44,2 %), **17 383 error element, 5,69 per 1000 righe** (erano 19 734 e 6,45), zero eccezioni. Spariscono dalla
+coda dei peggiori `typinfo.pp`, `varianth.inc`, `sdo_serialization_binary.pas` (record varianti), `ap_config.inc`
+(563 → fuori lista), `editors.pas` 167 → 32 e `weditor.pas` 169 → 37. Il pavimento (`CLEAN_SHARE_FLOOR`) sale a
+0,46. Un nuovo
+ingresso nella coda: `generics.hashes.pas`, 324 error element, prima sotto i 32 — stesso meccanismo della 1.29.0:
+i corpi delle classi (sezioni annidate) ora si chiudono e il resto della unit viene letto, e ciò che la
+grammatica non conosce conta un errore per riga. Due gap preesistenti, generici ed economici, entrambi in
+ROADMAP: la clausola `absolute` (`var K: TBytes absolute AKey;`) e gli operatori C-style `+=`, `-=`
+(`{$COPERATORS ON}`).

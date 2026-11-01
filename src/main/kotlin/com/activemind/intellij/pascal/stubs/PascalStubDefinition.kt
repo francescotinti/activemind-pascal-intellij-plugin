@@ -100,8 +100,12 @@ class PascalStubDefinition : LanguageStubDefinition {
      * Version 11 is a grammar change: `constDecl`, `typeDecl`, `varDecl` and `fieldDecl` accept hint
      * directives (`deprecated 'msg'`, `platform`, …) before their `;`, and `recordType` tolerates a stray
      * `;` between members. The rule is the rule.
+     *
+     * Version 12 is a grammar change: `class of T`, `type T`, an interface GUID (`['{…}']` or a constant),
+     * variant records and `type`/`const` sections inside a class body. The RTL headers open with them, and
+     * everything after them used to be lost.
      */
-    override val stubVersion: Int get() = 11
+    override val stubVersion: Int get() = 12
 
     override val builder: StubBuilder get() = PascalStubBuilder()
 }
