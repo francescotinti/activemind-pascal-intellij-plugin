@@ -44,7 +44,7 @@ sealed interface PascalIntroduceVariablePlan {
 object PascalIntroduceVariable {
 
     fun plan(file: PsiFile, range: TextRange, requestedName: String? = null): PascalIntroduceVariablePlan {
-        val expression = expressionIn(file, range)
+        val expression = PascalSelections.expressionIn(file, range)
             ?: return refuse("refactoring.introduceVariable.refuse.selection")
 
         val routine = PsiTreeUtil.getParentOfType(expression, PascalRoutineDecl::class.java)
@@ -78,17 +78,6 @@ object PascalIntroduceVariable {
      */
     private fun refuse(@PropertyKey(resourceBundle = "messages.PascalBundle") key: String) =
         PascalIntroduceVariablePlan.Refused(PascalBundle.message(key))
-
-    /** The expression exactly covered by [range] — never a fragment of one. */
-    private fun expressionIn(file: PsiFile, range: TextRange): PascalExpr? {
-        val start = file.findElementAt(range.startOffset) ?: return null
-        return PsiTreeUtil.getParentOfType(start, PascalExpr::class.java, false)
-            ?.let { candidate ->
-                generateSequence(candidate) { PsiTreeUtil.getParentOfType(it, PascalExpr::class.java) }
-                    .firstOrNull { it.textRange.contains(range) }
-            }
-            ?.takeIf { range.isEmpty || it.textRange == range }
-    }
 
     /**
      * A name not already in scope.
