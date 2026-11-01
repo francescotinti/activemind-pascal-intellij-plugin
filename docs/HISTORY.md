@@ -3210,3 +3210,8 @@ divergere nel contenuto. Gli script sotto `.codex/hooks/` sono copie byte per by
 fanno fallback a `.` quando `CLAUDE_PROJECT_DIR` manca; `.codex/hooks.json` li invoca con percorsi
 assoluti di questa macchina. Nessuna sessione Codex è stata eseguita contro di essi: quando accadrà, le
 due cose da controllare sono quei percorsi e la directory di lavoro da cui Codex lancia gli hook.
+
+**Esito, stesso giorno.** I file erano stati generati da Codex per errore, non per una scelta: il
+progetto è gestito solo da Claude Code. `AGENTS.md` e `.codex/` sono stati rimossi dal repository e messi
+in `.gitignore`, e `CLAUDE.md` e `README.md` sono tornati al testo della 1.25.0. Se un giorno Codex
+entrerà davvero in uso, questa sezione dice cosa serve e cosa va controllato.

@@ -186,5 +186,4 @@ machine-specific notes that are never committed.
 Two of those rules are enforced rather than stated: `.claude/settings.json` registers hooks that
 refuse any write under `build/generated/` and, when `Pascal.bnf` is edited, require
 `PascalStubDefinition.stubVersion` to move with it. The second one exists because that rule was
-written down and still got missed once, in 1.10.1. `AGENTS.md` and `.codex/` are the same contract
-and the same hooks for Codex; `AGENTS.md` is regenerated from `CLAUDE.md`, never edited on its own.
+written down and still got missed once, in 1.10.1.

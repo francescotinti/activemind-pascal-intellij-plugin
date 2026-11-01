@@ -42,3 +42,7 @@ CLAUDE.local.md
 # This rule exists because a stray `unzip` of a platform jar in the repository root once produced a
 # committable `com/intellij/.../DataSink.class`, and the diff review caught it only after the commit.
 *.class
+
+# Codex: non in uso. Il progetto è gestito solo da Claude Code; i file che Codex genera restano fuori.
+AGENTS.md
+.codex/
