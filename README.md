@@ -88,8 +88,10 @@ duplicated.
 
 **Analysis.** Six inspections — unresolved reference, duplicate `uses` entry, unused `uses` entry,
 unit/file name mismatch, routine declared but never implemented, unused local — each with quick fixes
-where a fix can be applied without changing meaning. `{$IFDEF}` and friends are evaluated against the project's defines and
-excluded branches are greyed out while staying fully editable; `{$I file.inc}` is navigable.
+where a fix can be applied without changing meaning. `{$IFDEF}`, `{$IF defined(A) and not defined(B)}`,
+`{$ELSEIF}` and friends are evaluated against the project's defines and excluded branches are greyed out
+while staying fully editable; a condition the plugin cannot decide leaves both branches alone;
+`{$I file.inc}` is navigable.
 
 **Building and running.** Point the plugin at an `fpc` executable in **Settings → Tools → Free
 Pascal**, test it with one click, then create a *Free Pascal* run configuration to compile a program

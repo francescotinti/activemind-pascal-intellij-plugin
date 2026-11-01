@@ -1,15 +1,15 @@
 # Roadmap
 
-What a 2.0 would need, why, and what it would cost. Written 2026-07-28; last revised 2026-11-01, with
+What a 2.0 would need, why, and what it would cost. Written 2026-07-28; last revised 2026-11-01 (1.26.0), with
 1.25.0 shipped.
 
 `CHANGELOG.md` records what a user would notice in each release; `docs/HISTORY.md` records how the current
 state was reached and what remains unproven. This file is the only forward-looking document, and it is
 opinionated on purpose: a list of everything possible would help nobody choose.
 
-## Where 1.25.0 stands
+## Where 1.26.0 stands
 
-- 951 tests green; Plugin Verifier reports `Compatible` against both `262.8665.337` (the compile target)
+- 981 tests green; Plugin Verifier reports `Compatible` against both `262.8665.337` (the compile target)
   and `262.11879.100` (2026.2.4), with no deprecated, experimental or internal API.
 - Corpus: **43.5 % of Free Pascal's own 7 595 source files parse with zero error elements**, at a density
   of **6.2 error elements per 1000 lines** over 3.06 M lines, with zero exceptions and zero files
@@ -58,8 +58,13 @@ Since 1.10.3, in ten releases over two days of work (2026-07-28 and 2026-10-31/1
   both halves or a class with its method bodies, `uses` edits as text, the import placed where the use is
   so no cycle of interface imports is created. With it, every refactoring of §14.4 is shipped.
 
-The parser, the indices' handling of conditional compilation, and the debugger are where they were:
-every release in this span was in layer E, on top of a stable layer A and B.
+- **1.26.0** — the conditional evaluator rewritten on the lexer, in three-valued logic, with `{$IF expr}`,
+  `{$ELSEIF}`, `{$IFOPT}` and `{$MODE}`; three defects of the phase-2 evaluator fixed (an `{$IF}`'s `{$ENDIF}`
+  closed the enclosing frame, a top-level dead `{$DEFINE}` was applied, the message was wrong for `{$IFNDEF}`).
+  First of three releases that settle the conditional-compilation debt below; the indices are untouched yet.
+
+The parser and the debugger are where they were. Conditional compilation in the indices is under way:
+1.26.0 is the evaluator, the configuration (predefined symbols, settings UI) and the stub builder follow.
 
 ## The headline of a 2.0: the debugger
 
@@ -87,7 +92,12 @@ stubs index *both* branches: a symbol that exists only under `{$IFDEF WINDOWS}` 
 building for Linux. On real code — and the RTL is full of it — the symbol table asserts things that are
 false. This is the one place where the plugin can make a user *wrong* rather than merely unhelped, and
 `CLAUDE.md` §34 names it as a top risk. Fixing it means teaching the stub builder about the project's
-active defines, and versioning the indices on that configuration.
+active defines, and versioning the indices on that configuration. **In progress, three releases:** 1.26.0
+shipped the evaluator (three-valued, on the lexer, `{$IF}` included); next come the configuration — the
+compiler's predefined symbols from `fpc -va`, target and defines in Settings, a change tracker — and then
+the stub builder, which will skip declarations in provably dead branches and reindex on a configuration
+change. Two semantics, decided 2026-11-01: in a project unit an unmentioned symbol is undefined, as for
+`fpc`; in a library file or an include fragment it is unknown and both branches stay.
 
 **The parser's long tail.** 43.5 % clean is honest but not a 2.0 number. Much of the remainder is out of
 scope by specification — Objective-C bridge bindings, Amiga/MorphOS platform code, generated ARM register

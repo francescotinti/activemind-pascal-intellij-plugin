@@ -7,6 +7,28 @@ All notable, user-visible changes to the Object Pascal plugin. Format based on
 Engineering detail — decisions, verified facts and things deliberately left out — lives in
 `docs/HISTORY.md`. This file records only what a user of the plugin would notice.
 
+## [1.26.0] — 2026-11-01
+
+### Added
+- **`{$IF expr}` and `{$ELSEIF expr}` are evaluated**: `defined(X)`, `undefined(X)`, a bare symbol, `not`,
+  `and`, `or`, `xor`, parentheses, `true`/`false`, and comparisons between numbers and the version macros
+  (`FPC_FULLVERSION >= 30000`). A condition the plugin cannot decide — `declared(…)`, `sizeof(…)`,
+  `option(…)`, `{$IFOPT}` — leaves both branches alone rather than guessing. `{$MODE X}` defines `FPC_X`.
+
+### Fixed
+- An `{$IF}`, `{$IFOPT}` or `{$ELSEIF}` no longer closes the *enclosing* conditional: each opens a frame of
+  its own, so the `{$ENDIF}` that follows it closes it and not the `{$IFDEF}` around it. Before, code after
+  such a construct inside an `{$IFDEF}` was judged as if it were at top level.
+- A `{$DEFINE}` written inside a top-level inactive branch is no longer applied. Only a *nested* dead branch
+  used to suppress it.
+- The greyed-branch message now says why the branch is dead: `'X' is defined in this configuration` under an
+  `{$IFNDEF X}`, `an earlier branch of this conditional is the active one` under an `{$ELSE}`. It used to say
+  `'X' is not defined` in both cases.
+
+### Changed
+- Branch evaluation runs on the lexer over the file's text instead of walking the whole PSI tree for a
+  handful of directive leaves — the same pass per highlighting, a fraction of the allocations.
+
 ## [1.25.0] — 2026-11-01
 
 ### Added

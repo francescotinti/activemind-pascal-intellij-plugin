@@ -3215,3 +3215,61 @@ due cose da controllare sono quei percorsi e la directory di lavoro da cui Codex
 progetto è gestito solo da Claude Code. `AGENTS.md` e `.codex/` sono stati rimossi dal repository e messi
 in `.gitignore`, e `CLAUDE.md` e `README.md` sono tornati al testo della 1.25.0. Se un giorno Codex
 entrerà davvero in uso, questa sezione dice cosa serve e cosa va controllato.
+
+## 1.26.0 — Direttive condizionali: tre valori, sul lexer, e tre difetti che nessun test vedeva
+
+Prima release delle tre che saldano il debito di correttezza della roadmap: gli stub indicizzano entrambi i
+rami di un `{$IFDEF}`. Prima di toccare gli indici serviva un evaluator di cui fidarsi, e leggendo quello
+della fase 2 (1.9.x) sono emersi tre difetti che nessuno dei nove test copriva:
+
+1. `{$IF}`, `{$IFOPT}` ed `{$ELSEIF}` erano `OTHER`: non aprivano un frame, ma il loro `{$ELSE}`/`{$ENDIF}`
+   chiudeva il frame **esterno**. Dentro un `{$IFDEF A}` tutto ciò che seguiva un `{$IFOPT H+}…{$ENDIF}` veniva
+   giudicato come a livello superiore. Il KDoc diceva "un condizionale non riconosciuto lascia attivo tutto ciò
+   che segue": vero solo senza frame aperti.
+2. `{$DEFINE}` dentro un ramo inattivo di **primo livello** veniva applicato: il guard controllava `suppressed`
+   (c'è un ramo morto *più esterno*) e non `active` (questo ramo è morto).
+3. Il messaggio dell'annotator diceva `'X' is not defined` anche sotto un `{$IFNDEF X}` e sotto l'`{$ELSE}` di
+   un `{$IFDEF}` vero: il contrario della verità.
+
+### Tre valori, due semantiche
+
+La RTL di FPC (`/usr/share/fpcsrc`, misurata: 5772 `IFDEF`, 1854 `IFNDEF`, 673 `IF`, 100 `ELSEIF`, 4 `IFOPT`, 931
+simboli distinti) prova simboli che il compilatore definisce per sé (`SYSTEMINLINE`, `FPUNONE`, `FPC_HAS_CPSTRING`)
+e simboli che un altro include ha definito prima (`{$define FPC_SYSTEM_HAS_MOVE}` in `rtl/arm/arm.inc`,
+`{$ifndef FPC_SYSTEM_HAS_MOVE}` in `rtl/inc/generic.inc`). Un evaluator binario li leggerebbe tutti come non
+definiti e, dalla 1.28.0, toglierebbe dagli indici metà della `System`. Da qui `PascalDefineState` — DEFINED,
+UNDEFINED, UNKNOWN — con la logica forte di Kleene: `defined(IGNOTO) or defined(LINUX)` resta provatamente vero,
+`defined(IGNOTO) and not defined(LINUX)` provatamente falso, e solo un ramo UNDEFINED viene riportato.
+
+Chi decide se un simbolo non nominato è "non definito" o "ignoto" è `PascalConditionalConfiguration.strict`:
+nelle unit del progetto i define dell'utente più i predefiniti sono tutta la verità, come per `fpc`; nei file
+di libreria e nei frammenti `.inc` (che non conoscono i define del loro includer) si spegne solo ciò che si può
+provare — lo stesso principio di `PascalHeritageResolver` (CLAUDE.md 0-bis 13). Decisione presa con l'utente il
+2026-11-01, insieme a quella di esporre define e target nella pagina Settings (release successiva). In questa
+release la configurazione è ancora quella di prima (i soli define dell'utente, strict): i predefiniti arrivano
+con la 1.27.0.
+
+### Sul lexer, non sulla PSI
+
+Il vecchio `inactiveRangesIn` faceva `findChildrenOfType(file, PsiElement)` — una lista di **ogni** elemento del
+file — per trovare una manciata di foglie `COMPILER_DIRECTIVE`, a ogni passata di highlighting. Il nuovo lavora
+sul testo con `PascalLexerAdapter`, come già `PascalIncludeIndex.includedNamesIn`: una passata lineare, nessuna
+allocazione per nodo, e soprattutto **utilizzabile dallo stub builder**, che nella 1.28.0 riceverà un `PsiFile`
+copia dell'indexer e non dovrà caricare alberi per decidere cosa stubbare. L'overload su `PsiFile` resta e un
+test pinna che restituisce esattamente ciò che restituisce quello sul testo.
+
+### `{$IF}` secondo la RTL
+
+Le forme reali, misurate: `defined(x)`, `not`, `and`, `or`, parentesi, `declared(x)`, `sizeof(x)=n`, confronti con
+macro (`(_call_elf = 2)`), `FPC_FULLVERSION >= 30000`. `PascalConditionalExpression` è un parser ricorsivo con
+precedenze `or` < `xor` < `and` < `not` < confronto < primario, i numeri decimali ed esadecimali, le macro
+numeriche dalla configurazione. `declared`, `sizeof`, `option`, le stringhe e tutto ciò che non legge → UNKNOWN per
+l'intera espressione, mai falso: una condizione letta male non deve diventare un ramo grigio e, domani, un ramo
+senza stub. `{$IFOPT}` dipende dagli switch del compilatore e apre un frame UNKNOWN: entrambi i rami restano.
+
+Un `{$DEFINE}` sotto un frame UNKNOWN non si applica né si ignora: il simbolo diventa ignoto (`withUnknown`).
+`{$MODE X}` definisce `FPC_X` e toglie gli altri simboli di modo, perché 105 file della RTL lo scrivono.
+
+Gate: 50 test nel package `directives` (23 sui rami, 10 sull'espressione, 5 sulla logica, 8 sulle direttive, 4
+sull'include); suite completa 981 test, 0 failures; `verifyPlugin` `Compatible` su entrambe le build. Nessuna
+modifica alla grammatica: `stubVersion` resta 9.

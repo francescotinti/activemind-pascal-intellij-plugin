@@ -68,7 +68,7 @@ Foundational lexer/parser decisions for all tranches are fixed in `docs/GRAMMAR-
 | class methods (`class function`, `class var`) | ✅ | ✅ | ✅ | ⬜ | ⬜ | ✅ | parses and produces declarations; not yet distinguished from instance members when resolving |
 | operator overloading | ✅ | ✅ | ✅ | ⬜ | ⬜ | ✅ | parses (`operator +`, `operator :=`), with or without a named result (`operator + (…) R: TV;`); operator *calls* do not resolve to the overload |
 | advanced compiler directives | ⬜ | — | ⬜ | — | — | ⬜ | planned |
-| conditional compilation eval | ✅ | — | ✅ | — | — | ✅ | `{$IFDEF}`/`{$IFNDEF}`/`{$ELSE}`/`{$ENDIF}`/`{$DEFINE}`/`{$UNDEF}` evaluated; inactive branches greyed, never removed. `{$IF expr}` is phase 3 |
+| conditional compilation eval | ✅ | — | ✅ | — | — | ✅ | `{$IFDEF}`/`{$IFNDEF}`/`{$IF expr}`/`{$ELSEIF}`/`{$ELSE}`/`{$ENDIF}`/`{$DEFINE}`/`{$UNDEF}`/`{$MODE}` evaluated in three-valued logic on the lexer; `{$IFOPT}`, `declared(…)`, `sizeof(…)` are unknown and keep both branches; inactive branches greyed, never removed (1.26.0) |
 
 ### Tranche E — rare / dialect edges
 

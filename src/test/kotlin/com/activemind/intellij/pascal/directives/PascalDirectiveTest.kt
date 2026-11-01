@@ -41,6 +41,17 @@ class PascalDirectiveTest {
     }
 
     @Test
+    fun theConditionalFormsOfPhaseThreeHaveKindsOfTheirOwn() {
+        assertEquals(PascalDirectiveKind.IF_EXPRESSION, PascalDirective.parse("{\$IF defined(A) and not defined(B)}")?.kind)
+        assertEquals("defined(A) and not defined(B)", PascalDirective.parse("{\$IF defined(A) and not defined(B)}")?.argument)
+        assertEquals(PascalDirectiveKind.ELSE_IF, PascalDirective.parse("{\$ELSEIF defined(B)}")?.kind)
+        assertEquals(PascalDirectiveKind.IF_OPTION, PascalDirective.parse("{\$IFOPT H+}")?.kind)
+        assertEquals(PascalDirectiveKind.MODE, PascalDirective.parse("{\$MODE objfpc}")?.kind)
+        assertEquals(PascalDirectiveKind.END_IF, PascalDirective.parse("{\$IFEND}")?.kind)
+        assertEquals("a mode switch is not a mode", PascalDirectiveKind.OTHER, PascalDirective.parse("{\$MODESWITCH advancedrecords}")?.kind)
+    }
+
+    @Test
     fun anUnknownDirectiveIsPreservedAsOther() {
         val directive = PascalDirective.parse("{\$WARN 5023 OFF}")
         assertEquals("WARN", directive?.name)

@@ -71,8 +71,10 @@
                 class, create a derived class in its own unit, and override the ancestors' virtual
                 methods with complete bodies &mdash; from the Structure View, <code>Alt+Insert</code> or
                 the class diagram, each as one undo.</li>
-            <li><code>{$IFDEF}</code> is evaluated against the project's defines and inactive branches are
-                greyed out while staying editable; <code>{$I file.inc}</code> is navigable.</li>
+            <li><code>{$IFDEF}</code>, <code>{$IF defined(A) and not defined(B)}</code> and
+                <code>{$ELSEIF}</code> are evaluated against the project's defines and inactive branches are
+                greyed out while staying editable; what cannot be decided is left alone;
+                <code>{$I file.inc}</code> is navigable.</li>
         </ul>
 
         <h3>Building, running, Lazarus</h3>

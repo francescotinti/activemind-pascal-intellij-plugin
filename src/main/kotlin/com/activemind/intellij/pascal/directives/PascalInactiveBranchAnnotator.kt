@@ -5,11 +5,12 @@ import com.activemind.intellij.pascal.project.PascalDefinesSettings
 import com.intellij.lang.annotation.AnnotationHolder
 import com.intellij.lang.annotation.Annotator
 import com.intellij.lang.annotation.HighlightSeverity
+import com.intellij.openapi.editor.colors.CodeInsightColors
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 
 /**
- * Greys out the branches a conditional directive excludes (CLAUDE.md §20.4 phase 2).
+ * Greys out the branches a conditional directive excludes (CLAUDE.md §20.4).
  *
  * The code stays in the PSI and stays editable — §20.4 requires it. Only its appearance changes, which is
  * the whole point: the user must be able to see *and edit* the branch that this configuration does not
@@ -17,22 +18,27 @@ import com.intellij.psi.PsiFile
  *
  * Annotates once per file, on the file element, rather than per element: the ranges come from a single
  * left-to-right pass over the directives, and re-deriving them for every element in the file would be
- * quadratic.
+ * quadratic. The message says *why* the branch is dead — which symbol, in which state — because
+ * "X is not defined" under an `{$IFNDEF X}` branch was the opposite of the truth.
  */
 class PascalInactiveBranchAnnotator : Annotator {
 
     override fun annotate(element: PsiElement, holder: AnnotationHolder) {
         val file = element as? PsiFile ?: return
-        val defines = PascalDefinesSettings.getInstance(file.project).activeDefines()
+        val configuration = PascalConditionalConfiguration.strict(PascalDefinesSettings.getInstance(file.project).activeDefines())
 
-        PascalConditionalBranches.inactiveRangesIn(file, defines).forEach { branch ->
-            holder.newAnnotation(
-                HighlightSeverity.INFORMATION,
-                PascalBundle.message("directive.inactiveBranch", branch.reason),
-            )
+        PascalConditionalBranches.inactiveRangesIn(file, configuration).forEach { branch ->
+            holder.newAnnotation(HighlightSeverity.INFORMATION, messageFor(branch.reason))
                 .range(branch.range)
-                .textAttributes(com.intellij.openapi.editor.colors.CodeInsightColors.NOT_USED_ELEMENT_ATTRIBUTES)
+                .textAttributes(CodeInsightColors.NOT_USED_ELEMENT_ATTRIBUTES)
                 .create()
         }
+    }
+
+    private fun messageFor(reason: PascalInactiveReason): String = when (reason) {
+        is PascalInactiveReason.SymbolUndefined -> PascalBundle.message("directive.inactive.undefined", reason.symbol)
+        is PascalInactiveReason.SymbolDefined -> PascalBundle.message("directive.inactive.defined", reason.symbol)
+        is PascalInactiveReason.ConditionFalse -> PascalBundle.message("directive.inactive.false", reason.expression)
+        PascalInactiveReason.EarlierBranchTaken -> PascalBundle.message("directive.inactive.taken")
     }
 }

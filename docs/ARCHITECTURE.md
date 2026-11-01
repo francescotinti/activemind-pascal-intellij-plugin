@@ -84,8 +84,14 @@ generic substitution — and returns `Unknown` rather than guessing. Arithmetic 
 the result type depends on promotion rules and operator overloads.
 
 **Directives** (`directives/`) give the opaque `{$…}` token meaning: one parser serves both include
-navigation and conditional evaluation. Inactive branches are reported as ranges, never removed from the
-PSI — excluded code stays parsed, editable and navigable (§20.4, in the appendix below).
+navigation and conditional evaluation. Evaluation (`PascalConditionalBranches`) runs on the **lexer** over
+the file's text, against a `PascalConditionalConfiguration` — symbols known defined, known undefined, the
+numeric version macros, and whether an unmentioned symbol is undefined (a project unit, as for `fpc`) or
+unknown (a library file or a fragment). The logic is three-valued (`PascalDefineState`, Kleene), so only a
+branch the configuration can *prove* dead is reported; `{$IF expr}` is parsed by `PascalConditionalExpression`,
+and what it cannot read (`declared`, `sizeof`, `option`) is unknown, never false. Inactive branches are
+reported as ranges, never removed from the PSI — excluded code stays parsed, editable and navigable
+(§20.4, in the appendix below).
 
 ## Layer C — project model
 
@@ -423,7 +429,8 @@ Fase 2:
 
 Fase 3:
 
-- espressioni condizionali FPC;
+- espressioni condizionali FPC — **consegnata in 1.26.0** (`{$IF}`, `{$ELSEIF}`, `{$IFOPT}` come ignoto,
+  `{$MODE}`; logica a tre valori);
 - include;
 - mode/target-dependent defines;
 - cache per configuration.

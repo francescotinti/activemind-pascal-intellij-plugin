@@ -37,15 +37,25 @@ data class PascalDirective(val name: String, val argument: String) {
     }
 }
 
-/** The directives the plugin understands. Everything else is preserved and ignored. */
+/**
+ * The directives the plugin understands. Everything else is preserved and ignored.
+ *
+ * Every conditional form has a kind of its own, including the ones the plugin cannot evaluate
+ * (`IF_OPTION`): the evaluator must open a frame for each of them, or their `{$ENDIF}` would close the
+ * enclosing conditional — which is what happened while `{$IF}` and `{$IFOPT}` were `OTHER` (1.25.0).
+ */
 enum class PascalDirectiveKind {
     INCLUDE,
     IF_DEFINED,
     IF_NOT_DEFINED,
+    IF_EXPRESSION,
+    IF_OPTION,
+    ELSE_IF,
     ELSE_BRANCH,
     END_IF,
     DEFINE,
     UNDEFINE,
+    MODE,
     OTHER,
     ;
 
@@ -56,10 +66,14 @@ enum class PascalDirectiveKind {
             "i", "include" -> INCLUDE
             "ifdef" -> IF_DEFINED
             "ifndef" -> IF_NOT_DEFINED
+            "if", "ifc" -> IF_EXPRESSION
+            "ifopt" -> IF_OPTION
+            "elseif", "elifc" -> ELSE_IF
             "else", "elsec" -> ELSE_BRANCH
-            "endif", "ifend" -> END_IF
-            "define" -> DEFINE
-            "undef" -> UNDEFINE
+            "endif", "ifend", "endc" -> END_IF
+            "define", "definec" -> DEFINE
+            "undef", "undefc" -> UNDEFINE
+            "mode" -> MODE
             else -> OTHER
         }
     }

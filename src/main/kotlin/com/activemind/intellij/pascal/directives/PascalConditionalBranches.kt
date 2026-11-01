@@ -1,97 +1,193 @@
 package com.activemind.intellij.pascal.directives
 
+import com.activemind.intellij.pascal.lexer.PascalLexerAdapter
 import com.activemind.intellij.pascal.psi.PascalTypes
 import com.intellij.openapi.util.TextRange
-import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
-import com.intellij.psi.util.PsiTreeUtil
 
-/** A stretch of source that a conditional directive excludes, given the active defines. */
-data class PascalInactiveBranch(val range: TextRange, val reason: String)
+/** Why a branch is inactive: what the annotator says, and what a reader of the indices could be told. */
+sealed interface PascalInactiveReason {
+    data class SymbolUndefined(val symbol: String) : PascalInactiveReason
+    data class SymbolDefined(val symbol: String) : PascalInactiveReason
+    data class ConditionFalse(val expression: String) : PascalInactiveReason
+    data object EarlierBranchTaken : PascalInactiveReason
+}
+
+/** A stretch of source that a conditional directive excludes, given the configuration. */
+data class PascalInactiveBranch(val range: TextRange, val reason: PascalInactiveReason)
+
+/** A compiler directive found by lexing, with where it sits in the text. */
+data class PascalDirectiveToken(val startOffset: Int, val endOffset: Int, val directive: PascalDirective)
 
 /**
- * Evaluates `{$IFDEF}` / `{$IFNDEF}` / `{$ELSE}` / `{$ENDIF}` over a file (CLAUDE.md §20.4 phase 2).
+ * Evaluates the conditional directives of a file against a [PascalConditionalConfiguration] and reports
+ * the ranges that are provably inactive (CLAUDE.md §20.4).
  *
  * **Nothing is removed from the PSI.** §20.4 is explicit that an inactive branch stays parsed and stays
- * editable; this only reports which ranges are inactive, so an annotator can grey them out. Removing them
- * would make the text un-editable and navigation inside them impossible, which is a worse trade than
- * showing code that will not compile in this configuration.
+ * editable; this only reports which ranges are inactive, for the annotator to grey out and, from 1.28.0,
+ * for the stub builder to leave out of the indices.
  *
- * `{$DEFINE}` and `{$UNDEF}` inside the file are honoured, in source order, on top of the project's
- * defines — that is what makes a unit that defines its own flags behave correctly.
+ * Works on **text**, by lexing: the stub builder runs on a file whose PSI is a throwaway copy, the
+ * annotator runs on every highlighting pass, and walking the whole tree for a handful of comment leaves
+ * (what 1.25.0 did) allocated a list of every element in the file each time. The lexer already knows a
+ * directive from a comment and from an apostrophe inside a string; a regular expression would not
+ * (Appendix E).
  *
- * Expressions (`{$IF Defined(A) and Defined(B)}`) are **not** evaluated: that is §20.4 phase 3. An
- * unrecognised conditional leaves everything after it active, because showing code as live when it might
- * not be is the safer error — the alternative greys out code the user can actually reach.
+ * Three-valued: a condition is DEFINED, UNDEFINED or UNKNOWN ([PascalDefineState]), and only an UNDEFINED
+ * branch is reported. Every conditional opens a frame — `{$IF}`, `{$IFOPT}` and `{$ELSEIF}` included, which
+ * before 1.26.0 opened none and so let their `{$ENDIF}` close the *enclosing* `{$IFDEF}`. A `{$DEFINE}` is
+ * honoured only when every open frame is DEFINED; under an UNDEFINED frame it is dead code, under an
+ * UNKNOWN frame the symbol becomes unknown itself. `{$MODE X}` defines `FPC_X` and undefines the other mode
+ * symbols, as the compiler does.
  */
 object PascalConditionalBranches {
 
-    fun inactiveRangesIn(file: PsiFile, projectDefines: Set<String>): List<PascalInactiveBranch> {
-        val directives = PsiTreeUtil.findChildrenOfType(file, PsiElement::class.java)
-            .filter { it.node?.elementType == PascalTypes.COMPILER_DIRECTIVE }
-            .sortedBy { it.textRange.startOffset }
+    fun inactiveRangesIn(file: PsiFile, configuration: PascalConditionalConfiguration): List<PascalInactiveBranch> =
+        inactiveRangesIn(file.text, configuration)
+
+    fun inactiveRangesIn(text: CharSequence, configuration: PascalConditionalConfiguration): List<PascalInactiveBranch> {
+        val directives = directivesIn(text)
         if (directives.isEmpty()) return emptyList()
-
-        val defined = projectDefines.map { it.lowercase() }.toMutableSet()
-        val inactive = mutableListOf<PascalInactiveBranch>()
-        val stack = ArrayDeque<OpenConditional>()
-
-        directives.forEach { element ->
-            val directive = PascalDirective.parse(element.text) ?: return@forEach
-            val symbol = directive.argument.trim().substringBefore(' ')
-
-            when (directive.kind) {
-                PascalDirectiveKind.DEFINE -> if (stack.none { it.suppressed }) defined += symbol.lowercase()
-                PascalDirectiveKind.UNDEFINE -> if (stack.none { it.suppressed }) defined -= symbol.lowercase()
-
-                PascalDirectiveKind.IF_DEFINED, PascalDirectiveKind.IF_NOT_DEFINED -> {
-                    val holds = (symbol.lowercase() in defined) ==
-                        (directive.kind == PascalDirectiveKind.IF_DEFINED)
-                    stack.addLast(
-                        OpenConditional(
-                            branchStart = element.textRange.endOffset,
-                            active = holds,
-                            symbol = symbol,
-                            // A nested conditional inside a dead branch is dead whatever it says.
-                            suppressed = stack.any { it.suppressed || !it.active },
-                        )
-                    )
-                    if (!holds) Unit
-                }
-
-                PascalDirectiveKind.ELSE_BRANCH -> {
-                    val open = stack.removeLastOrNull() ?: return@forEach
-                    if (!open.active && !open.suppressed) {
-                        inactive += PascalInactiveBranch(
-                            TextRange(open.branchStart, element.textRange.startOffset),
-                            open.symbol,
-                        )
-                    }
-                    stack.addLast(
-                        open.copy(branchStart = element.textRange.endOffset, active = !open.active)
-                    )
-                }
-
-                PascalDirectiveKind.END_IF -> {
-                    val open = stack.removeLastOrNull() ?: return@forEach
-                    if (!open.active && !open.suppressed) {
-                        inactive += PascalInactiveBranch(
-                            TextRange(open.branchStart, element.textRange.startOffset),
-                            open.symbol,
-                        )
-                    }
-                }
-
-                else -> Unit
-            }
-        }
-        return inactive.filterNot { it.range.isEmpty }
+        return Evaluation(configuration).run(directives)
     }
 
-    private data class OpenConditional(
-        val branchStart: Int,
-        val active: Boolean,
-        val symbol: String,
-        val suppressed: Boolean,
+    /** Every compiler directive of [text] in source order, found by lexing rather than by walking a tree. */
+    fun directivesIn(text: CharSequence): List<PascalDirectiveToken> {
+        val lexer = PascalLexerAdapter()
+        lexer.start(text)
+        val found = mutableListOf<PascalDirectiveToken>()
+        while (lexer.tokenType != null) {
+            if (lexer.tokenType == PascalTypes.COMPILER_DIRECTIVE) {
+                PascalDirective.parse(text.subSequence(lexer.tokenStart, lexer.tokenEnd).toString())
+                    ?.let { found += PascalDirectiveToken(lexer.tokenStart, lexer.tokenEnd, it) }
+            }
+            lexer.advance()
+        }
+        return found
+    }
+
+    /** The symbols a `{$MODE}` chooses between; one is defined, the others undefined. */
+    private val MODE_SYMBOLS = listOf(
+        "FPC_FPC", "FPC_OBJFPC", "FPC_DELPHI", "FPC_DELPHIUNICODE", "FPC_TP", "FPC_MACPAS", "FPC_ISO",
+        "FPC_EXTENDEDPASCAL",
     )
+
+    private class Frame(
+        var branchStart: Int,
+        var current: PascalDefineState,
+        var reason: PascalInactiveReason,
+        /** Some branch of this frame so far was DEFINED: every later one is dead. */
+        var anyTaken: Boolean,
+        /** Some branch of this frame so far was UNKNOWN: a later one cannot be proven taken. */
+        var anyUnknown: Boolean,
+        /** An enclosing branch is UNDEFINED and already reported; this frame's ranges would be inside it. */
+        val coveredByDeadOuter: Boolean,
+    )
+
+    private class Evaluation(private var configuration: PascalConditionalConfiguration) {
+        private val stack = ArrayDeque<Frame>()
+        private val inactive = mutableListOf<PascalInactiveBranch>()
+
+        fun run(directives: List<PascalDirectiveToken>): List<PascalInactiveBranch> {
+            directives.forEach { token ->
+                val argument = token.directive.argument.trim()
+                when (token.directive.kind) {
+                    PascalDirectiveKind.DEFINE -> redefine(listOf(symbolOf(argument))) { it.withDefined(symbolOf(argument)) }
+                    PascalDirectiveKind.UNDEFINE -> redefine(listOf(symbolOf(argument))) { it.withUndefined(symbolOf(argument)) }
+                    PascalDirectiveKind.MODE -> {
+                        val chosen = "FPC_" + symbolOf(argument).uppercase()
+                        redefine(MODE_SYMBOLS + chosen) { configuration ->
+                            MODE_SYMBOLS.fold(configuration) { c, mode -> c.withUndefined(mode) }.withDefined(chosen)
+                        }
+                    }
+
+                    PascalDirectiveKind.IF_DEFINED -> {
+                        val symbol = symbolOf(argument)
+                        open(token, configuration.stateOf(symbol), PascalInactiveReason.SymbolUndefined(symbol))
+                    }
+                    PascalDirectiveKind.IF_NOT_DEFINED -> {
+                        val symbol = symbolOf(argument)
+                        open(token, !configuration.stateOf(symbol), PascalInactiveReason.SymbolDefined(symbol))
+                    }
+                    PascalDirectiveKind.IF_EXPRESSION ->
+                        open(token, PascalConditionalExpression.evaluate(argument, configuration), PascalInactiveReason.ConditionFalse(argument))
+                    // An option switch (`{$IFOPT H+}`) depends on compiler state the plugin does not track.
+                    PascalDirectiveKind.IF_OPTION ->
+                        open(token, PascalDefineState.UNKNOWN, PascalInactiveReason.ConditionFalse(argument))
+
+                    PascalDirectiveKind.ELSE_IF ->
+                        switchBranch(token, PascalConditionalExpression.evaluate(argument, configuration), PascalInactiveReason.ConditionFalse(argument))
+                    PascalDirectiveKind.ELSE_BRANCH ->
+                        switchBranch(token, PascalDefineState.DEFINED, PascalInactiveReason.EarlierBranchTaken)
+
+                    PascalDirectiveKind.END_IF -> {
+                        val frame = stack.removeLastOrNull() ?: return@forEach
+                        closeBranch(frame, token.startOffset)
+                    }
+
+                    PascalDirectiveKind.INCLUDE, PascalDirectiveKind.OTHER -> Unit
+                }
+            }
+            return inactive
+        }
+
+        /** `{$IFDEF X}`'s symbol is the first identifier of the argument; whatever follows is noise. */
+        private fun symbolOf(argument: String): String = argument.takeWhile { it.isLetterOrDigit() || it == '_' }
+
+        private fun open(token: PascalDirectiveToken, state: PascalDefineState, reason: PascalInactiveReason) {
+            stack.addLast(
+                Frame(
+                    branchStart = token.endOffset,
+                    current = state,
+                    reason = reason,
+                    anyTaken = state == PascalDefineState.DEFINED,
+                    anyUnknown = state == PascalDefineState.UNKNOWN,
+                    coveredByDeadOuter = stack.any { it.coveredByDeadOuter || it.current == PascalDefineState.UNDEFINED },
+                )
+            )
+        }
+
+        /**
+         * `{$ELSE}` / `{$ELSEIF}`: the branch so far ends, another begins in the same frame. It is taken only
+         * when no earlier branch was, and when its own condition holds; an earlier UNKNOWN branch makes a
+         * later DEFINED one unknowable, but a later UNDEFINED one is dead regardless.
+         */
+        private fun switchBranch(token: PascalDirectiveToken, condition: PascalDefineState, reason: PascalInactiveReason) {
+            val frame = stack.lastOrNull() ?: return
+            closeBranch(frame, token.startOffset)
+            val next = when {
+                frame.anyTaken -> PascalDefineState.UNDEFINED
+                condition == PascalDefineState.UNDEFINED -> PascalDefineState.UNDEFINED
+                frame.anyUnknown -> PascalDefineState.UNKNOWN
+                else -> condition
+            }
+            frame.branchStart = token.endOffset
+            frame.current = next
+            frame.reason = if (frame.anyTaken) PascalInactiveReason.EarlierBranchTaken else reason
+            frame.anyTaken = frame.anyTaken || next == PascalDefineState.DEFINED
+            frame.anyUnknown = frame.anyUnknown || next == PascalDefineState.UNKNOWN
+        }
+
+        private fun closeBranch(frame: Frame, endOffset: Int) {
+            if (frame.current != PascalDefineState.UNDEFINED || frame.coveredByDeadOuter) return
+            if (endOffset <= frame.branchStart) return
+            inactive += PascalInactiveBranch(TextRange(frame.branchStart, endOffset), frame.reason)
+        }
+
+        /**
+         * A `{$DEFINE}`/`{$UNDEF}`/`{$MODE}` counts only where the compiler would read it: under frames that
+         * are all DEFINED. Under a dead frame it is dead text. Under an UNKNOWN frame the plugin cannot say
+         * whether it ran, so the symbol it names becomes unknown rather than being guessed either way.
+         */
+        private fun redefine(
+            touched: List<String>,
+            change: (PascalConditionalConfiguration) -> PascalConditionalConfiguration,
+        ) {
+            when {
+                stack.all { it.current == PascalDefineState.DEFINED } -> configuration = change(configuration)
+                stack.any { it.current == PascalDefineState.UNDEFINED } -> Unit
+                else -> configuration = touched.fold(configuration) { c, symbol -> c.withUnknown(symbol) }
+            }
+        }
+    }
 }
