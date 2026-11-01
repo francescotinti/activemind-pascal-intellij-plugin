@@ -3406,3 +3406,51 @@ ROADMAP. `stubVersion` 10: nessuna modifica a grammatica o formato, ma cambia *q
 Gate: 1015 test, 0 failures; `verifyPlugin` `Compatible` su entrambe le build. Non eseguiti: `corpusTest`
 (nessuna modifica al parser), la prova manuale in `runIde` sul progetto dell'utente con `uses SysUtils, Classes`
 — la prova vera della lettura lenient sulla RTL, che una fixture light non può fare.
+
+## 1.28.1 — `Ctrl+B` su `IntToStr`: lo scope della ricerca non arrivava ai frammenti
+
+Segnalazione dell'utente subito dopo la 1.28.0, provando proprio la cosa chiesta — Ctrl+B su `IntToStr` con
+`uses SysUtils, Classes`: "Cannot find declaration to go to". Il sospetto naturale era la lettura lenient
+della RTL appena introdotta. Non era quello: il test d'integrazione sulla RTL reale passava, ma misurava il
+**completamento**, che passa da `PascalImportedSymbols.importedDeclarations` (PSI composta con gli include). Un
+riferimento passa da `PascalOverloads.candidates` → `resolveAll` → `StubIndex.getElements` con scope
+`filesScope(usedUnitVirtualFiles)`: **i soli file delle unit in `uses`**. Lo stub di `IntToStr` sta in
+`sysstrh.inc`, due include sotto `sysutils.pp`, cioè in un file fuori da quello scope. Il percorso è invariato
+dalla release che compose gli include: il difetto era lì da allora, e nessun test faceva `resolve()` su un nome
+dichiarato in un frammento. Ora due lo fanno: uno light con una unit a forma di RTL, uno opt-in sulla RTL vera.
+
+La correzione: `usedUnitVirtualFiles` include la chiusura degli include che partono dall'**interface** di ogni
+unit usata, da `PascalIncludes.interfaceIncludesCached` — calcolata sul testo (dalla 1.28.0 `includeDirectivesIn`
+lessica, non carica alberi) e in cache sulla unit con dipendenze unit, frammenti e tracker della configurazione.
+"Interface" e non "tutti": il primo tentativo con la chiusura intera restituiva anche `sysstr.inc`, il frammento
+dei **corpi** incluso dall'implementation di `sysutils.pp`, perché un frammento è `interfaceVisible` per regola e
+non sa da quale sezione è incluso. La distinzione si fa alla unit, seguendo solo le `{$i}` prima della parola
+`implementation`. Anche il completamento (`publicDeclarationsCached`) usa ora la stessa chiusura; ne beneficia
+`PascalHelpers`, che usa lo stesso scope per gli helper indicizzati.
+
+La chiusura "interface" ha fatto cadere un test che passava per il motivo sbagliato: `FileExists` era offerta
+dal completamento, ma dal **corpo** in `filutil.inc`. La heading in `filutilh.inc` non era mai stata vista:
+quel frammento non parsa oltre `TSearchRec`, dove un campo porta `deprecated 'use TimeStamp instead'`, una hint
+directive che la grammatica accetta sulle routine e non sui campi di record; il recupero d'errore inghiotte il
+resto del file, `FileExists` compresa. È un gap del parser, annotato in ROADMAP nella coda lunga, e **non**
+corretto qui (richiede `Pascal.bnf`, `stubVersion` e i test del parser: una release a sé). Il test chiede ora
+`ExtractFileExt`, in `finah.inc`, sia in completamento sia in risoluzione. Nel progetto dell'utente Ctrl+B su
+`IntToStr` ora arriva alle tre heading; su `FileExists` ancora no, finché il parser non legge i campi con hint. Settimo caso per la lista
+dei sintomi che indicano il sottosistema sbagliato.
+
+### Un guasto della build, non del codice
+
+`PascalIncludes.directIncludes(file)` ha preso un secondo parametro con default, cioè in bytecode è diventata
+`directIncludes(PsiFile, Integer)` più `directIncludes$default`. Un test che la chiama ha continuato a fallire con
+`NoSuchMethodError: directIncludes(PsiFile)` dopo aver cancellato le classi di test e perfino dopo `gradlew clean`:
+`javap` mostrava il main nuovo (tutte le copie: `build/classes`, `build/instrumented`, i jar della sandbox) e il
+test compilato contro la firma vecchia. Né `clean` né `--no-build-cache` hanno cambiato il bytecode del test:
+l'ha fatto solo `compileTestKotlin --rerun`, dopo il quale la chiamata è diventata `directIncludes$default`. Il
+colpevole è quindi la **compilazione incrementale di Kotlin** (daemon e snapshot del classpath), che non ha
+visto come cambiamento d'ABI l'aggiunta di un parametro con default a una funzione di un `object`. Era già scritto,
+in `docs/TROUBLESHOOTING.md` §28.14, e la seconda volta è costato comunque quattro giri di gate: se un
+`NoSuchMethodError` sopravvive a `clean`, non è il codice; `javap` sulle due classi lo dice in trenta secondi, e
+`--rerun` sul task di compilazione dei test è la cura.
+
+Gate: 1019 test, 0 failures (con `--no-build-cache`); `verifyPlugin` `Compatible` su entrambe le build;
+`PascalRtlIntegrationTest` 3/3 con `FPC_SOURCE_DIR=/usr/share/fpcsrc`.

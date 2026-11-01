@@ -7,6 +7,15 @@ All notable, user-visible changes to the Object Pascal plugin. Format based on
 Engineering detail — decisions, verified facts and things deliberately left out — lives in
 `docs/HISTORY.md`. This file records only what a user of the plugin would notice.
 
+## [1.28.1] — 2026-11-01
+
+### Fixed
+- **Go to Declaration on a name a unit exports through an include.** `Ctrl+B` on `IntToStr`, `FileExists`
+  or any other routine the RTL declares in an `.inc` fragment said "Cannot find declaration to go to",
+  while completion offered the same name: resolution looked only in the used units' own files, and the
+  declaration's text is two includes below `sysutils.pp`. The lookup now covers every fragment a used unit
+  includes, for navigation, overload resolution and Parameter Info alike.
+
 ## [1.28.0] — 2026-11-01
 
 ### Changed

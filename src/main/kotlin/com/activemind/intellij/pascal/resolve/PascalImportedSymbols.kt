@@ -112,24 +112,38 @@ object PascalImportedSymbols {
      */
     fun publicDeclarationsCached(unit: PascalFile): List<PascalNamedElement> =
         CachedValuesManager.getCachedValue(unit) {
-            val included = PascalIncludes.transitiveIncludes(unit)
+            val included = PascalIncludes.interfaceIncludesCached(unit)
             // Depend on the fragments too: editing one must be reflected in the unit that includes it —
             // and on the conditional configuration, which decides which declarations exist at all.
             val dependencies = (listOf<Any>(unit, PascalDefinesSettings.getInstance(unit.project).tracker) + included).toTypedArray()
             CachedValueProvider.Result.create(publicDeclarationsOf(unit, included), *dependencies)
         }
 
-    /** Virtual files of the used units, for callers that need to scope an index query. */
+    /** Virtual files of the used units and their fragments, for callers that need to scope an index query. */
     fun usedUnitFilesFor(file: PascalFile): Collection<VirtualFile> = usedUnitVirtualFiles(file)
 
-    /** Virtual files of the used units, resolved through the uses-item references. */
+    /**
+     * Virtual files of the used units **and of every fragment they include**, resolved through the
+     * uses-item references.
+     *
+     * The fragments are not optional. A declaration's stub lives in the file that holds its text, and for
+     * most of the RTL's public interface that file is an `.inc`: `IntToStr` is in `sysstrh.inc`, two
+     * includes below `sysutils.pp`. A lookup scoped to the units' own files found none of them — completion,
+     * which walks the composed PSI, offered `IntToStr` while Go to Declaration said it did not exist
+     * (reported 2026-11-01). Only the fragments the unit's *interface* reaches: `sysstr.inc`, with the
+     * bodies, hangs off the implementation and is not exported. The closure comes from text, through
+     * `PascalIncludes`, and is cached per unit.
+     */
     private fun usedUnitVirtualFiles(file: PascalFile): Collection<VirtualFile> =
         CachedValuesManager.getCachedValue(file) {
+            val files = usedUnitFiles(file)
+                .flatMap { unit -> listOf(unit) + PascalIncludes.interfaceIncludesCached(unit) }
+                .mapNotNull { it.virtualFile }
+                .distinct()
             CachedValueProvider.Result.create(
-                usesItemsOf(file)
-                    .mapNotNull { (it.reference?.resolve() as? PascalFile)?.virtualFile }
-                    .distinct(),
+                files,
                 PsiModificationTracker.MODIFICATION_COUNT,
+                PascalDefinesSettings.getInstance(file.project).tracker,
             )
         }
 

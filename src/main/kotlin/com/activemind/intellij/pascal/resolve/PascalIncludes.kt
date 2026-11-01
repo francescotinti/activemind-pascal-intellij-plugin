@@ -14,7 +14,11 @@ import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiManager
 import com.intellij.psi.search.FilenameIndex
 import com.intellij.psi.search.GlobalSearchScope
+import com.intellij.psi.util.CachedValueProvider
+import com.intellij.psi.util.CachedValuesManager
 import com.intellij.psi.util.PsiTreeUtil
+import com.activemind.intellij.pascal.project.PascalDefinesSettings
+import com.activemind.intellij.pascal.lexer.PascalLexerAdapter
 import com.intellij.util.indexing.FileBasedIndex
 
 /**
@@ -54,10 +58,56 @@ object PascalIncludes {
         return result
     }
 
-    /** The files named by the include directives written directly in [file]. */
-    fun directIncludes(file: PsiFile): List<PsiFile> {
+    /**
+     * The fragments a unit's **interface** reaches, transitively: what the unit exports through `{$i}`.
+     *
+     * A fragment cannot tell which section included it — the same `.inc` is public in one unit and private
+     * in another — so the distinction is made here, at the unit, by following only the include directives
+     * written before its `implementation` keyword; from a fragment onwards every include counts. `sysutils.pp`
+     * includes `sysutilh.inc` in its interface and `sysstr.inc` in its implementation; `IntToStr`'s heading is
+     * reachable from the first, its body only from the second, and an importer must see the heading alone.
+     *
+     * Cached on [unit] and invalidated when the unit, any fragment it reaches or the conditional configuration
+     * changes: resolution asks this for every used unit on every lookup, and re-lexing the RTL's twenty
+     * `sysutils` fragments per keystroke is what the cache spares.
+     */
+    fun interfaceIncludesCached(unit: PsiFile): List<PsiFile> =
+        CachedValuesManager.getCachedValue(unit) {
+            val included = interfaceIncludes(unit)
+            val dependencies = (listOf<Any>(unit, PascalDefinesSettings.getInstance(unit.project).tracker) + included).toTypedArray()
+            CachedValueProvider.Result.create(included, *dependencies)
+        }
+
+    fun interfaceIncludes(unit: PsiFile): List<PsiFile> {
+        val visited = mutableSetOf(unit.viewProvider.virtualFile)
+        val result = mutableListOf<PsiFile>()
+        var frontier = directIncludes(unit, before = implementationOffsetOf(unit.viewProvider.contents))
+            .filter { visited.add(it.viewProvider.virtualFile) }
+        result += frontier
+        repeat(MAX_DEPTH - 1) {
+            if (frontier.isEmpty()) return result
+            val next = frontier.flatMap(::directIncludes).filter { visited.add(it.viewProvider.virtualFile) }
+            result += next
+            frontier = next
+        }
+        return result
+    }
+
+    /** Offset of the top-level `implementation` keyword, or null when the text has none (a program, a fragment). */
+    private fun implementationOffsetOf(text: CharSequence): Int? {
+        val lexer = PascalLexerAdapter()
+        lexer.start(text)
+        while (lexer.tokenType != null) {
+            if (lexer.tokenType == PascalTypes.IMPLEMENTATION) return lexer.tokenStart
+            lexer.advance()
+        }
+        return null
+    }
+
+    /** The files named by the include directives written directly in [file], optionally only those [before] an offset. */
+    fun directIncludes(file: PsiFile, before: Int? = null): List<PsiFile> {
         val directory = file.originalFile.viewProvider.virtualFile.parent
-        return includeDirectivesIn(file).mapNotNull { name -> resolve(file, name, directory) }
+        return includeDirectivesIn(file, before).mapNotNull { name -> resolve(file, name, directory) }
     }
 
     /**
@@ -66,9 +116,10 @@ object PascalIncludes {
      * *index*, which has no project, keeps recording both branches — a harmless over-approximation of the
      * edges, pinned by a test.
      */
-    private fun includeDirectivesIn(file: PsiFile): List<String> {
+    private fun includeDirectivesIn(file: PsiFile, before: Int? = null): List<String> {
         val inactive = PascalInactiveRanges.of(file)
         return PascalConditionalBranches.directivesIn(file.viewProvider.contents)
+            .filter { before == null || it.startOffset < before }
             .filterNot { PascalInactiveRanges.covers(inactive, TextRange(it.startOffset, it.endOffset)) }
             .mapNotNull { PascalIncludeIndex.includedNameOf(it.directive) }
             .distinct()

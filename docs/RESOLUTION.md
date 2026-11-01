@@ -14,7 +14,7 @@ For a bare name at some position, in order — the first hit wins:
 | 1. Names introduced by the innermost node, walking outwards | `resolve/PascalScopes.kt` — `visibleDeclarations` | parameters, locals, nested routines, and the members a `with` injects |
 | 2. Members of the enclosing type — lexically, or as the implicit `Self` of a qualified method body | `types/PascalMembers.kt` via the scope walk (`CLASS_TYPE`/`RECORD_TYPE` are see-through); `resolve/PascalMethodOwners.kt` for `procedure TFoo.Bar;` | helpers first, then declared, then inherited |
 | 3. Declarations of the current file | same walk, sections are see-through | const/type/var/interface/implementation wrappers are transparent |
-| 4. Interface-visible declarations of the units in `uses` | `resolve/PascalImportedSymbols.kt` → stub indices | keyed lookup, not a scan |
+| 4. Interface-visible declarations of the units in `uses` — **and of the fragments they include** | `resolve/PascalImportedSymbols.kt` → stub indices, scoped to the units plus `PascalIncludes.transitiveIncludesCached` | keyed lookup, not a scan; the fragments are where most of the RTL's interface lives (1.28.1) |
 | 5. Compiler builtins | `resolve/PascalBuiltins.kt` | `WriteLn`, `Integer`, `Result`, … |
 
 **Dead branches do not exist (1.28.0).** Before any of the steps above, a declaration inside a conditional

@@ -205,6 +205,13 @@ Altri due posti dove una classe vecchia sopravvive a `clean`, da escludere nell'
 - `.intellijPlatform/sandbox/` — **fuori da `build/`**, quindi `clean` non lo tocca; si svuota con
   `./gradlew cleanSandbox`.
 
+**Aggiornamento 2026-11-01 (1.28.1).** Un secondo caso, con una variante: `clean` **e** `--no-build-cache` non sono
+bastati, perché il bytecode stantio veniva dalla compilazione incrementale di Kotlin, non dalla build cache —
+l'aggiunta di un parametro con default a una funzione di un `object` (`directIncludes(PsiFile)` →
+`directIncludes(PsiFile, Int?)` + `$default`) non è stata vista come cambiamento d'ABI. La cura che ha funzionato:
+`./gradlew compileTestKotlin --rerun`, poi la suite. Il controllo resta lo stesso: `javap -c` sulla classe di test
+e `javap -p` sulla classe chiamata; se la firma invocata non esiste più, è il compilatore, non il codice.
+
 ## 28.15 Nel diagramma non si capisce la gerarchia: le classi derivate non stanno sotto
 
 Il diagramma non impone una disposizione: la scelgono le impostazioni del grafo della piattaforma, ed è

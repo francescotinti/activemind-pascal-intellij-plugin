@@ -1,15 +1,15 @@
 # Roadmap
 
-What a 2.0 would need, why, and what it would cost. Written 2026-07-28; last revised 2026-11-01 (1.28.0), with
+What a 2.0 would need, why, and what it would cost. Written 2026-07-28; last revised 2026-11-01 (1.28.1), with
 1.25.0 shipped.
 
 `CHANGELOG.md` records what a user would notice in each release; `docs/HISTORY.md` records how the current
 state was reached and what remains unproven. This file is the only forward-looking document, and it is
 opinionated on purpose: a list of everything possible would help nobody choose.
 
-## Where 1.28.0 stands
+## Where 1.28.1 stands
 
-- 1015 tests green; Plugin Verifier reports `Compatible` against both `262.8665.337` (the compile target)
+- 1019 tests green; Plugin Verifier reports `Compatible` against both `262.8665.337` (the compile target)
   and `262.11879.100` (2026.2.4), with no deprecated, experimental or internal API.
 - Corpus: **43.5 % of Free Pascal's own 7 595 source files parse with zero error elements**, at a density
   of **6.2 error elements per 1000 lines** over 3.06 M lines, with zero exceptions and zero files
@@ -112,7 +112,11 @@ relaxing that guard is the visible payoff, and a release of its own.
 **The parser's long tail.** 43.5 % clean is honest but not a 2.0 number. Much of the remainder is out of
 scope by specification — Objective-C bridge bindings, Amiga/MorphOS platform code, generated ARM register
 maps — but not all of it. Target above 70 % by attacking the generic clusters and leaving the exotic ones
-documented.
+documented. One cluster with a face, found 2026-11-01: **hint directives on record fields** (`Time: Int64
+deprecated 'use TimeStamp instead';` in `TSearchRec`, `rtl/objpas/sysutils/filutilh.inc`). The grammar accepts
+`deprecated`/`platform`/`experimental` on routines and not on fields, recovery swallows the rest of the
+fragment, and with it `FileOpen`, `FileExists`, `FileAge` — the whole file API of `SysUtils` never resolves.
+A grammar change (`stubVersion` bump, fingerprint, parser tests valid and truncated), one release.
 
 **Three mapped resolution gaps**, all small and well bounded, from `docs/GRAMMAR-COVERAGE.md`:
 

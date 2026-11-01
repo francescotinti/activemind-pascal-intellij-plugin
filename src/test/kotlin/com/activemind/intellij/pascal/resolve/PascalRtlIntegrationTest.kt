@@ -73,8 +73,11 @@ class PascalRtlIntegrationTest : BasePlatformTestCase() {
         )
     }
 
-    /** A second name, from a different fragment, so the first is not passing by coincidence. */
-    fun testAFileRoutineIsOfferedToo() {
+    /**
+     * Go to Declaration, not completion: the indexed lookup behind a reference must reach a fragment two
+     * includes below the unit. This is the user's `Ctrl+B` on `IntToStr` (2026-11-01).
+     */
+    fun testIntToStrResolvesFromTheRealSysUtils() {
         if (!available) return
 
         myFixture.configureByText(
@@ -84,17 +87,55 @@ class PascalRtlIntegrationTest : BasePlatformTestCase() {
             uses
               SysUtils;
             begin
-              if FileExist<caret> then
+              WriteLn(IntToStr(1));
+            end.
+            """.trimIndent(),
+        )
+        val file = myFixture.file
+        val reference = file.findReferenceAt(file.text.indexOf("IntToStr(1)") + 1) as com.intellij.psi.PsiPolyVariantReference
+        // Three overloads (Longint, Int64, QWord) all take one argument: a poly-variant reference keeps them
+        // all and the IDE offers a chooser. What must not happen is zero targets.
+        val targets = reference.multiResolve(false).mapNotNull { it.element }
+        assertTrue("IntToStr must resolve into sysstrh.inc through two levels of include", targets.isNotEmpty())
+        assertEquals(setOf("sysstrh.inc"), targets.map { it.containingFile.name }.toSet())
+    }
+
+    /**
+     * A second name, from a different fragment, so the first is not passing by coincidence — and this time
+     * resolution too. `ExtractFileExt` is in `finah.inc`, which `sysutilh.inc` includes twice (once per
+     * `PathStr` macro value); the two inclusions are one file and one declaration.
+     *
+     * Not `FileExists`, which this test used to ask for: it is in `filutilh.inc`, and that fragment does not
+     * parse past `TSearchRec` — a record field carrying `deprecated 'use TimeStamp instead'`, a hint
+     * directive the grammar does not accept on fields (ROADMAP, parser long tail). The old assertion held
+     * only because the *body* in `filutil.inc` was in the closure; headings from the interface were never
+     * seen, and a passing test hid a parser gap.
+     */
+    fun testAFileNameRoutineIsOfferedAndResolvesToo() {
+        if (!available) return
+
+        myFixture.configureByText(
+            "Main.pas",
+            """
+            program Main;
+            uses
+              SysUtils;
+            begin
+              WriteLn(ExtractFileEx<caret>);
             end.
             """.trimIndent(),
         )
         myFixture.completeBasic()
-
         val items = myFixture.lookupElementStrings.orEmpty()
         assertTrue(
-            "FileExists is declared in filutilh.inc; lookup=$items",
-            items.any { it.equals("FileExists", ignoreCase = true) } ||
-                myFixture.file.text.contains("FileExists"),
+            "ExtractFileExt is declared in finah.inc; lookup=$items",
+            items.any { it.equals("ExtractFileExt", ignoreCase = true) } || myFixture.file.text.contains("ExtractFileExt"),
         )
+
+        myFixture.configureByText("Main2.pas", "program Main2;\nuses\n  SysUtils;\nbegin\n  WriteLn(ExtractFileExt('a.pas'));\nend.")
+        val file = myFixture.file
+        val target = file.findReferenceAt(file.text.indexOf("ExtractFileExt(") + 1)!!.resolve()
+        assertNotNull("ExtractFileExt must resolve into finah.inc", target)
+        assertEquals("finah.inc", target!!.containingFile.name)
     }
 }
