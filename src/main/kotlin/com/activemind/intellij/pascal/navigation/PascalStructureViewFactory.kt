@@ -345,6 +345,7 @@ internal object PascalStructureIcons {
         is PascalPropertyDecl -> AllIcons.Nodes.Property
         is PascalConstDecl -> AllIcons.Nodes.Constant
         is PascalVarDecl -> AllIcons.Nodes.Variable
+        is com.activemind.intellij.pascal.psi.PascalParameter -> AllIcons.Nodes.Parameter
         else -> AllIcons.Nodes.Type
     }
 

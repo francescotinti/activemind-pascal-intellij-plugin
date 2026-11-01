@@ -28,7 +28,10 @@ import com.intellij.util.ProcessingContext
  *
  * Level 1 offers contextual keywords, level 2 the lexical scope (parameters, locals, nested
  * routines) and level 3 the file's top-level declarations — the ordering required by
- * CLAUDE.md §13.1. Type-aware and member completion need the type system and are not claimed here.
+ * CLAUDE.md §13.1. After a `.` only the receiver's members are offered (level 4), through the type system.
+ *
+ * Every lookup built from a declaration carries it (`LookupElement.psiElement`, 1.34.0): that is what the
+ * documentation card beside the popup reads, through the same `PsiDocumentationTargetProvider` as Ctrl+Q.
  *
  * `DumbAware` on purpose: everything comes from the local PSI, so it keeps working while the
  * project is being indexed (§13.2).
@@ -135,11 +138,7 @@ private class PascalCompletionProvider : CompletionProvider<CompletionParameters
                 // One element, possibly several names: `X, Y: Integer` must offer both, or half the
                 // fields of an ordinary record are invisible.
                 com.activemind.intellij.pascal.resolve.PascalDeclaredNames.of(member).forEach { name ->
-                    result.addElement(
-                        LookupElementBuilder.create(name)
-                            .withTailText(member.signatureOrEmpty(), true)
-                            .withTypeText(member.typeTextForCompletion())
-                    )
+                    result.addElement(lookupFor(member, name))
                 }
             }
     }
@@ -154,18 +153,7 @@ private class PascalCompletionProvider : CompletionProvider<CompletionParameters
         val expected = PascalExpectedType.at(position)
         PascalScopes.completionCandidates(position).forEach { declaration ->
             com.activemind.intellij.pascal.resolve.PascalDeclaredNames.of(declaration).forEach { name ->
-            val element = LookupElementBuilder.create(name)
-                    .withTailText(declaration.signatureOrEmpty(), true)
-                    .withTypeText(declaration.typeTextForCompletion())
-                    .withInsertHandler { ctx, _ ->
-                        if (declaration is PascalRoutineDecl && declaration.takesArguments()) {
-                            // Only add parentheses when the routine actually has parameters:
-                            // Pascal calls a parameterless routine without them.
-                            ctx.document.insertString(ctx.tailOffset, "()")
-                            ctx.editor.caretModel.moveToOffset(ctx.tailOffset - 1)
-                        }
-                    }
-            result.addElement(prioritise(element, declaration, expected))
+                result.addElement(prioritise(lookupFor(declaration, name), declaration, expected))
             }
         }
     }
@@ -234,6 +222,23 @@ private class PascalCompletionProvider : CompletionProvider<CompletionParameters
     }
 
     /**
+     * One lookup for one name of a declaration: the declaration itself as the element (for the documentation
+     * card and navigation), its icon, what it takes, what it is or returns, and `()` on insertion only when the
+     * routine actually has parameters — Pascal calls a parameterless routine without them (SPEC §13.2).
+     */
+    private fun lookupFor(declaration: PascalNamedElement, name: String): LookupElementBuilder =
+        LookupElementBuilder.create(declaration as PsiElement, name)
+            .withIcon(com.activemind.intellij.pascal.navigation.PascalStructureIcons.forDeclaration(declaration))
+            .withTailText(declaration.signatureOrEmpty(), true)
+            .withTypeText(declaration.typeTextForCompletion())
+            .withInsertHandler { ctx, _ ->
+                if (declaration is PascalRoutineDecl && declaration.takesArguments()) {
+                    ctx.document.insertString(ctx.tailOffset, "()")
+                    ctx.editor.caretModel.moveToOffset(ctx.tailOffset - 1)
+                }
+            }
+
+    /**
      * What the routine takes, shown next to its name (CLAUDE.md §13.2).
      *
      * The popup used to say only "routine", which answers a question nobody was asking: the reason to
@@ -244,13 +249,22 @@ private class PascalCompletionProvider : CompletionProvider<CompletionParameters
         if (this is PascalRoutineDecl) PascalSignatures.parameters(this) else ""
 
     /**
-     * A function shows what it returns; everything else shows what it is.
-     *
-     * The return type is the more useful of the two for a function — that it is a function is already
-     * plain from the parentheses beside it.
+     * A function shows what it returns; a field, property, variable or parameter shows its declared type
+     * (1.34.0 — `Int64`, not `field`: the reason to look at a member list is to learn what each one holds);
+     * everything else shows what it is.
      */
     private fun PascalNamedElement.typeTextForCompletion(): String =
-        (this as? PascalRoutineDecl)?.let(PascalSignatures::returnType) ?: describeKind()
+        (this as? PascalRoutineDecl)?.let(PascalSignatures::returnType)
+            ?: declaredTypeText()
+            ?: describeKind()
+
+    private fun PascalNamedElement.declaredTypeText(): String? = when (this) {
+        is PascalFieldDecl -> typeRef?.text
+        is PascalPropertyDecl -> typeRef?.text
+        is PascalVarDecl -> typeRef?.text
+        is PascalParameter -> typeRef?.text
+        else -> null
+    }?.replace(Regex("\\s+"), " ")?.trim()?.takeIf { it.isNotEmpty() }
 
     private fun PascalNamedElement.describeKind(): String = when (this) {
         is PascalRoutineDecl -> "routine"

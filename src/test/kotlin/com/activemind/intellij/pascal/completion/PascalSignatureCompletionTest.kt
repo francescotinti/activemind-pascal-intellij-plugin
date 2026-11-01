@@ -152,4 +152,59 @@ class PascalSignatureCompletionTest : BasePlatformTestCase() {
         assertEquals("(Verbose: Boolean)", presentation.tailText)
         assertEquals("AnsiString", presentation.typeText)
     }
+
+    private val thing = """
+        program P;
+        type
+          TThing = class
+            FCount: Int64;
+            function Describe(Verbose: Boolean): AnsiString;
+            function DescribeAll: AnsiString;
+            property Count: Int64 read FCount;
+          end;
+        var
+          T: TThing;
+        begin
+          T.<caret>
+        end.
+        """.trimIndent()
+
+    private fun lookupFor(name: String): com.intellij.codeInsight.lookup.LookupElement {
+        myFixture.configureByText("T.pas", thing)
+        val elements = myFixture.completeBasic().orEmpty()
+        return elements.firstOrNull { it.lookupString == name } ?: error("$name not offered: ${elements.map { it.lookupString }}")
+    }
+
+    /** The lookup carries its declaration (1.34.0): that is what the documentation card beside the popup reads. */
+    fun testAMemberLookupCarriesItsDeclaration() {
+        val element = lookupFor("Describe")
+        assertTrue("psiElement is the method, got ${element.psiElement}", element.psiElement is com.activemind.intellij.pascal.psi.PascalRoutineDecl)
+        assertEquals("Describe", (element.psiElement as com.activemind.intellij.pascal.psi.PascalRoutineDecl).name)
+    }
+
+    /** A field or property shows its declared type, not the word `field` (1.34.0). */
+    fun testAFieldAndAPropertyShowTheirDeclaredType() {
+        assertEquals("Int64", LookupElementPresentation().also(lookupFor("FCount")::renderElement).typeText)
+        assertEquals("Int64", LookupElementPresentation().also(lookupFor("Count")::renderElement).typeText)
+    }
+
+    fun testMembersHaveIcons() {
+        assertEquals(com.intellij.icons.AllIcons.Nodes.Method, LookupElementPresentation().also(lookupFor("Describe")::renderElement).icon)
+        assertEquals(com.intellij.icons.AllIcons.Nodes.Field, LookupElementPresentation().also(lookupFor("FCount")::renderElement).icon)
+        assertEquals(com.intellij.icons.AllIcons.Nodes.Property, LookupElementPresentation().also(lookupFor("Count")::renderElement).icon)
+    }
+
+    /** Choosing a method with parameters inserts `()` and leaves the caret inside; a parameterless one gets none. */
+    fun testChoosingAMethodInsertsParenthesesOnlyWhenItTakesArguments() {
+        val withArguments = lookupFor("Describe")
+        myFixture.lookup.currentItem = withArguments
+        myFixture.finishLookup(com.intellij.codeInsight.lookup.Lookup.NORMAL_SELECT_CHAR)
+        assertTrue(myFixture.editor.document.text, myFixture.editor.document.text.contains("T.Describe()"))
+        assertEquals("caret between the parentheses", myFixture.editor.document.text.indexOf("T.Describe(") + "T.Describe(".length, myFixture.editor.caretModel.offset)
+
+        val without = lookupFor("DescribeAll")
+        myFixture.lookup.currentItem = without
+        myFixture.finishLookup(com.intellij.codeInsight.lookup.Lookup.NORMAL_SELECT_CHAR)
+        assertTrue(myFixture.editor.document.text, myFixture.editor.document.text.contains("T.DescribeAll\n"))
+    }
 }

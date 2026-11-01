@@ -7,6 +7,22 @@ All notable, user-visible changes to the Object Pascal plugin. Format based on
 Engineering detail — decisions, verified facts and things deliberately left out — lives in
 `docs/HISTORY.md`. This file records only what a user of the plugin would notice.
 
+## [1.34.0] — 2026-11-01
+
+### Added
+- **The member popup opens on the dot.** Typing `Stream.` shows the members of `Stream` at once — methods with
+  their parameters, properties and fields with their declared type, inherited members, each with an icon — no
+  `Ctrl+Space` needed. A dot in `3.14`, `0..3`, `end.`, a comment or a string opens nothing.
+- **Documentation beside the popup.** Every completion item built from a declaration carries it, so the
+  documentation card (automatic, or `Ctrl+Q` on the selected item) shows the signature, the comment above the
+  declaration, its kind and its file — the same card `Ctrl+Q` shows in the editor.
+- Choosing a method with parameters from the popup inserts `()` and leaves the caret inside; a parameterless
+  one gets no parentheses. Fields and properties show their type (`Int64`) instead of the word `field`.
+
+### Known limit
+- A compiler builtin in the popup (`WriteLn`) has no documentation card: the platform's hook for that is
+  experimental and the plugin does not use experimental API. `Ctrl+Q` on it in the editor works (1.33.0).
+
 ## [1.33.0] — 2026-11-01
 
 ### Added

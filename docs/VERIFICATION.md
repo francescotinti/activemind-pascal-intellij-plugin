@@ -88,6 +88,12 @@ valid properties. The actual legacy ones are `targetOutputDir` (lexer) and `targ
   (`RuntimeInvisibleAnnotations` of the field, not of the class). Implementing them and registering through
   `plugin.xml` (`platform.backend.documentation.targetProvider`, declared in `LangExtensionPoints.xml`) uses
   no internal member; `verifyPlugin` agrees.
+- Auto-popup (1.34.0, `javap -v -p` on `AutoPopupController`): `scheduleAutoPopup(Editor, CompletionType,
+  Condition<? super PsiFile>)` is public abstract with `@RequiresEdt` only; `scheduleAutoPopup(Editor)` and
+  `scheduleAutoPopup(Editor, Condition)` likewise; both `autoPopupMemberLookup` overloads are `@Deprecated`.
+  The platform's `CompletionAutoPopupHandler` schedules on `Character.isLetterOrDigit` and `_` only — a dot is
+  the language's job. `LookupElementDocumentationTargetProvider` is `@ApiStatus.Experimental` at class level
+  (plus `@OverrideOnly`): not used, so builtins get no documentation card inside the popup.
 - Kotlin UI DSL **v2** (`com.intellij.ui.dsl.builder`) is current; v1 (`com.intellij.ui.layout.*`)
   is an **error since 2025.1** and **fully removed in 2026.3**. Never touch `com.intellij.ui.layout`.
 - `<depends>com.intellij.modules.platform</depends>` remains the correct minimal dependency.

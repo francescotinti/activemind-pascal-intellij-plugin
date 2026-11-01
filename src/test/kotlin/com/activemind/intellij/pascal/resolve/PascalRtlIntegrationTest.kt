@@ -233,4 +233,27 @@ class PascalRtlIntegrationTest : BasePlatformTestCase() {
         val results = mapOf("O.Free" to fileOf("O.Free", 3), "TMine.Create" to fileOf("TMine.Create", 7), "M.ClassName" to fileOf("M.ClassName", 3), "TObject" to fileOf("TObject;", 1))
         assertEquals(results.toString(), mapOf("O.Free" to "objpash.inc", "TMine.Create" to "objpash.inc", "M.ClassName" to "objpash.inc", "TObject" to "objpash.inc"), results)
     }
+
+    /**
+     * The member popup on a real `TStream` (1.34.0, the user's `UEntitaArchivio.pas` line 39: `Stream.`): methods
+     * with their parameters, properties with their type, inherited `TObject` members — each lookup carrying the
+     * declaration the documentation card will show.
+     */
+    fun testTheMemberPopupOnARealStream() {
+        if (!available) return
+
+        myFixture.configureByText(
+            "UEntita.pas",
+            "unit UEntita;\ninterface\nuses SysUtils, Classes;\ntype\n  TEntita = class\n    procedure SaveToStream(Stream: TStream);\n  end;\nimplementation\nprocedure TEntita.SaveToStream(Stream: TStream);\nbegin\n  Stream.<caret>\nend;\nend.",
+        )
+        val items = myFixture.completeBasic().orEmpty().associateBy { it.lookupString }
+        val writeDWord = items["WriteDWord"] ?: error("WriteDWord not offered: ${items.keys.sorted()}")
+        val presentation = com.intellij.codeInsight.lookup.LookupElementPresentation().also(writeDWord::renderElement)
+        assertTrue("parameters shown, got '${presentation.tailText}'", presentation.tailText.orEmpty().startsWith("("))
+        assertEquals("classesh.inc", writeDWord.psiElement?.containingFile?.name)
+        val position = items["Position"] ?: error("Position not offered")
+        assertEquals("Int64", com.intellij.codeInsight.lookup.LookupElementPresentation().also(position::renderElement).typeText)
+        val free = items["Free"] ?: error("Free not offered")
+        assertEquals("objpash.inc", free.psiElement?.containingFile?.name)
+    }
 }

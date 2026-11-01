@@ -1922,6 +1922,9 @@ A dot scheduling the member popup was investigated as a candidate cause and **is
 end-to-end auto-popup test passes with and without the call, because the platform already opens the
 popup after a dot. The only overload that expresses it is deprecated, so it was removed rather than kept
 — a line that changes nothing is not worth `Compatible. 1 usage of deprecated API` on the verdict.
+*(Corrected in 1.34.0: the platform core does not open it — `CompletionAutoPopupHandler` fires on identifier
+characters only; the test passed through another handler. The plugin now schedules it itself, with the
+non-deprecated `scheduleAutoPopup(Editor, CompletionType, Condition)`. See the 1.34.0 section.)*
 
 Gates: 615 tests green; `verifyPlugin` `Compatible`.
 
@@ -3749,3 +3752,43 @@ Il testo: firma, descrizione e un rigo "dichiarato dal compilatore, senza una un
 
 1052 test, 0 failures; `verifyPlugin` `Compatible` su entrambe le build. Non eseguito: `corpusTest`
 (nessuna modifica al parser).
+
+## 1.34.0 — Il popup dei membri sul punto, con la scheda accanto
+
+Segnalazione dell'owner provando la 1.33.0: in `UEntitaArchivio.pas` riga 39, dopo `Stream.`, nessun popup;
+voleva tutti i membri accessibili, con i parametri, e la scheda di documentazione accanto alla voce
+selezionata, come Ctrl+Q la mostra per `WriteLn`.
+
+Riprodotto con i suoi file e la RTL vera: `completeBasic()` su `Stream.` dava **63 voci** corrette — la
+risoluzione non era in discussione. I difetti erano tre, tutti in `completion/`.
+
+### Il punto non apriva niente, e la storia diceva il contrario
+
+Il `PascalTypedHandler` reagiva solo a `(`. Il suo KDoc, e questa stessa HISTORY (1.11.x), sostenevano che "la
+piattaforma apre già il popup dopo un punto": `javap -c` su `CompletionAutoPopupHandler` dice che scatta su
+`Character.isLetterOrDigit` e `_`, e `TypedHandler` non contiene alcun `autoPopupMemberLookup`. Il test
+end-to-end di allora passava — e passa ancora, nel harness, anche senza il nostro handler — attraverso un
+altro handler che una impostazione può spegnere; nell'IDE dell'owner il popup non c'era. Ora lo schedula il
+plugin: `AutoPopupController.scheduleAutoPopup(editor, CompletionType.BASIC, condition)`, l'overload
+pubblico (solo `@RequiresEdt`, verificato con `javap -v -p`), non `autoPopupMemberLookup`, deprecato in
+entrambe le forme. La condizione è `PascalMemberDot.isMemberDot`: il leaf prima del caret è `DOT` e quello
+prima ancora è `IDENTIFIER`, `)`, `]` o `^`; `3.`, `0..3` (`DOTDOT`), `end.`, commenti e stringhe restano
+muti. `PascalDotAutoPopupTest` lo prova con `CompletionAutoPopupTester`, fuori dall'EDT come i test della
+piattaforma (`runInDispatchThread = false`, `runTestRunnable` avvolto in `runWithAutoPopupEnabled`).
+
+### Nessuna scheda, perché il lookup non sapeva da dove veniva
+
+`addMembers` e `addScopeDeclarations` costruivano i lookup con `LookupElementBuilder.create(name: String)`:
+`psiElement` nullo, e la scheda di documentazione accanto al popup legge proprio quello, attraverso lo stesso
+`PsiDocumentationTargetProvider` di Ctrl+Q. Ora un'unica `lookupFor(declaration, name)` fa
+`create(declaration, name)`, aggiunge l'icona (`PascalStructureIcons`, le stesse della structure view, con
+`Parameter` in più), il testo di coda con i parametri, il **tipo dichiarato** per campi, proprietà, variabili e
+parametri (`Int64`, non `field`) e l'insert handler `()` solo quando la routine ha parametri — prima lo avevano
+solo gli scope lookup. Per i builtin nel popup servirebbe `LookupElementDocumentationTargetProvider`:
+`@Experimental` a livello di classe, non si usa; limite scritto nel CHANGELOG.
+
+### Gate
+
+1062 test, 0 failures (RTL reale 7/7: il popup su un vero `TStream` offre `WriteDWord` con i parametri e
+`psiElement` in `classesh.inc`, `Position` di tipo `Int64`, `Free` da `objpash.inc`); `verifyPlugin`
+`Compatible` su entrambe le build. Non eseguito: `corpusTest` (nessuna modifica al parser).

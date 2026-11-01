@@ -72,6 +72,13 @@ inside it can be found with `PsiTreeUtil`. A fixture that needs both branches pa
 reading cannot decide in an `.inc` fixture, or defines the symbol through `PascalToolchainSettings` and calls
 `configurationChanged()` (see `PascalDeadBranchParsingTest`).
 
+### Testing the completion auto-popup
+
+`CompletionAutoPopupTester(myFixture)` (test framework, public) types with pauses and waits for the popup. It
+must run off the EDT: the test class overrides `runInDispatchThread() = false` and wraps the test body in
+`tester.runWithAutoPopupEnabled(testRunnable)` from `runTestRunnable`; `configureByText` goes through
+`EdtTestUtil.runInEdtAndWait`. `tester.lookup` is null when nothing opened (`PascalDotAutoPopupTest`).
+
 ### The light project is shared — reset what you configure
 
 `BasePlatformTestCase` reuses one light project across the tests of a class **and across classes**. A

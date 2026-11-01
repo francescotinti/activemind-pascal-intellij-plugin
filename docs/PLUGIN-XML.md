@@ -109,6 +109,10 @@ riceve l'elemento risolto) e `platform.backend.documentation.targetProvider` per
 L'interfaccia `DocumentationTargetProvider` è pubblica (`@OverrideOnly` a livello di classe); solo il campo
 `EP_NAME` è `@Internal` e non va usato — si registra dal descriptor (`docs/VERIFICATION.md` §4).
 
+Il `typedHandler` (`PascalTypedHandler`) schedula Parameter Info su `(` e, dalla 1.34.0, il popup dei membri su
+`.` con `scheduleAutoPopup(editor, CompletionType.BASIC, condition)`: la piattaforma da sola apre il popup solo
+sui caratteri di identificatore.
+
 ## A.5 Milestone 8
 
 ```xml

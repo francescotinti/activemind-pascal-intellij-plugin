@@ -79,4 +79,20 @@ class PascalDocumentationTest : BasePlatformTestCase() {
         assertNotNull(html)
         assertFalse("raw angle brackets would break rendering", html!!.contains("<array"))
     }
+
+    /**
+     * The documentation card beside the completion popup (1.34.0) reads the lookup's `psiElement` through the same
+     * provider as Ctrl+Q in the editor: a member lookup must carry one, and the provider must answer for it.
+     */
+    fun testACompletionItemHasDocumentation() {
+        myFixture.configureByText("T.pas", "program P;\ntype\n  TThing = class\n    { Says hello. }\n    procedure Greet(Times: Integer);\n  end;\nvar T: TThing;\nbegin\n  T.<caret>\nend.")
+        val element = myFixture.completeBasic().orEmpty().firstOrNull { it.lookupString == "Greet" }
+        assertNotNull("Greet is offered", element)
+        val psi = element!!.psiElement
+        assertNotNull("the lookup carries its declaration", psi)
+        val target = PascalDocumentationTargetProvider().documentationTarget(psi!!, null)
+        assertNotNull("the provider documents it", target)
+        val html = PascalDocumentationRenderer.render(psi)
+        assertTrue(html, html.contains("Greet(Times: Integer)") && html.contains("Says hello"))
+    }
 }
