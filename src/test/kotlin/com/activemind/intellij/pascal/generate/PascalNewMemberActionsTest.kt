@@ -1,7 +1,9 @@
 package com.activemind.intellij.pascal.generate
 
 import com.activemind.intellij.pascal.psi.PascalFieldDecl
+import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.actionSystem.AnAction
+import com.intellij.openapi.actionSystem.DefaultActionGroup
 import com.intellij.openapi.actionSystem.CommonDataKeys
 import com.intellij.openapi.actionSystem.DataContext
 import com.intellij.openapi.actionSystem.PlatformCoreDataKeys
@@ -194,5 +196,30 @@ class PascalNewMemberActionsTest : BasePlatformTestCase() {
 
         assertTrue("the group", visible(PascalGenerateAccessorsGroup(), structureViewContext(field)))
         assertTrue("getters", visible(PascalGenerateGettersAction(), structureViewContext(field)))
+    }
+
+    // ---------------------------------------------------------------- the registered actions
+
+    /**
+     * Every action of the group, **as registered**, has a menu text.
+     *
+     * The tests above build each action by hand, which checks the visibility decision and nothing
+     * else. The platform takes the text of a registered action from `action.<id>.text` in the resource
+     * bundle, and drops an action without text from every menu it belongs to. That is how 1.17.0
+     * shipped Override Methods invisible in the Structure View and under `Alt+Insert` while its
+     * visibility test passed: the key was missing, and only `runIde` could have shown it. The diagram's
+     * entry worked because it is another action with a key of its own.
+     */
+    fun testEveryRegisteredActionOfTheGenerateGroupHasAMenuText() {
+        val manager = ActionManager.getInstance()
+        val group = manager.getAction("Pascal.GenerateAccessors") as DefaultActionGroup
+        assertFalse("the group has a text", group.templatePresentation.text.isNullOrBlank())
+
+        val ids = group.getChildActionsOrStubs().mapNotNull { manager.getId(it) }
+        assertTrue("the group has the 1.17.0 entry: $ids", "Pascal.OverrideMethods" in ids)
+        for (id in ids) {
+            val text = manager.getAction(id).templatePresentation.text
+            assertFalse("action.$id.text is missing from the bundle", text.isNullOrBlank())
+        }
     }
 }

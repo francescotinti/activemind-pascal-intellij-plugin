@@ -7,6 +7,14 @@ All notable, user-visible changes to the Object Pascal plugin. Format based on
 Engineering detail — decisions, verified facts and things deliberately left out — lives in
 `docs/HISTORY.md`. This file records only what a user of the plugin would notice.
 
+## [1.20.1] — 2026-11-01
+
+### Fixed
+
+- **Override Methods was missing from the Structure View and `Alt+Insert` menus.** The 1.17.0 action
+  worked from the diagram only: its menu entry had no text, and the IDE leaves an action without text
+  out of every menu. *Generate | Override Methods…* now appears on a class, in both places, as described.
+
 ## [1.20.0] — 2026-11-01
 
 ### Added

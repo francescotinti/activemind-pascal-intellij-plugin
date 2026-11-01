@@ -2954,3 +2954,35 @@ testo originale, applicati dal basso verso l'alto in un solo comando, `file.file
 `PsiDocumentManager.getDocument`. È il pezzo che Change Signature ed Extract Routine riuseranno.
 
 Gate: 871 test, 0 failures; `verifyPlugin` `Compatible` su entrambe le build.
+
+## 1.20.1 — Override Methods invisibile nei menu, con il test di visibilità verde
+
+Prova manuale della 1.17.0 sul progetto dell'utente: *Override Methods* dal diagramma genera
+`LoadFromStream` e `SaveToStream` di `TCliente`; dalla Structure View la voce **non esiste**, e nemmeno
+sotto `Alt+Insert`. Il test di visibilità passava.
+
+### La causa
+
+`plugin.xml` registra `Pascal.OverrideMethods` senza attributo `text`, quindi il testo viene dal bundle con
+la chiave `action.Pascal.OverrideMethods.text`. La chiave non c'era: tutte le altre voci del gruppo la
+hanno, questa è stata aggiunta senza. **Un'azione registrata senza testo viene lasciata fuori da ogni
+menu** dalla piattaforma, senza eccezione né log visibile. L'azione del diagramma è una classe diversa
+(`PascalDiagramOverrideMethodsAction`) con una chiave propria, `diagram.action.overrideMethods.text`, ed è
+per questo che da lì funzionava: stesso planner, testo presente.
+
+### Perché la suite non l'ha colto
+
+`PascalNewMemberActionsTest` istanzia ogni azione a mano e verifica `isEnabledAndVisible` dopo `update()`.
+È la verifica giusta della *decisione* di visibilità, ma non passa dall'`ActionManager`, quindi non vede la
+presentation registrata — e il testo vive lì. Il verifier non controlla le chiavi del bundle; l'inspection
+DevKit che lo fa gira nell'IDE, non in Gradle. Era il caso che il contratto assegna a `runIde`, ed è lì che
+è uscito.
+
+### La correzione e il guard
+
+Due chiavi nel bundle. Il test di regressione legge il gruppo `Pascal.GenerateAccessors` **registrato**,
+pretende che contenga `Pascal.OverrideMethods`, e per ogni figlio asserisce che `templatePresentation.text`
+non sia vuoto: la prossima azione aggiunta al gruppo senza chiave fa fallire la suite invece di sparire in
+sandbox. Rimosse le due chiavi, il test torna rosso sul nome esatto della chiave mancante.
+
+Gate: 872 test, 0 failures; `verifyPlugin` `Compatible` su entrambe le build.

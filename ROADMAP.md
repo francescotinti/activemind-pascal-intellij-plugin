@@ -1,15 +1,15 @@
 # Roadmap
 
 What a 2.0 would need, why, and what it would cost. Written 2026-07-28; last revised 2026-11-01, with
-1.20.0 shipped.
+1.20.1 shipped.
 
 `CHANGELOG.md` records what a user would notice in each release; `docs/HISTORY.md` records how the current
 state was reached and what remains unproven. This file is the only forward-looking document, and it is
 opinionated on purpose: a list of everything possible would help nobody choose.
 
-## Where 1.20.0 stands
+## Where 1.20.1 stands
 
-- 871 tests green; Plugin Verifier reports `Compatible` against both `262.8665.337` (the compile target)
+- 872 tests green; Plugin Verifier reports `Compatible` against both `262.8665.337` (the compile target)
   and `262.11879.100` (2026.2.4), with no deprecated, experimental or internal API.
 - Corpus: **43.5 % of Free Pascal's own 7 595 source files parse with zero error elements**, at a density
   of **6.2 error elements per 1000 lines** over 3.06 M lines, with zero exceptions and zero files
@@ -40,6 +40,8 @@ Since 1.10.3, in ten releases over two days of work (2026-07-28 and 2026-10-31/1
   explicit (`Language.isCaseSensitive`), which Find Usages had been getting right by default.
 - **1.20.0** — Move declaration between interface and implementation, as two intentions with a preview.
   It introduced `refactoring/PascalTextEdits`, the writer the remaining refactorings will share.
+- **1.20.1** — Override Methods made reachable from the Structure View and `Alt+Insert`: its menu entry
+  had no text, so the IDE left it out. Found by the manual `runIde` pass, not by the suite.
 
 The parser, the indices' handling of conditional compilation, and the debugger are where they were:
 every release in this span was in layer E, on top of a stable layer A and B.
