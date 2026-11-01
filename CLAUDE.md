@@ -90,7 +90,9 @@ prezzo di non invalidare 150 commenti.
 - `ROADMAP.md`, quando una voce è consegnata o cambia priorità;
 - `README.md`, se cambia cosa il plugin fa o come si installa;
 - i test;
-- questo file, solo quando una decisione approvata lo rende obsoleto.
+- questo file, solo quando una decisione approvata lo rende obsoleto — e con esso `AGENTS.md`, che
+  è la copia letta da Codex e differisce solo nella prima riga:
+  `sed '1s/^# CLAUDE\.md/# AGENTS.md/' CLAUDE.md > AGENTS.md`.
 
 `docs/SPEC.md` e le appendici storiche degli altri documenti **non** si aggiornano: sono archivio.
 
@@ -376,6 +378,8 @@ activemind-pascal-intellij-plugin/
 ├── .claude/
 │   ├── settings.json               # hook di progetto (versionato)
 │   └── hooks/                      # gli script che gli hook eseguono
+├── .codex/                         # gli stessi hook per Codex: hooks.json + hooks/ (copie)
+├── AGENTS.md                       # copia di CLAUDE.md per Codex — si rigenera, non si edita
 ├── CHANGELOG.md  CLAUDE.md  LICENSE  README.md  ROADMAP.md
 └── build.gradle.kts  gradle.properties  settings.gradle.kts
 ```
@@ -412,7 +416,9 @@ compilazione, non un servizio interattivo.
 **Due regole sono imposte da hook**, non sperate (`.claude/settings.json`, script in
 `.claude/hooks/`): una scrittura sotto `build/generated/` viene **rifiutata**, e modificando
 `Pascal.bnf` arriva il promemoria su `stubVersion` con il valore corrente. La seconda esiste perché
-quella regola, pur scritta, è già stata violata una volta (1.10.1).
+quella regola, pur scritta, è già stata violata una volta (1.10.1). `.codex/hooks.json` registra gli
+stessi due script per Codex, copiati byte per byte in `.codex/hooks/`: una modifica a uno script va
+fatta in `.claude/hooks/` e ricopiata. Non verificato in una sessione Codex.
 
 ```bash
 ./gradlew test                             # suite completa

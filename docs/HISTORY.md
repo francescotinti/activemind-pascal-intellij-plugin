@@ -3198,3 +3198,15 @@ scrittura.
   1.20.0, con un file diverso per la seconda.
 
 Gate: 951 test, 0 failures; `verifyPlugin` `Compatible` su entrambe le build.
+
+## Dopo la 1.25.0 — il contratto anche per Codex
+
+`AGENTS.md` e `.codex/` sono arrivati il 2026-11-01 come copia meccanica di `CLAUDE.md` e di
+`.claude/hooks/`, perché Codex legge il primo nome e non il secondo, e registra gli hook da
+`.codex/hooks.json`. La prima copia aveva tre righe con una directory `.Codex/` inesistente: un replace
+case-insensitive di "claude" aveva colpito anche `.claude/`. Da qui la regola scritta in `CLAUDE.md` §0:
+`AGENTS.md` non si edita, si rigenera con un `sed` sulla prima riga, così i due contratti non possono
+divergere nel contenuto. Gli script sotto `.codex/hooks/` sono copie byte per byte di quelli di Claude e
+fanno fallback a `.` quando `CLAUDE_PROJECT_DIR` manca; `.codex/hooks.json` li invoca con percorsi
+assoluti di questa macchina. Nessuna sessione Codex è stata eseguita contro di essi: quando accadrà, le
+due cose da controllare sono quei percorsi e la directory di lavoro da cui Codex lancia gli hook.

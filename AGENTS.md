@@ -43,7 +43,7 @@ storia né lavoro da fare.
 
 ## Mappa delle sezioni storiche
 
-Circa 190 commenti nel codice citano sezioni per numero (`AGENTS.md §15.2`, `§20.5`, …). La
+Circa 190 commenti nel codice citano sezioni per numero (`CLAUDE.md §15.2`, `§20.5`, …). La
 numerazione **non è cambiata**: le sezioni si sono solo spostate. Dove trovarle:
 
 | Sezioni | File |
@@ -90,7 +90,9 @@ prezzo di non invalidare 150 commenti.
 - `ROADMAP.md`, quando una voce è consegnata o cambia priorità;
 - `README.md`, se cambia cosa il plugin fa o come si installa;
 - i test;
-- questo file, solo quando una decisione approvata lo rende obsoleto.
+- questo file, solo quando una decisione approvata lo rende obsoleto — e con esso `AGENTS.md`, che
+  è la copia letta da Codex e differisce solo nella prima riga:
+  `sed '1s/^# CLAUDE\.md/# AGENTS.md/' CLAUDE.md > AGENTS.md`.
 
 `docs/SPEC.md` e le appendici storiche degli altri documenti **non** si aggiornano: sono archivio.
 
@@ -351,7 +353,7 @@ activemind-pascal-intellij-plugin/
 ├── gradle/wrapper/
 ├── src/
 │   ├── main/
-│   │   ├── grammar/                # Pascal.bnf, Pascal.flex  ← ha un AGENTS.md proprio
+│   │   ├── grammar/                # Pascal.bnf, Pascal.flex  ← ha un CLAUDE.md proprio
 │   │   ├── java/                   # PascalParserUtil.java
 │   │   ├── kotlin/com/activemind/intellij/pascal/
 │   │   │   ├── lang/ lexer/ parser/ psi/                   # layer A — sintassi
@@ -373,10 +375,12 @@ activemind-pascal-intellij-plugin/
 │   │       ├── messages/PascalBundle.properties
 │   │       └── icons/pascal{,_dark}.svg   # icona del TIPO DI FILE, non del plugin
 │   └── test/kotlin/com/activemind/intellij/pascal/   # fixture inline: nessun testData/
-├── .codex/
+├── .claude/
 │   ├── settings.json               # hook di progetto (versionato)
 │   └── hooks/                      # gli script che gli hook eseguono
-├── CHANGELOG.md  AGENTS.md  LICENSE  README.md  ROADMAP.md
+├── .codex/                         # gli stessi hook per Codex: hooks.json + hooks/ (copie)
+├── AGENTS.md                       # copia di CLAUDE.md per Codex — si rigenera, non si edita
+├── CHANGELOG.md  CLAUDE.md  LICENSE  README.md  ROADMAP.md
 └── build.gradle.kts  gradle.properties  settings.gradle.kts
 ```
 
@@ -409,10 +413,12 @@ cui una correzione non si riapre.
 **Non eseguire FPC per ogni inspection, hover o completamento.** FPC è l'autorità sulla
 compilazione, non un servizio interattivo.
 
-**Due regole sono imposte da hook**, non sperate (`.codex/hooks.json`, script in
-`.codex/hooks/`): una scrittura sotto `build/generated/` viene **rifiutata**, e modificando
+**Due regole sono imposte da hook**, non sperate (`.claude/settings.json`, script in
+`.claude/hooks/`): una scrittura sotto `build/generated/` viene **rifiutata**, e modificando
 `Pascal.bnf` arriva il promemoria su `stubVersion` con il valore corrente. La seconda esiste perché
-quella regola, pur scritta, è già stata violata una volta (1.10.1).
+quella regola, pur scritta, è già stata violata una volta (1.10.1). `.codex/hooks.json` registra gli
+stessi due script per Codex, copiati byte per byte in `.codex/hooks/`: una modifica a uno script va
+fatta in `.claude/hooks/` e ricopiata. Non verificato in una sessione Codex.
 
 ```bash
 ./gradlew test                             # suite completa
