@@ -73,6 +73,74 @@ class PascalTypeFormsTest : BasePlatformTestCase() {
         assertEquals(listOf("TBase", "TBaseClass", "TAfter"), typesOf(file))
     }
 
+    /**
+     * `array of const` — the open array of variants every `Format`-like routine takes. `Exception.CreateFmt`
+     * in `sysutilh.inc` line 113 and `TStrings.AddStrings` in `classesh.inc`: with `const` rejected as a type,
+     * the heading failed, the class body with it, and `Exception` had no members to go to.
+     */
+    fun testAnOpenArrayOfConst() {
+        val file = assertParsesCleanly(
+            """
+            program Forms;
+            type
+              EMy = class
+                constructor CreateFmt(const Msg: string; const Args: array of const);
+              end;
+            procedure Log(Items: array of const);
+            begin
+            end;
+            begin
+            end.
+            """.trimIndent()
+        )
+        assertEquals(listOf("CreateFmt", "Log"), PsiTreeUtil.findChildrenOfType(file, PascalRoutineDecl::class.java).map { it.name })
+    }
+
+    /**
+     * `class property`, with the class-level company it keeps in `TOSVersion` (`sysutilh.inc`) and `TThread`
+     * (`classesh.inc`): `class var`, `class constructor`, `private type` and `public const` on one line, `strict
+     * private`. The property was the one the grammar lacked; a class body with one in it fell as a whole.
+     * Compiles with fpc 3.2.3 (`{$modeswitch advancedrecords}` for the record).
+     */
+    fun testClassLevelMembers() {
+        val file = assertParsesCleanly(
+            """
+            program Forms;
+            {${'$'}mode objfpc}{${'$'}modeswitch advancedrecords}
+            type
+              TOSVersion = record
+              private const
+                AllArchitectures = [0..3];
+              private
+                class var FBuild: Integer;
+                class function GetBuild: Integer; static;
+                class constructor Create;
+              public
+                class property Build: Integer read FBuild;
+                class property Build2: Integer read GetBuild;
+              end;
+              TThread = class
+              private type
+                PEntry = ^Integer;
+              strict private
+                FHandle: Integer;
+              public type
+                TTimes = record
+                  Idle: QWord;
+                end;
+                class var FProcessorCount: LongWord;
+              public
+                class property ProcessorCount: LongWord read FProcessorCount;
+              end;
+              TAfter = Integer;
+            begin
+            end.
+            """.trimIndent()
+        )
+        assertEquals(listOf("TOSVersion", "TThread", "PEntry", "TTimes", "TAfter"), typesOf(file))
+        assertEquals(listOf("Build", "Build2", "ProcessorCount"), PsiTreeUtil.findChildrenOfType(file, com.activemind.intellij.pascal.psi.PascalPropertyDecl::class.java).map { it.name })
+    }
+
     /** An interface GUID: a string literal, or a constant naming one, as `classesh.inc` writes it. */
     fun testAnInterfaceGuidAsLiteralOrConstant() {
         val file = assertParsesCleanly(

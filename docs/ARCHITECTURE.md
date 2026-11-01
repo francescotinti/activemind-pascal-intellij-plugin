@@ -94,8 +94,10 @@ numeric version macros, and whether an unmentioned symbol is undefined (a projec
 unknown (a library file or a fragment). The logic is three-valued (`PascalDefineState`, Kleene), so only a
 branch the configuration can *prove* dead is reported; `{$IF expr}` is parsed by `PascalConditionalExpression`,
 and what it cannot read (`declared`, `sizeof`, `option`) is unknown, never false. Inactive branches are
-reported as ranges, never removed from the PSI — excluded code stays parsed, editable and navigable
-(§20.4, in the appendix below).
+reported as ranges; since 1.31.0 (ADR-0002) the parser's lexer, `lexer/PascalConditionalLexer`, collapses each
+proven-dead range into one `INACTIVE_CODE` leaf — the text stays, greyed and editable, but without structure —
+and the live branch parses alone. `parser/PascalFileElementType` installs that lexer with the file's own
+configuration (§20.4, in the appendix below).
 
 ## Layer C — project model
 
@@ -446,6 +448,11 @@ Fase 3:
 - mode/target-dependent defines — **consegnata in 1.27.0** (`PascalPredefinedSymbols`, da `fpc -va`);
 - cache per configuration — **consegnata in 1.27.0** (`PascalInactiveRanges`, sul tracker di
   `PascalDefinesSettings`).
+
+Fase 4 — **consegnata in 1.31.0** (ADR-0002, decisione dell'owner): il ramo provatamente inattivo è un unico
+token di trivia per il parser; il ramo vivo viene letto da solo, quindi un condizionale dentro un costrutto
+parsa. La fase 1 ("non eliminare rami dal PSI") vale ancora per il *testo* — resta nell'albero come foglia —
+e non più per la struttura.
 
 Requisiti:
 

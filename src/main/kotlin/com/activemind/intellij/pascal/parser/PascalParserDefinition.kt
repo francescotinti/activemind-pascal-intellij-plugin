@@ -33,6 +33,6 @@ class PascalParserDefinition : ParserDefinition {
     override fun createFile(viewProvider: FileViewProvider): PsiFile = PascalFile(viewProvider)
 
     companion object {
-        val FILE: IFileElementType = IFileElementType(PascalLanguage)
+        val FILE: IFileElementType = PascalFileElementType()
     }
 }

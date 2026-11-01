@@ -3604,3 +3604,82 @@ i corpi delle classi (sezioni annidate) ora si chiudono e il resto della unit vi
 grammatica non conosce conta un errore per riga. Due gap preesistenti, generici ed economici, entrambi in
 ROADMAP: la clausola `absolute` (`var K: TBytes absolute AKey;`) e gli operatori C-style `+=`, `-=`
 (`{$COPERATORS ON}`).
+
+## 1.31.0 — I rami morti sono trivia per il parser (ADR-0002), e le classi standard risolvono
+
+Tre sì dell'owner il 2026-11-01, mentre provava la 1.30.0: la documentazione sui builtin, la unit `System`
+implicita, e "far emettere al lexer del parser i range inattivi come trivia, comportamento identico a Lazarus e
+Delphi". Questa release è il terzo, il più grande, perché sblocca il resto.
+
+### Il lexer del parser conosce il file
+
+La piattaforma costruisce il `PsiBuilder` in `ILazyParseableElementType.doParseContents(chameleon, psi)`, un
+metodo `protected` e sovrascrivibile (verificato con `javap` sui jar della 262.8665.337, nessuna annotazione), e
+`PsiBuilderFactory.createBuilder(project, chameleon, lexer, language, text)` è pubblica. `PascalFileElementType`
+ridefinisce il primo per passare al secondo un `PascalConditionalLexer`: un `LexerBase` che avvolge il
+`PascalLexerAdapter`, calcola in `start()` i range inattivi del buffer con `PascalConditionalBranches` — lo
+stesso evaluator dell'annotator e degli stub — e, quando il token del delegato cade in un range morto, inghiotte
+tutti i token fino alla fine del range e ne emette uno solo, `INACTIVE_CODE`, messo nel gruppo dei commenti.
+La configurazione è **del file** (`configurationFor(psi.containingFile)`: strict per una unit del progetto,
+lenient per libreria e frammenti), letta dal view provider e mai da `file.text`, che dentro il parse
+ricorrerebbe. Il lexer di highlighting non cambia: il codice morto resta colorato, con le parentesi accoppiate,
+e l'annotator lo ingrigisce sopra. `stubVersion` 13: stesso testo, albero diverso.
+
+I test della 1.28.0 (`PascalConditionalIndexingTest`, undici) sono passati **senza modifiche**: dicevano già
+che una dichiarazione morta non esiste né nell'indice né nella risoluzione; ora non esiste nemmeno nell'albero,
+e `PascalDeadBranchParsingTest` lo pinna: una foglia per ramo, il ramo vivo parsa, `[0..{$ifdef CPU16}…]` e
+`({$IFDEF FPC_HAS_CONSTREF}constref{$ELSE}const{$ENDIF} IID…)` senza errori, un simbolo ignoto in un frammento
+tiene entrambi i rami, un cambio di configurazione riparsa.
+
+### Dietro il muro, altri due mattoni e una dichiarazione forward
+
+Con il parser che salta i rami morti, `sysutilh.inc` si fermava sulla **riga 113**: `constructor CreateFmt(const
+msg: string; const args: array of const)` — `array of const` non era un tipo (fpc lo rifiuta come dichiarazione
+di tipo, lo accetta solo come parametro). E `classesh.inc` sulla 438 di `sysutilh`/1703 di `classesh`: **`class
+property`** in `TOSVersion` e `TThread`. Due regole; fixture compilate. Poi `TStringList` risolveva e
+`TStringList.Add` no: `TStringList` ha tre dichiarazioni in `classesh.inc`, la prima è la **forward** `TStringList
+= class;`, e ogni ricerca per nome prendeva la prima in ordine di file — un tipo senza corpo, zero membri.
+`PascalForwardDeclarations.preferComplete` scarta le dichiarazioni senza corpo ovunque i nomi vengono cercati
+(`PascalScopes.resolve`, `PascalImportedSymbols.resolve`, `PascalOverloads.candidates`); dallo stub, perché
+`declaresBodyOf` ora richiede l'`end` di una classe, quindi `declaresBody` è falso per una forward e
+`PascalClassGraph` non la elenca più come classe a sé.
+
+### Due artefatti di Grammar-Kit, pagati
+
+**`recoverWhile` trasforma un backtrack in un errore.** Una regola con `recoverWhile` che fallisce senza pin
+non torna indietro: viene chiusa con errore e il recupero parte. Dentro una sezione `type` annidata in una
+classe, `public` veniva così letto come nome di tipo e segnalato — corpo parsato, ma con errori spuri in
+`TThread` e `TOSVersion`. La guardia `!visibilityWord` davanti a `typeDecl` e `constDecl` lo esclude. E fpc
+conferma che dopo una sezione `type` annidata un identificatore è una dichiarazione (`"=" expected`), quindi
+`typeDecl` può pinnare sul **nome**: `TFoo` ancora da completare era una regola fallita che chiudeva la sezione e
+perdeva tutto ciò che seguiva; ora è una dichiarazione rotta, e `TBar = Integer;` sotto di lei vive. Il corpo di
+`typeDecl` e `constDecl` è una sottoregola a sé, così un `=` mancante chiude la dichiarazione al nome invece di
+leggere il nome successivo come tipo o valore.
+
+**L'errore riportato è il più lontano, non la causa.** Quando un corpo di classe fallisce nel suo insieme,
+Grammar-Kit riporta l'errore nel punto più avanzato raggiunto da *qualunque* alternativa: le prime sonde su
+`classesh.inc` indicavano `private` e `class var` mentre la causa era `class property` trenta righe sotto. Il
+metodo che ha funzionato: fixture minime dei costrutti sospetti, compilate con fpc, una alla volta.
+
+### Due gap nuovi, scritti e non chiusi
+
+`rtl/unix/classes.pp` ha `implementation uses …;` e poi `initialization` senza dichiarazioni in mezzo (gli
+include sono trivia): due errori spuri a `initialization`, innocui per gli indici. E `D: TFPList.TDirection`, un
+tipo annidato usato come nome di tipo qualificato, non risolve. Entrambi in ROADMAP.
+
+### Gate
+
+1044 test, 0 failures (RTL reale 5/5: `Exception`, `TStringList`, `TFileStream`, `TStringList.Add`,
+`FileExists`, `IntToStr`); `verifyPlugin` `Compatible` su entrambe le build. Corpus (`PASCAL_CORPUS_DIR=/usr/share/fpcsrc`):
+**3 907 file puliti, 51,4 %** (erano 3 613, 47,6 %: +294), ma **30 671 error element, 10,03 per 1000 righe**
+(erano 17 383 e 5,69). I due numeri non si contraddicono: `typeDecl` ora pinna sul nome, quindi un file fuori
+ambito — i binding Objective-Pascal di `cocoaint` (`NSAlert = objcclass external;`, 813 errori in
+`DefinedClassesAppKit.pas`), gli header C tradotti a metà di `httpd13` (`#define`) — prima veniva abbandonato in
+un solo error element alla prima dichiarazione sconosciuta e ora viene letto dichiarazione per dichiarazione, due
+errori per riga. Verificato sui quattro file che salgono di più: zero foglie morte in `DefinedClassesAppKit.pas`,
+quindi non è il lexer condizionale; sono costrutti fuori ambito o gap preesistenti (`#13#10'…'` in `strtxt.inc`,
+`TProc = procedure; cdecl;` in `gdbint.pp`, aggiunto alle facce in ROADMAP). La quota di file puliti è la
+metrica; la densità misura quanto del resto viene guardato. Pavimento a 0,50.
+
+Un test della 1.26.0 pinnava il contratto opposto ("il ramo inattivo resta PSI raggiungibile"): riscritto, per
+decisione, come "una foglia, nessuno statement dentro".

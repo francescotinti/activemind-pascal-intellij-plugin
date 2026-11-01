@@ -171,18 +171,30 @@ private declarationStart ::= CONST | TYPE | VAR | THREADVAR | RESOURCESTRING | L
 private declarationRecover ::= !(declarationStart | INTERFACE | IMPLEMENTATION
                               | INITIALIZATION | FINALIZATION | BEGIN | END | USES)
 
-// A constant declaration is only entered when `=` or `:` follows the name. In a class body a `const`
-// section is followed by the next visibility word (`const X = 1; public …`), and constDecl pins on its
-// first token: without the look-ahead `public` would be committed to a constant and the body would fail.
-constSection ::= CONST (&(IDENTIFIER ('=' | ':')) constDecl)* { pin=1 }
-constDecl ::= IDENTIFIER (':' typeRef)? '=' expr hintDirective* ';' { pin=1 recoverWhile=memberRecover }
+// In a class body a `const` section is followed by the next visibility word (`const X = 1; public …`), and
+// constDecl pins on its first token: without the guard `public` would be committed to a constant.
+constSection ::= CONST (!visibilityWord constDecl)* { pin=1 }
+// Same split as typeDecl: a missing `=` ends the declaration at the name instead of reading the next
+// name as this constant's value.
+constDecl ::= IDENTIFIER constDeclBody { pin=1 recoverWhile=memberRecover }
+private constDeclBody ::= (':' typeRef)? '=' expr hintDirective* ';' { pin=2 }
 
-typeSection ::= TYPE typeDecl* { pin=1 }
-// `generic TList<T> = class ... end;` (objfpc). The pin stays on '=' but its INDEX moves from 2
-// to 4, because two optional elements now precede it. Leaving pin=2 would pin on the optional
-// `typeParamList?`, which always succeeds, committing the parser to a typeDecl on any identifier —
-// a silent catastrophe that turns every stray word into a cascade of errors.
-typeDecl ::= GENERIC? IDENTIFIER typeParamList? '=' typeRef hintDirective* ';' { pin=4 recoverWhile=memberRecover }
+// A visibility word ends a nested section (`private type … public type … private class var`) and is
+// never a declaration; without the guard `public` was committed as a type name and reported. The same
+// guard closes constSection. Everything else that starts with an identifier IS a declaration here — fpc says
+// `"=" expected` to a field written right after a nested type section — so typeDecl may pin on its name.
+typeSection ::= TYPE (!visibilityWord typeDecl)* { pin=1 }
+private visibilityWord ::= <<contextualKeyword "private">> | <<contextualKeyword "protected">>
+                         | <<contextualKeyword "public">> | <<contextualKeyword "published">>
+                         | <<contextualKeyword "strict">>
+// `generic TList<T> = class ... end;` (objfpc). The pin is on the NAME (index 2): a type section is left only
+// through a keyword or a visibility word (guarded above), so an identifier after `type` is a declaration even
+// while the user is still typing it — `TFoo` alone used to fail the rule, end the section and lose every
+// declaration after it to the enclosing recovery. The index is 2 and not 1 because `GENERIC?` precedes it.
+// The body is a rule of its own so that a missing `=` ends the declaration at the name: `TFoo` still being
+// typed is one broken typeDecl, and `TBar = Integer;` on the next line is the next one — not TFoo's type.
+typeDecl ::= GENERIC? IDENTIFIER typeParamList? typeDeclBody { pin=2 recoverWhile=memberRecover }
+private typeDeclBody ::= '=' typeRef hintDirective* ';' { pin=1 }
 
 varSection ::= VAR varDecl* { pin=1 }
 threadVarSection ::= THREADVAR varDecl* { pin=1 }
@@ -300,7 +312,10 @@ distinctType ::= TYPE typeRef { pin=1 }
 
 simpleType ::= qualifiedName | STRING | FILE
 pointerType ::= '^' typeRef { pin=1 }
-arrayType ::= PACKED? ARRAY ('[' arrayIndex (',' arrayIndex)* ']')? OF typeRef { pin=2 }
+// `array of const` is the open array of variants a `Format`-like routine takes; legal only as a parameter
+// type (fpc rejects it as a type declaration), but the grammar need not know that: `Exception.CreateFmt`
+// in `sysutilh.inc` is what failed without it, and the whole class body with it.
+arrayType ::= PACKED? ARRAY ('[' arrayIndex (',' arrayIndex)* ']')? OF (typeRef | CONST) { pin=2 }
 private arrayIndex ::= expr ('..' expr)?
 setType ::= PACKED? SET OF typeRef { pin=2 }
 enumType ::= '(' enumMember (',' enumMember)* ')'
@@ -379,8 +394,10 @@ fieldDecl ::= identifierList ':' typeRef hintDirective* (';' | &(')' | OF)) { pi
 // `A.Items[I]` — and is written AFTER the property's semicolon, so it is a second statement as far as
 // the class body is concerned. It is a contextual keyword: `default clWhite` inside a property is a
 // default VALUE and is already read as an accessor.
-propertyDecl ::= PROPERTY IDENTIFIER propertyIndex? (':' typeRef)? propertyAccessor* ';' propertyDefault?
-               { pin=1 }
+// `class property Build: Integer read FBuild;` — a class-level property (TOSVersion, TThread). The pin moves
+// to PROPERTY: a leading CLASS is shared with `class var`, `class function` and `class constructor`.
+propertyDecl ::= CLASS? PROPERTY IDENTIFIER propertyIndex? (':' typeRef)? propertyAccessor* ';' propertyDefault?
+               { pin=2 }
 private propertyDefault ::= <<contextualKeyword "default">> ';'
 private propertyIndex ::= '[' parameter (';' parameter)* ']'
 private propertyAccessor ::= IDENTIFIER (qualifiedName | INTEGER_LITERAL)?

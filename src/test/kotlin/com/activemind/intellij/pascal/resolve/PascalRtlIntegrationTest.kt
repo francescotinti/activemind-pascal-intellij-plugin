@@ -39,6 +39,13 @@ class PascalRtlIntegrationTest : BasePlatformTestCase() {
                 myFixture.addFileToProject("rtl/${fragment.fileName}", readIgnoringEncoding(fragment))
             }
         }
+        // Classes too, since 1.31.0: the same layout, `rtl/unix/classes.pp` over `rtl/objpas/classes/*.inc`.
+        myFixture.addFileToProject("rtl/classes.pp", Files.readString(real.resolve("rtl/unix/classes.pp")))
+        Files.list(real.resolve("rtl/objpas/classes")).use { entries ->
+            entries.filter { it.toString().endsWith(".inc") }.forEach { fragment ->
+                myFixture.addFileToProject("rtl/${fragment.fileName}", readIgnoringEncoding(fragment))
+            }
+        }
         available = true
     }
 
@@ -156,5 +163,42 @@ class PascalRtlIntegrationTest : BasePlatformTestCase() {
         val targets = reference.multiResolve(false).mapNotNull { it.element }
         assertTrue("FileExists must resolve into filutilh.inc; got ${targets.map { it.containingFile.name }}", targets.isNotEmpty())
         assertEquals(setOf("filutilh.inc"), targets.map { it.containingFile.name }.toSet())
+    }
+
+    /**
+     * The class hierarchies of `SysUtils` and `Classes` (user report, 2026-11-01: "classes and methods of the
+     * standard library do not resolve"). Until 1.31.0 neither header parsed to its end: `sysutilh.inc` stopped
+     * at `Array[0..{§ifdef CPU16}32766{§else}32767{§endif}]` and `classesh.inc` at
+     * `QueryInterface({§IFDEF FPC_HAS_CONSTREF}constref{§ELSE}const{§ENDIF} IID …)` — conditionals inside a
+     * construct, both branches at the parser — and `Exception`, `TStringList`, `TFileStream` were never
+     * indexed. With dead branches as trivia for the parser (ADR-0002) they are.
+     */
+    fun testTheStandardClassesResolve() {
+        if (!available) return
+
+        val text = "program Main4;\nuses\n  SysUtils, Classes;\nvar\n  E: Exception;\n  L: TStringList;\n  F: TFileStream;\nbegin\n  L := TStringList.Create;\n  L.Add('x');\nend."
+        myFixture.configureByText("Main4.pas", text)
+        val file = myFixture.file
+        fun fileOf(marker: String): String {
+            val offset = text.indexOf(marker) + 1
+            val reference = file.findReferenceAt(offset) ?: return "no reference at '$marker'"
+            val targets = (reference as? PsiPolyVariantReference)?.multiResolve(false)?.mapNotNull { it.element } ?: listOfNotNull(reference.resolve())
+            return targets.map { it.containingFile.name }.toSet().joinToString("+").ifEmpty { "unresolved" }
+        }
+        val results = listOf("Exception;", "TStringList;", "TFileStream;", "Add('x')").associateWith { fileOf(it) }
+        val diagnosis = if (results.values.any { !it.endsWith(".inc") }) {
+            val scope = com.intellij.psi.search.GlobalSearchScope.allScope(project)
+            val classes = PascalUnitResolver.findUnit(project, "Classes", scope)
+            val indexed = com.intellij.psi.stubs.StubIndex.getElements(
+                com.activemind.intellij.pascal.index.PascalTypeIndex.KEY, "tstringlist", project, scope,
+                com.activemind.intellij.pascal.psi.PascalTypeDecl::class.java,
+            ).map { it.containingFile.name }
+            " — unit Classes=${classes?.name}, its interface includes=${classes?.let { PascalIncludes.interfaceIncludes(it).map { f -> f.name } }}, index[tstringlist]=$indexed"
+        } else ""
+        assertEquals(
+            "$results$diagnosis",
+            mapOf("Exception;" to "sysutilh.inc", "TStringList;" to "classesh.inc", "TFileStream;" to "classesh.inc", "Add('x')" to "classesh.inc"),
+            results,
+        )
     }
 }

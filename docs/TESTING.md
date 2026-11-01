@@ -64,6 +64,14 @@ The lesson generalises: before writing "cannot be tested", try to construct the 
 untestable surface here turned out to be only the drawing itself, and `./gradlew runIde` is where that
 closes.
 
+### Dead branches have no PSI in fixtures
+
+Since 1.31.0 (ADR-0002) a `{$IFDEF X}` branch the configuration proves dead — `WINDOWS` on a Linux host, a
+symbol the test did not define, in a `.pas` fixture (strict) — is one `INACTIVE_CODE` comment leaf: nothing
+inside it can be found with `PsiTreeUtil`. A fixture that needs both branches parsed uses a symbol the lenient
+reading cannot decide in an `.inc` fixture, or defines the symbol through `PascalToolchainSettings` and calls
+`configurationChanged()` (see `PascalDeadBranchParsingTest`).
+
 ### The light project is shared — reset what you configure
 
 `BasePlatformTestCase` reuses one light project across the tests of a class **and across classes**. A

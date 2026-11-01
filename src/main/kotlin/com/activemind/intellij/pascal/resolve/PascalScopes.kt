@@ -76,9 +76,11 @@ object PascalScopes {
     fun resolve(origin: PsiElement, name: String): PascalNamedElement? {
         // Matched against EVERY name the declaration introduces: `A, B: Integer` is one element declaring
         // two names, and comparing its single `getName()` let only one of them resolve.
-        visibleDeclarations(origin)
-            .firstOrNull { PascalDeclaredNames.declares(it as PsiElement, name) }
-            ?.let { return it }
+        // All matches, not the first: `TShape = class;` precedes `TShape = class(TObject) … end;` in the same
+        // section, and the complete declaration is the one to answer with (PascalForwardDeclarations).
+        PascalForwardDeclarations.preferComplete(
+            visibleDeclarations(origin).filter { PascalDeclaredNames.declares(it as PsiElement, name) }.toList(),
+        ).firstOrNull()?.let { return it }
 
         // Nothing local matched: fall back to the public declarations of the units in `uses`.
         // This comes last so a local name always shadows an imported one (CLAUDE.md §12.3).

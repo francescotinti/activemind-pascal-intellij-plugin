@@ -45,7 +45,7 @@ object PascalImportedSymbols {
      * right; degrading to nothing would break navigation during every re-index.
      */
     fun resolve(context: PsiElement, name: String): PascalNamedElement? =
-        resolveAll(context, name).firstOrNull()
+        PascalForwardDeclarations.preferComplete(resolveAll(context, name)).firstOrNull()
 
     /**
      * Every imported declaration named [name] — several only when they are routine overloads.

@@ -2,7 +2,7 @@
 
 ## Active Mind Object Pascal — plugin linguistico nativo per IntelliJ IDEA
 
-**Stato:** 1.30.0 · milestone 0–10 consegnate · nessun debugger · 1033 test verdi  
+**Stato:** 1.31.0 · milestone 0–10 consegnate · nessun debugger · 1044 test verdi  
 **Target di compilazione:** IntelliJ IDEA 2026.2.0.1, build `262.8665.337`, `since-build 262`  
 **Verificato su:** `262.8665.337` **e** `262.11879.100` (2026.2.4, la build in uso) — entrambe
 `Compatible`  
@@ -253,7 +253,10 @@ vincola il codice.
     `mode` o `extraArguments` passa da `PascalDefinesSettings.configurationChanged()`, che reindicizza e
     riparsifica; uno stub costruito con una configurazione e legato a un albero letto con un'altra è lo
     stesso errore. Nei test il progetto light è condiviso fra le classi: chi tocca quello stato lo azzera in
-    `setUp`/`tearDown`.
+    `setUp`/`tearDown`. Dalla 1.31.0 (ADR-0002) anche il **parser** dipende dalla configurazione: il suo lexer
+    (`PascalConditionalLexer`, installato da `PascalFileElementType`) collassa ogni ramo provatamente morto in
+    un token di trivia, con la configurazione *del file* — mai quella del solo progetto, e mai `file.text` dentro
+    il parse — e un fixture con un `{$IFDEF}` morto non ha PSI dentro quel ramo.
 
 **Vincolo d'ambiente:** una sessione remota non raggiunge `*.jetbrains.com`, quindi i task che
 scaricano la piattaforma girano solo in locale. Conseguenza imparata: i difetti che solo il Plugin

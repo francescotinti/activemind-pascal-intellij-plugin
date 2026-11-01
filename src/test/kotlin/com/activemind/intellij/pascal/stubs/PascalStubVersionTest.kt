@@ -50,6 +50,6 @@ class PascalStubVersionTest {
 
     private companion object {
         /** SHA-256 of `src/main/grammar/Pascal.bnf` as of stubVersion 9 (the grammar changed at 9: the `inherited` mixin). */
-        const val GRAMMAR_FINGERPRINT = "45341c8c9a09d98d41c67e8bb89c3e12402116ff2dc0d4f1667d44512c3a863c"
+        const val GRAMMAR_FINGERPRINT = "c9a33efb7f84670002eb41aa6ad7a1c2ebe85e4625e0074b20cfce5a058f61d2"
     }
 }

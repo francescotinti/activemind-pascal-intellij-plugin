@@ -24,6 +24,13 @@ steps 1–3 (`PascalScopes.declarationsDirectlyIn`, `PascalMembers.declaredMembe
 `PascalImportedSymbols.publicDeclarationsOf`) skip it through the same predicate, `PascalInactiveRanges.
 isInactive`. "Proves dead" is three-valued (`directives/`): a symbol the configuration does not mention is
 undefined in a project unit and unknown — both branches stay — in a library file or an include fragment.
+From 1.31.0 (ADR-0002) the parser itself skips the proven-dead range: there is no PSI inside it to skip, and
+the predicate above is what keeps the stub builder and the annotator in agreement with the tree.
+
+**A forward declaration never wins (1.31.0).** `TStream = class;` and `TStream = class(TObject) … end;` share a
+name; every lookup by name — the scope walk, `PascalImportedSymbols.resolve`, the overload candidates — goes
+through `PascalForwardDeclarations.preferComplete`, which drops the body-less declarations unless nothing else
+is left. From a stub, `declaresBody` is false for a forward (it has a classType but no `end`).
 
 **The walk stops at the file.** Climbing past it reaches the `PsiDirectory`, whose children are the
 sibling *files*, and asking each for its element type loads its AST — so one unresolved name used to

@@ -15,6 +15,9 @@ object PascalTokenSets {
         PascalTypes.LINE_COMMENT,
         PascalTypes.BLOCK_COMMENT,
         PascalTypes.COMPILER_DIRECTIVE,
+        // A provably dead conditional branch, collapsed by PascalConditionalLexer (ADR-0002): one leaf the
+        // parser steps over, with the text still in the tree.
+        com.activemind.intellij.pascal.lexer.PascalInactiveCode.TOKEN,
     )
 
     val STRINGS: TokenSet = TokenSet.create(

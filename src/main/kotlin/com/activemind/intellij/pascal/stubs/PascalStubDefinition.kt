@@ -104,8 +104,11 @@ class PascalStubDefinition : LanguageStubDefinition {
      * Version 12 is a grammar change: `class of T`, `type T`, an interface GUID (`['{…}']` or a constant),
      * variant records and `type`/`const` sections inside a class body. The RTL headers open with them, and
      * everything after them used to be lost.
+     *
+     * Version 13 is the version-8 kind: no grammar change, but the parser now skips every provably dead
+     * conditional branch (ADR-0002, `PascalConditionalLexer`), so the same text parses into a different tree.
      */
-    override val stubVersion: Int get() = 12
+    override val stubVersion: Int get() = 13
 
     override val builder: StubBuilder get() = PascalStubBuilder()
 }
@@ -248,10 +251,16 @@ private fun helperTargetNameOf(psi: com.intellij.psi.PsiElement): String? {
     return suffix.typeRef?.text?.trim()?.substringAfterLast('.')
 }
 
-/** True when the declaration is `X = class/record/… end` rather than an alias to another type. */
-private fun declaresBodyOf(psi: com.intellij.psi.PsiElement): Boolean {
+/**
+ * True when the declaration is `X = class/record/… end` rather than an alias to another type — or a forward
+ * declaration. `TStream = class;` has a classType but no `end`: it declares no body, and from 1.31.0 the stub
+ * says so, which is what lets a name with a forward and a complete declaration resolve to the complete one
+ * without loading the file (`PascalForwardDeclarations`).
+ */
+internal fun declaresBodyOf(psi: com.intellij.psi.PsiElement): Boolean {
     val typeRef = (psi as? com.activemind.intellij.pascal.psi.PascalTypeDecl)?.typeRef ?: return false
-    return typeRef.classType != null || typeRef.recordType != null || typeRef.typeHelperType != null
+    typeRef.classType?.let { return it.node.findChildByType(com.activemind.intellij.pascal.psi.PascalTypes.END) != null }
+    return typeRef.recordType != null || typeRef.typeHelperType != null
 }
 
 /**

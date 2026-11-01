@@ -72,12 +72,14 @@ tolerant.
 inactive branches, and project defines. Phase-1 PSI must survive these constructs as inert
 leaves; nothing here forecloses the later phases.
 
-**Known limit, still standing at 1.29.0.** Phases 2/3 landed (1.26.0–1.28.0: evaluation, greying,
-stub-less dead branches) *without* changing this decision: both branches are still parsed. A
-conditional that splits a single construct — `FindHandle : {$ifdef X}Pointer{$else}THandle{$endif};` —
-therefore reaches the parser as `Pointer THandle` and cannot be parsed by any rule; recovery keeps the
-error on that field alone (`recordType` and `classBody` both tolerate the stray `;` recovery leaves).
-Whether an inactive range should become a single trivia token is `ROADMAP.md` open question 14.
+**Amended by ADR-0002 (1.31.0).** Phases 2/3 landed (1.26.0–1.28.0: evaluation, greying, stub-less
+dead branches) without changing this decision, and it broke on conditionals that split a single construct —
+`FindHandle : {$ifdef X}Pointer{$else}THandle{$endif};`, `Array[0..{$ifdef CPU16}32766{$else}32767{$endif}]` —
+which reached the parser as `Pointer THandle` and cost the rest of their section through recovery. Since
+1.31.0 the parser's lexer (`PascalConditionalLexer`, installed by `PascalFileElementType`) collapses every
+range the evaluator **proves** inactive into one `INACTIVE_CODE` comment-group token; the directives stay
+tokens, undecidable branches stay parsed, the highlighting lexer stays plain. "Both branches in the PSI"
+now reads "both branches in the *text*; the dead one as a single leaf".
 
 ---
 

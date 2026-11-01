@@ -7,6 +7,28 @@ All notable, user-visible changes to the Object Pascal plugin. Format based on
 Engineering detail — decisions, verified facts and things deliberately left out — lives in
 `docs/HISTORY.md`. This file records only what a user of the plugin would notice.
 
+## [1.31.0] — 2026-11-01
+
+### Changed
+- **A conditional branch the configuration proves dead is skipped by the parser** (ADR-0002, decided with
+  the project owner). Its text stays in the file, greyed out and editable, but as one opaque block: no
+  structure, no completion, no rename inside it. In exchange the live branch parses alone, so a conditional
+  *inside* a construct — `Array[0..{$ifdef CPU16}32766{$else}32767{$endif}]`,
+  `({$IFDEF FPC_HAS_CONSTREF}constref{$ELSE}const{$ENDIF} IID: TGUID)` — no longer breaks the declaration
+  around it. This is what Lazarus and Delphi do. A branch the plugin cannot decide is still parsed on both sides.
+- **The standard classes resolve.** `sysutilh.inc` and `classesh.inc` now parse to their end: `Ctrl+B`,
+  completion and Parameter Info work on `Exception`, `TStream`, `TStringList`, `TFileStream` and their
+  methods (`Exception.CreateFmt`, `TStringList.Add`, …).
+- **A forward declaration no longer hides the class.** `TStream = class;` followed by the complete
+  declaration used to win every lookup by name: `Stream.Read` found no member and `Ctrl+B` landed on the
+  one-liner. The complete declaration is preferred everywhere a name is looked up.
+
+### Added
+- `array of const` parameters and `class property` declarations. A visibility word after a nested `type` or
+  `const` section is no longer reported as an error, and a type or constant still being typed (`TFoo` without
+  its `=`) no longer costs the declarations after it.
+- The stub version moved to 13, so the first start after updating reindexes once.
+
 ## [1.30.0] — 2026-11-01
 
 ### Added

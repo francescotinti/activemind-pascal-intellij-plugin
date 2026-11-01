@@ -351,8 +351,11 @@ class PascalConditionalBranchesTest : BasePlatformTestCase() {
 
     // ---------------------------------------------------------------- the PSI
 
-    /** §20.4: the branch must stay in the PSI, editable and navigable. */
-    fun testInactiveCodeIsStillPresentInThePsi() {
+    /**
+     * §20.4 as amended by ADR-0002 (1.31.0): the excluded text stays in the file, editable, as ONE comment-group
+     * leaf — the parser reads only the live branch, so there is no statement PSI inside the dead one.
+     */
+    fun testInactiveCodeIsOneLeafNotAStatement() {
         val file = myFixture.configureByText(
             "t.pas",
             pas(
@@ -368,9 +371,14 @@ class PascalConditionalBranchesTest : BasePlatformTestCase() {
                 """,
             ),
         )
-        assertTrue("the excluded statement must still be parsed, not deleted", file.text.contains("Hidden := 1"))
-        assertTrue(
-            "and still reachable as PSI",
+        assertTrue("the excluded text must stay in the file, not be deleted", file.text.contains("Hidden := 1"))
+        val leaves = com.intellij.psi.util.PsiTreeUtil
+            .findChildrenOfType(file, com.intellij.psi.PsiComment::class.java)
+            .filter { it.node.elementType == com.activemind.intellij.pascal.lexer.PascalInactiveCode.TOKEN }
+        assertEquals("one leaf for the dead branch", 1, leaves.size)
+        assertTrue(leaves.single().text.contains("Hidden := 1"))
+        assertFalse(
+            "and no statement PSI inside it",
             com.intellij.psi.util.PsiTreeUtil
                 .findChildrenOfType(file, com.activemind.intellij.pascal.psi.PascalAssignmentOrCall::class.java)
                 .any { it.text.contains("Hidden") },

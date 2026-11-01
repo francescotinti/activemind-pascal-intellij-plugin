@@ -90,9 +90,10 @@ duplicated.
 unit/file name mismatch, routine declared but never implemented, unused local — each with quick fixes
 where a fix can be applied without changing meaning. `{$IFDEF}`, `{$IF defined(A) and not defined(B)}`,
 `{$ELSEIF}` and friends are evaluated against the target, the mode and the project's defines: excluded
-branches are greyed out while staying fully editable, and what they declare is absent from the indices,
-so a symbol that exists only under `{$IFDEF WINDOWS}` neither resolves nor completes when building for
-Linux. A condition the plugin cannot decide leaves both branches alone; `{$I file.inc}` is navigable.
+branches are greyed out while staying fully editable, and — as in Lazarus and Delphi — the parser reads only
+the live branch, so what the dead one declares is absent from the indices and a symbol that exists only under
+`{$IFDEF WINDOWS}` neither resolves nor completes when building for Linux. A condition the plugin cannot
+decide leaves both branches alone; `{$I file.inc}` is navigable.
 
 **Building and running.** Point the plugin at an `fpc` executable in **Settings → Tools → Free
 Pascal**, test it with one click, set the target OS and CPU (empty means the host) and the conditional

@@ -343,9 +343,16 @@ class PascalCorpusTest : BasePlatformTestCase() {
          * Re-measured at 1.30.0 (variant records, `class of`, `type T`, interface GUIDs, nested sections):
          * **47.6% clean**, 17 383 error elements, 5.69 per 1000 lines.
          *
+         * Re-measured at 1.31.0 (dead branches skipped by the parser, ADR-0002; `array of const`, `class
+         * property`, type declarations pinned on their name): **51.4% clean**, 30 671 error elements, 10.03 per
+         * 1000 lines. The element count nearly doubled while 294 more files became clean: an out-of-scope file
+         * (Objective-Pascal `objcclass` bindings, C `#define` headers) used to be abandoned in one error element
+         * after its first unknown declaration and is now read declaration by declaration, two errors per line.
+         * The clean share is the metric; the density counts how much of the rest is looked at.
+         *
          * The floor sits a little under it. Raise it as triage lands; never lower it to make a run pass —
          * a threshold moved to accommodate a regression is a threshold that has stopped doing anything.
          */
-        const val CLEAN_SHARE_FLOOR = 0.46
+        const val CLEAN_SHARE_FLOOR = 0.50
     }
 }

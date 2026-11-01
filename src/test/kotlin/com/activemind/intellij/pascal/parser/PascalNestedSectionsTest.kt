@@ -53,6 +53,48 @@ class PascalNestedSectionsTest : BasePlatformTestCase() {
     }
 
     /**
+     * A visibility word after a nested section is a visibility word, not a broken declaration. `typeDecl`
+     * recovers with `recoverWhile`, so without a guard `public` was read as a type name, reported as an error
+     * and swallowed — the body still parsed, but every class with nested sections carried spurious errors
+     * (`TThread`, `TOSVersion`).
+     */
+    fun testAVisibilityWordAfterANestedSectionIsNotAnError() {
+        val file = myFixture.configureByText(
+            "Nested.pas",
+            """
+            program Nested;
+            type
+              T = class
+              private type
+                PE = ^Integer;
+              public type
+                TT = Integer;
+              public const
+                C = 1;
+              private
+                class var F: Integer;
+              end;
+            begin
+            end.
+            """.trimIndent(),
+        )
+        assertEquals(emptyList<String>(), PsiTreeUtil.findChildrenOfType(file, PsiErrorElement::class.java).map { "${it.errorDescription} at '${it.text.take(20)}'" })
+    }
+
+    /**
+     * The guard must not cost the rest of a top-level section while the user is typing: `TFoo` without its
+     * `=` yet is a broken declaration, and the one after it still parses.
+     */
+    fun testAnIncompleteDeclarationDoesNotLoseTheRestOfTheSection() {
+        val file = myFixture.configureByText(
+            "Typing.pas",
+            "program Typing;\ntype\n  TFoo\n  TBar = Integer;\nconst\n  A\n  B = 2;\nbegin\nend.",
+        )
+        assertEquals(listOf("TFoo", "TBar"), PsiTreeUtil.findChildrenOfType(file, PascalTypeDecl::class.java).map { it.name })
+        assertTrue(PsiTreeUtil.findChildrenOfType(file, PascalConstDecl::class.java).map { it.name }.contains("B"))
+    }
+
+    /**
      * A nested constant or type is a member: `TFPList.DefaultCapacity`, `TFPList.TDirection`. The stub path
      * already says so — every stub under the class's `typeDecl` stub is a member — so the PSI path must agree
      * (CLAUDE.md §20.4), or a name would resolve only while its file is not open.
