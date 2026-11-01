@@ -203,6 +203,32 @@ class PascalParserTest : BasePlatformTestCase() {
 
     fun testTruncatedRoutineHeading() = assertRecovers("function Add(A, B: Integer):")
 
+    // `inherited` in its three forms, and truncated after the keyword (1.22.0: the nodes gained a mixin).
+    fun testInheritedForms() = assertParsesCleanly(
+        """
+        unit U;
+        interface
+        type
+          TA = class procedure Go(X: Integer); virtual; function Calc: Integer; virtual; end;
+          TB = class(TA) procedure Go(X: Integer); override; function Calc: Integer; override; end;
+        implementation
+        procedure TA.Go(X: Integer); begin end;
+        function TA.Calc: Integer; begin Result := 1; end;
+        procedure TB.Go(X: Integer);
+        begin
+          inherited;
+          inherited Go(X);
+        end;
+        function TB.Calc: Integer;
+        begin
+          Result := inherited Calc + 1;
+        end;
+        end.
+        """.trimIndent()
+    )
+
+    fun testTruncatedInheritedRecovers() = assertRecovers("procedure TB.Go; begin inherited G")
+
     fun testUnclosedClass() = assertRecovers(
         """
         type

@@ -81,8 +81,12 @@ class PascalStubDefinition : LanguageStubDefinition {
      * answers from stale data for every file the user does not happen to edit. The grammar fingerprint
      * in `PascalStubVersionTest` is unchanged for exactly that reason — it pins `Pascal.bnf`, not this
      * number.
+     *
+     * Version 9 is a grammar change again: `inheritedStatement` and `inheritedExpr` gained a mixin so
+     * `inherited Foo` is a reference. No stub format changed, but a mixin changes the PSI class the
+     * parser instantiates for those nodes, and the rule is the rule — every edit to `Pascal.bnf` bumps.
      */
-    override val stubVersion: Int get() = 8
+    override val stubVersion: Int get() = 9
 
     override val builder: StubBuilder get() = PascalStubBuilder()
 }

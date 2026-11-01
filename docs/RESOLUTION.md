@@ -34,6 +34,18 @@ one, not the "from outside" one: everything the owner declares, and from an ance
 see the same members. The injection is skipped while resolving from the heading itself, because the
 owner's name is resolved through this very walk.
 
+**`inherited` (1.22.0).** `inheritedStatement` and `inheritedExpr` carry a reference
+(`psi/impl/PascalInheritedMixin.kt`) on the last identifier of their qualified name, resolved by
+`resolve/PascalInheritedResolution.kt`: the enclosing method's owner, its base class, then
+`PascalMembers.membersOf` on that base — which already lists the chain nearest-first — filtered by name,
+**one candidate per arity** (the nearest override hides the farther one, as the compiler sees it), then
+narrowed by the call's argument count when the ancestor overloads. A bare `inherited;` has no word for the
+usage index, so its reference covers the keyword: Ctrl+Click reaches the overridden method, usage search
+does not need to find it, and a rename leaves it alone. The reference is on these two nodes and not on
+`qualifiedName`, which also spells every declared name. A `PsiReferenceContributor` was not an option:
+`PsiElementBase.getReferences()` consults only `getReference()`; providers are asked by `PsiCommentImpl`
+alone (verified on the 2026.2 bytecode).
+
 For `receiver.member`, the entry point is `resolve/PascalMemberReference.kt` instead: the receiver's type
 is inferred, then the member is looked up on that type. A chain `a.b.c` is one flat `postfixExpr`, so the
 receiver of `.c` is the *member* `b`, typed through its own receiver rather than through the lexical

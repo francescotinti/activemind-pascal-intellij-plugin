@@ -3018,3 +3018,44 @@ contro la ricorsione: nessuna iniezione quando l'origine è la routine o sta nel
 dell'owner si risolve con lo stesso walk), e `RecursionManager.doPreventingRecursion`.
 
 Gate: 886 test, 0 failures; `verifyPlugin` `Compatible` su entrambe le build.
+
+## 1.22.0 — `inherited` diventa un riferimento, con l'unico bump di grammatica del ciclo
+
+`inheritedStatement` e `inheritedExpr` esistevano dal parser della milestone 1 e nessuna riga di Kotlin li
+nominava: `inherited LoadFromStream(S)` era testo. Change Signature (1.23.0) deve riscrivere ogni call
+site, e quello sarebbe stato l'unico a sfuggirgli, in silenzio, dentro gli override — il posto dove si
+chiama più spesso. Per questo la release viene prima, da sola, come esige il contratto per ogni modifica a
+`Pascal.bnf`.
+
+### Perché un mixin e non un `PsiReferenceContributor`
+
+Un contributor sarebbe stato la via "senza toccare la grammatica". Verificato sul bytecode della 2026.2:
+`PsiElementBase.getReferences()` → `SharedPsiElementImplUtil.getReferences` chiama **solo** `getReference()`;
+`ASTWrapperPsiElement` non sovrascrive nulla; i provider registrati vengono consultati soltanto da
+`PsiCommentImpl` (e da `PsiReferenceServiceImpl` per gli host che implementano `ContributedReferenceHost`).
+È il motivo per cui `PascalIncludeReferenceContributor` funziona — vive su un token che sta in `COMMENTS` —
+e un contributor su un nodo Grammar-Kit no. Quindi `mixin("inheritedStatement|inheritedExpr")`, una riga,
+`stubVersion` 8 → 9, fingerprint aggiornato con il valore che il test stampa.
+
+### Il più vicino nasconde il più lontano
+
+Primo giro: su una catena `TA ← TB ← TC`, `inherited Go` in `TC.Go` risolveva a **niente**.
+`PascalMembers.membersOf(TB)` elenca tutta la catena, `TB.Go` e `TA.Go`, stessa arità; due candidati in un
+riferimento poly-variant danno `resolve() == null`. Un `distinctBy(arità)` sull'elenco nearest-first
+applica la regola del compilatore: l'override vicino nasconde il virtual lontano, e gli overload con
+arità diversa restano distinti. Dopo, l'arità della chiamata sceglie fra gli overload rimasti con lo stesso
+`acceptsArgumentCount` delle chiamate ordinarie — con l'argument list presa dal nodo giusto: figlia
+dell'`inheritedStatement`, primo `postfixOp` del `postfixExpr` padre per l'`inheritedExpr`.
+
+### Il bare `inherited;`
+
+Nessuna parola da indicizzare, quindi `ReferencesSearch` non può trovarlo e non deve: passa gli stessi
+parametri del metodo che lo contiene, e quando Change Signature propagherà agli override resterà corretto da
+solo. Il riferimento sta sulla keyword, con il nome del metodo che lo racchiude: Ctrl+Click porta al metodo
+sovrascritto, il rename non lo tocca.
+
+Non eseguito: `corpusTest`, perché il corpus non è scaricato su questa macchina (`corpus/` contiene solo il
+manifest). La modifica è un mixin su due regole esistenti e non cambia la forma dell'albero: nessuna
+variazione di numeri attesa.
+
+Gate: 897 test, 0 failures; `verifyPlugin` `Compatible` su entrambe le build.

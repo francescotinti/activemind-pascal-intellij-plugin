@@ -1,15 +1,15 @@
 # Roadmap
 
 What a 2.0 would need, why, and what it would cost. Written 2026-07-28; last revised 2026-11-01, with
-1.21.0 shipped.
+1.22.0 shipped.
 
 `CHANGELOG.md` records what a user would notice in each release; `docs/HISTORY.md` records how the current
 state was reached and what remains unproven. This file is the only forward-looking document, and it is
 opinionated on purpose: a list of everything possible would help nobody choose.
 
-## Where 1.21.0 stands
+## Where 1.22.0 stands
 
-- 886 tests green; Plugin Verifier reports `Compatible` against both `262.8665.337` (the compile target)
+- 897 tests green; Plugin Verifier reports `Compatible` against both `262.8665.337` (the compile target)
   and `262.11879.100` (2026.2.4), with no deprecated, experimental or internal API.
 - Corpus: **43.5 % of Free Pascal's own 7 595 source files parse with zero error elements**, at a density
   of **6.2 error elements per 1000 lines** over 3.06 M lines, with zero exceptions and zero files
@@ -46,6 +46,8 @@ Since 1.10.3, in ten releases over two days of work (2026-07-28 and 2026-10-31/1
   gap found while planning Extract Routine, not by any report: the unresolved-reference inspection is
   silent on files with compiler directives, which is every real file. It also fixes Safe Delete, which
   removed a field used only by its own methods without a conflict.
+- **1.22.0** — `inherited Foo(x)` is a reference: navigation, usages, rename. The one grammar change of
+  the cycle (a mixin; `stubVersion` 9), shipped alone so Change Signature finds every call site.
 
 The parser, the indices' handling of conditional compilation, and the debugger are where they were:
 every release in this span was in layer E, on top of a stable layer A and B.

@@ -56,6 +56,7 @@ Foundational lexer/parser decisions for all tranches are fixed in `docs/GRAMMAR-
 | try/except/finally, raise | ✅ | ✅ | ✅ | — | — | ✅ | done |
 | nested routines | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | done |
 | goto / label (numeric and identifier) | ✅ | ✅ | ✅ | ⬜ | — | ✅ | parses; label references are not resolved (no navigation from `goto` to its label) |
+| `inherited` (bare, `inherited Foo(args)`, `inherited Foo` in an expression) | ✅ | ✅ | ✅ | ✅ | — | ✅ | done (1.22.0) — resolves to the nearest ancestor declaring the name, narrowed by arity; the bare form navigates to the overridden method |
 
 ### Tranche D — advanced
 

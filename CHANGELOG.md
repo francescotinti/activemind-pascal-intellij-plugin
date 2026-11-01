@@ -7,6 +7,18 @@ All notable, user-visible changes to the Object Pascal plugin. Format based on
 Engineering detail — decisions, verified facts and things deliberately left out — lives in
 `docs/HISTORY.md`. This file records only what a user of the plugin would notice.
 
+## [1.22.0] — 2026-11-01
+
+### Added
+- **`inherited Foo(x)` is a reference.** Go to Declaration reaches the ancestor's method — the nearest
+  one that declares the name, across units, with overloads told apart by the number of arguments. Find
+  Usages of a virtual method now lists the `inherited` calls in its overrides, and renaming it renames
+  them. A bare `inherited;` navigates to the method it overrides.
+
+### Changed
+- The indices are rebuilt once at the first start after the update: the grammar changed to carry the
+  reference, so the stub version moved from 8 to 9. Nothing else changes in what is indexed.
+
 ## [1.21.0] — 2026-11-01
 
 ### Fixed

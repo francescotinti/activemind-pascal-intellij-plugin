@@ -113,6 +113,9 @@
   mixin("simpleType")="com.activemind.intellij.pascal.psi.impl.PascalSimpleTypeMixin"
   mixin("specializedType")="com.activemind.intellij.pascal.psi.impl.PascalSpecializedTypeMixin"
   mixin("usesItem")="com.activemind.intellij.pascal.psi.impl.PascalUsesItemMixin"
+  // `inherited Foo(x)` names the ancestor's Foo: a reference, resolved through the enclosing method's
+  // owner. On these two nodes and not on `qualifiedName`, which also carries every declared name.
+  mixin("inheritedStatement|inheritedExpr")="com.activemind.intellij.pascal.psi.impl.PascalInheritedMixin"
 }
 
 // ============================================================================
