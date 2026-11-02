@@ -72,7 +72,9 @@ the client is tested against `FakeGdb`, a `ProcessHandler` that replays recorded
 against the real gdb in the opt-in `PascalGdbIntegrationTest`. The adapters are tested where the
 platform exposes them (`ProgramRunner.getRunner`, `XDebuggerUtil.findBreakpointType`, `canPutAt`, the
 editors provider). What stays manual, and is listed per release in `docs/HISTORY.md`: the gutter, the
-Frames and Variables views, the console's input, Stop from the toolbar.
+Frames and Variables views, the console's input, Stop from the toolbar. The expression rewriter
+(`PascalDebugExpressionsTest`, 1.38.0) is a platform test with the user's unit as fixture and no gdb: what
+GDB does with the rewritten text is pinned by the integration test (`LegCount(Dog) + 1`, `IntToStr(3)`).
 
 ### Dead branches have no PSI in fixtures
 

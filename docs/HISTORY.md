@@ -3971,3 +3971,90 @@ senza `demo` in `pgrep`; gdb assente → balloon con il nome dell'impostazione; 
 1146 test, 0 failures (RTL reale 7/7; integrazione gdb 3/3 con `GDB_EXECUTABLE`); `verifyPlugin`
 `Compatible` su `262.8665.337` e `262.11879.100`, senza righe di API deprecate dopo la correzione di
 `getEditorsProvider`. Corpus non eseguito: grammatica invariata.
+
+## 1.38.0 — Evaluate che capisce il Pascal: proprietà, getter, chiamate rifiutate
+
+### La segnalazione
+
+Primo giorno di uso del debugger: "Il debugger funziona". Poi: su `IntToStr(Anagrafica.IdAnagrafica)` sia
+*Evaluate expression* sia *Add to Watches* rispondono "Type TAnagrafica has no component named IdAnagrafica".
+Riprodotto con un fixture in tre minuti (`prop.pas`, scratchpad): il messaggio è di GDB, verbatim, e la
+causa è più precisa del limite dichiarato nel CHANGELOG della 1.37.0.
+
+- Le proprietà **lette da un campo** (`property Legs read FLegs`) funzionano: FPC le emette nel DWARF e GDB
+  le legge (`Dog.Legs` → 4, `Dog.Name` → `Rex`).
+- Le proprietà **lette da un getter** non esistono per GDB: è il caso di tutte le `published` di
+  `TAnagrafica`, `read GetIdAnagrafica`. Ma GDB vede il metodo come funzione libera con l'oggetto per primo
+  argomento, e sa chiamarla: `GetId(Dog)` → 70, `GetId(Dog) + 1` → 71 (`info functions GETID`:
+  `function GetId(TAnimal) : INT64`).
+- **Chiamare una funzione che restituisce una stringa fa crashare il programma** dentro GDB: `IntToStr(3)` e
+  un getter `: String` muoiono in `fpc_ansistr_setlength` con `S=0x3`, perché GDB passa gli argomenti secondo
+  l'ABI C e non sa del parametro nascosto del risultato. E con il default di GDB "remains in the frame where
+  the signal was received" la sessione resta dentro la chiamata morta. Con `set unwind-on-signal on` la
+  chiamata diventa un `^error` e il programma è ripristinato: verificato che `next` e `continue` proseguono e
+  l'output è giusto. Nella 1.37.0 quel flag mancava: una Evaluate sbagliata poteva rompere la sessione.
+
+Tre scelte con l'owner: fetta subito (non aspettare i valori strutturati), rete di sicurezza inclusa, i
+valori strutturati slittano alla 1.39.0.
+
+### Cosa fa la 1.38.0
+
+`debugger/PascalDebugExpressions` riscrive l'espressione con la PSI prima di mandarla a GDB. L'espressione
+viene parsata dal parser del plugin dentro un programma fittizio (`program dbg; begin X := (<expr>); end.`) —
+mai chirurgia di stringhe — e i nomi vengono risolti dalla posizione del frame nel file vero
+(`PascalScopes.resolve` dall'elemento alla riga corrente), così locali, `Self` e le unit in `uses` sono
+quelle che l'utente vede. Poi, catena per catena (`a.b.c(args)[i]^` è un solo `POSTFIX_EXPR` piatto):
+
+- `Obj.Prop` con `read FCampo`, o con un getter il cui corpo è esattamente `Result := FCampo` (o
+  `Self.FCampo`) → `Obj.FCampo`, qualunque sia il tipo, stringhe e record inclusi: nessuna chiamata;
+- `Obj.Prop` con un getter con logica e risultato scalare → `GETTER(Obj)`; un metodo con risultato scalare,
+  con o senza parentesi → `METODO(Obj, args)`;
+- getter o funzione con risultato gestito (stringa, record, array, set, variant, extended) → **rifiuto** con il
+  motivo; per una chiamata vengono offerti gli argomenti riscritti, e l'evaluator mostra il valore del primo
+  con il motivo accanto (`IntToStr(Anagrafica.IdAnagrafica)` → il valore di `Anagrafica.FIdAnagrafica`);
+- `Self` → `this`; ciò che la PSI non risolve passa invariato, GDB è l'autorità su ciò che sa.
+
+L'evaluator gira su un thread di pool con `ReadAction.computeBlocking` (la piattaforma può chiamare
+`evaluate` dall'EDT; né la lettura PSI né il giro a GDB vanno lì). All'avvio di GDB si aggiungono
+`unwind-on-signal on` e `style enabled off` (i messaggi `^error` arrivavano con i codici colore ANSI del
+terminale, letti in un balloon).
+
+### Due difetti trovati sotto, uno per layer
+
+**Layer B.** Il primo giro del riscrittore trovava 5 membri alla prima `membersOf` e **zero** alla seconda,
+sullo stesso tipo. `namedTypeOf` risponde dallo stub con `Named(body = null)` finché il file non è caricato;
+la prima camminata carica l'AST, dopo di che `membersFromStub` non risponde più (un elemento caricato non ha
+stub) e il percorso PSI non aveva un body da leggere. Qualunque feature che tenga un `Named` attraverso quel
+momento ne soffriva. Correzione in `PascalMembers.membersOf`: `liveBodyOf(type)` rilegge il body dalla
+dichiarazione quando lo stub non risponde, senza parse aggiuntivi (l'AST c'è già, altrimenti lo stub avrebbe
+risposto). Test di regressione `PascalMembersAfterLoadTest`.
+
+**Build.** La nuova riga di avvio non arrivava mai a gdb nel test di integrazione, anche dopo
+`compileTestKotlin --rerun` e `--rerun-tasks` sui jar. Il jar era nuovo; la classe vecchia stava in
+`build/instrumented/instrumentCode`, che il classpath di `test` catturato a configurazione elenca **prima**
+di `build/classes` — e `test` lo riceve riscritto dal plugin della piattaforma durante la build, i task
+opt-in no. È la causa vera anche del `NoSuchMethodError` della 1.36.0/1.37.0 attribuito alla compilazione
+incrementale (§28.14): `--rerun` ricostruiva il jar per caso. Correzione: le classi del progetto per prime
+nel classpath di `fpcIntegrationTest` e `corpusTest` (§28.14-bis).
+
+### Test
+
+`PascalDebugExpressionsTest` (13, con la unit dell'utente come fixture: getter banale → campo, anche con
+`Self.`, anche per un record; `read FCampo` → campo; getter con logica scalare → chiamata; stringa con logica
+→ rifiuto; `IntToStr(...)` → rifiuto con l'argomento riscritto; metodo scalare con e senza parentesi;
+metodo stringa → rifiuto; nomi e operatori invariati; non risolto invariato; `Elenco[0].Prop` tipizzato
+dall'array; `Self.Size` in un metodo → `this.FSize`; senza contesto tutto invariato), `PascalMembersAfterLoadTest`,
+`PascalGdbIntegrationTest` esteso (`LegCount(Dog) + 1` → 5; `IntToStr(3)` → errore con "restored", stack
+intatto). Trappole del giro: Grammar-Kit collassa i wrapper (`expr`, `primaryExpr`): la parentesi contiene
+direttamente il `POSTFIX_EXPR`, e `getChildren(null)` include gli spazi bianchi — i due motivi per cui il
+riscrittore all'inizio non entrava mai in una catena. Un test sonda `Zz*` con `DebugUtil.psiToString`, letto
+dall'XML, ha chiuso entrambi in un giro.
+
+Manuale (owner): la riga 177 di `pascal003.pas` — `IntToStr(Anagrafica.IdAnagrafica)` in Evaluate mostra il
+valore con la nota; `Anagrafica.IdAnagrafica` e `Anagrafica.RagioneSociale` nei watch; un getter con logica.
+
+### Gate
+
+1160 test, 0 failures (RTL reale 7/7; `fpcIntegrationTest` 10/10 con fpc e gdb veri); `verifyPlugin`
+`Compatible` su `262.8665.337` e `262.11879.100`, nessuna riga di API deprecate. Corpus non eseguito: grammatica
+invariata. Manuale: il `runIde` dell'owner sulla riga 177 di `pascal003.pas`.

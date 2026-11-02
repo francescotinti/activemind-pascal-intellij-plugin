@@ -189,9 +189,15 @@ tasks.register<Test>("fpcIntegrationTest") {
     // classpath while the build runs, so copying it during configuration captures a version that has the
     // platform jars but not `build/classes`. Without this the run dies with NoClassDefFoundError on the
     // plugin's own types, which reads like a missing dependency and is really a missing output.
-    classpath = configuredTest.classpath +
-        sourceSets.main.get().output +
-        sourceSets.test.get().output
+    // The project's own classes come FIRST. The classpath captured from `test` at configuration time still
+    // lists `build/instrumented/instrumentCode` and the instrumented jar ahead of `build/classes`, and what
+    // sits there is the previous build's output: with it in front, a recompiled class was invisible to these
+    // tests, which read as a stale incremental compile (`NoSuchMethodError`, a `-gdb-set` that never reached
+    // gdb — 1.37.0/1.38.0, TROUBLESHOOTING §28.14). `test` itself is rewritten by the platform plugin while
+    // the build runs and does not have the problem.
+    classpath = sourceSets.main.get().output +
+        sourceSets.test.get().output +
+        configuredTest.classpath
     dependsOn(tasks.named("testClasses"))
     useJUnit()
     filter {
@@ -293,7 +299,8 @@ tasks.register<Test>("corpusTest") {
     // without the first makes the JVM fail to start outright, before any test runs.
     val configuredTest = tasks.test.get()
     testClassesDirs = configuredTest.testClassesDirs
-    classpath = configuredTest.classpath
+    // Own classes first, for the reason given on `fpcIntegrationTest`.
+    classpath = sourceSets.main.get().output + sourceSets.test.get().output + configuredTest.classpath
     jvmArgs = configuredTest.jvmArgs
     systemProperties = configuredTest.systemProperties
     // The platform's `--add-opens` live in the argument PROVIDERS, not in `jvmArgs`. Supplying the

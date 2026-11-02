@@ -37,7 +37,7 @@ object PascalMembers {
     fun membersOf(type: PascalType, context: PsiElement): List<PascalNamedElement> = when (type) {
         is PascalType.Named ->
             membersFromStub(type, context)
-                ?: type.body?.let { collectMembers(it, mutableSetOf(), context) }
+                ?: (type.body ?: liveBodyOf(type))?.let { collectMembers(it, mutableSetOf(), context) }
                 ?: helperMembersOf(helpersOnDeclaration(type, context))
 
         // A specialization shares the generic's member declarations; only their TYPES differ, and
@@ -82,6 +82,21 @@ object PascalMembers {
     fun findAccessibleMember(type: PascalType, name: String, accessSite: PsiElement): PascalNamedElement? {
         val key = name.toPascalKey()
         return accessibleMembersOf(type, accessSite).firstOrNull { it.name?.toPascalKey() == key }
+    }
+
+    /**
+     * The body of a [PascalType.Named] that was computed from a stub, read from the declaration now that
+     * the AST is there (1.38.0).
+     *
+     * `namedTypeOf` answers from the stub with `body = null` when the file is not loaded. The moment it is
+     * — the first PSI walk, the user opening the file — `membersFromStub` stops answering (no stub on a
+     * loaded element) and a `Named` held across that moment would have no members at all: the debugger's
+     * expression rewriter asked twice for the same type and got five members, then none. Reading the
+     * typeRef here costs no parse the stub path did not already decline to avoid.
+     */
+    private fun liveBodyOf(type: PascalType.Named): PsiElement? {
+        val typeRef = (type.declaration as? PascalTypeDecl)?.typeRef ?: return null
+        return typeRef.classType ?: typeRef.recordType
     }
 
     /**

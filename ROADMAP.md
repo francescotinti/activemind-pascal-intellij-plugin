@@ -1,18 +1,20 @@
 # Roadmap
 
 What a 2.0 would need, why, and what it would cost. Written 2026-07-28; last revised 2026-11-02, with
-1.37.0 shipped.
+1.38.0 shipped.
 
 `CHANGELOG.md` records what a user would notice in each release; `docs/HISTORY.md` records how the current
 state was reached and what remains unproven. This file is the only forward-looking document, and it is
 opinionated on purpose: a list of everything possible would help nobody choose.
 
-## Where 1.37.0 stands
+## Where 1.38.0 stands
 
 - **The debugger exists** (1.37.0, ADR-0003): Linux x86_64 with GDB/MI — breakpoints, continue/pause/stop,
   step over/into/out (into stays in the project's code), call stack, locals and arguments with strings as
-  text, the program's console with input. What it does not do yet is listed under "The debugger" below.
-- 1146 tests green; Plugin Verifier reports `Compatible` against both `262.8665.337` (the compile target)
+  text, the program's console with input. Since 1.38.0 Evaluate and watches go through the PSI: properties
+  read from fields or trivial getters, getters and methods with scalar results called, dangerous calls
+  refused with the argument's value shown. What it does not do yet is listed under "The debugger" below.
+- 1160 tests green; Plugin Verifier reports `Compatible` against both `262.8665.337` (the compile target)
   and `262.11879.100` (2026.2.4), with no deprecated, experimental or internal API.
 - Corpus: **62.4 % of Free Pascal's own 7 595 source files parse with zero error elements** (4 742 files),
   at **6.17 error elements per 1000 lines** (18 878 elements) over 3.06 M lines, zero exceptions, zero files
@@ -92,11 +94,18 @@ file is not a project file on disk); call stack; locals and arguments (`$`-synth
 `this`→`Self`); AnsiStrings as text; the program on a pseudo-terminal of its own (live output, `ReadLn`);
 no orphan process on Stop. Measured on GDB 18.1 and fpc 3.2.3 (`docs/HISTORY.md`).
 
+**1.38.0 (done):** Evaluate and watches rewritten through the PSI — a property read through a trivial
+getter becomes its field, a getter or method with a scalar result becomes `GETTER(obj)` (GDB sees a method
+as a function with the object first), `Self` becomes `this`; a call GDB must not make (string, record or
+array result: fpc's hidden result parameter crashes the call) is refused and its argument's value shown;
+`unwind-on-signal on` as the safety net. Reported by the owner on the first day of use.
+
 **Next slices, in order:**
 
 1. **Structured values** — records, classes, arrays expanded into their fields through `-var-create` /
    `-var-list-children` (GDB already dereferences an object to `TOBJECT`, `Name`, `Legs`); the Evaluate
-   dialog and watches on them; names in the source's casing from the PSI.
+   dialog and watches on them; names in the source's casing from the PSI; indexed properties and getters
+   with logic returning strings — through a helper routine compiled into the program, or not at all.
 2. **Breakpoint relocation of the marker** itself, conditions and hit counts (`-break-condition`), log
    breakpoints; **Run to Cursor** (`-exec-until`).
 3. **Exceptions**: stop on `fpc_raiseexception` with the exception's class and message; then threads.

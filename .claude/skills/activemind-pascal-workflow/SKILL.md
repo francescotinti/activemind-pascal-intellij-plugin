@@ -246,6 +246,10 @@ depend on the answer first.
 | Formatter breaks `TList<Integer>` | generic `around(LT)` | specific rules first; never space brackets |
 | Verifier `Compatible. N usages of …` | the line is a failure | replace the API; never suppress |
 | Test green with the fix removed | test asserts the wrong object / coincidental order | mutation-check; obtain from the EP |
+| An opt-in task (`fpcIntegrationTest`, `corpusTest`) runs old code | `build/instrumented` and the jar precede `build/classes` on the captured classpath | own classes first on that task's classpath (§28.14-bis) |
+| `membersOf` answers, then answers nothing for the same type | `Named(body = null)` from a stub, file loaded in between | `PascalMembers.liveBodyOf` (1.38.0); never cache a `Named` across a load without it |
+| A walk over `node.getChildren(null)` skips or misreads | whitespace and comment leaves are in that list | filter `PsiWhiteSpace`/`PsiComment`; wrappers (`expr`, `primaryExpr`) are collapsed by Grammar-Kit, so `(x)` holds the `POSTFIX_EXPR` itself |
+| Evaluate: "no component named X" / a call crashes the program | GDB has fields, not getter properties; fpc's hidden result parameter | `PascalDebugExpressions` rewrite; `unwind-on-signal on` (1.38.0) |
 
 ## Where things live
 

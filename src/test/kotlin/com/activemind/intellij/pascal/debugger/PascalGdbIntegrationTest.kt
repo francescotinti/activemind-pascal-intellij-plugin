@@ -18,6 +18,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import java.nio.file.Files
@@ -108,10 +109,15 @@ class PascalGdbIntegrationTest {
             Name: string;
             Legs: Integer;
             function Describe: string;
+            function LegCount: Integer;
           end;
         function TAnimal.Describe: string;
         begin
           Result := Name + ' has ' + IntToStr(Legs) + ' legs';
+        end;
+        function TAnimal.LegCount: Integer;
+        begin
+          Result := Legs;
         end;
         function Sum(const Values: array of Integer): Integer;
         var I: Integer;
@@ -182,6 +188,19 @@ class PascalGdbIntegrationTest {
         assertEquals("Hello", PascalGdbValues.cleanString(greeting))
         val point = session.send("-data-evaluate-expression --thread 1 --frame 0 P").results.string("value")
         assertEquals("{X = 3, Y = 4}", point)
+
+        // A getter is callable as a free function with the object first (1.38.0) …
+        val legs = session.send("-data-evaluate-expression --thread 1 --frame 0 " + GdbClient.quote("LegCount(Dog) + 1")).results.string("value")
+        assertEquals("5", legs)
+        // … while a routine returning a string crashes the call: unwind-on-signal turns that into an error
+        // and the program is restored, so the session goes on.
+        try {
+            session.send("-data-evaluate-expression --thread 1 --frame 0 " + GdbClient.quote("IntToStr(3)"))
+            fail("calling IntToStr from gdb must fail, not succeed")
+        } catch (e: java.util.concurrent.ExecutionException) {
+            assertTrue(e.cause?.message.orEmpty(), e.cause?.message.orEmpty().contains("restored"))
+        }
+        assertEquals("\$main", GdbFrame.from(session.send("-stack-list-frames --thread 1").results.list("stack")!!.tuples().first()).function)
 
         session.send("-exec-continue")
         assertEquals(GdbStopReason.Exited(0), session.nextStop().reason)

@@ -7,6 +7,28 @@ All notable, user-visible changes to the Object Pascal plugin. Format based on
 Engineering detail — decisions, verified facts and things deliberately left out — lives in
 `docs/HISTORY.md`. This file records only what a user of the plugin would notice.
 
+## [1.38.0] — 2026-11-02
+
+### Fixed
+- **Evaluate and watches understand properties.** `Anagrafica.IdAnagrafica` answered "Type TAnagrafica has no
+  component named IdAnagrafica": GDB reads the debug information, which has fields but no properties read
+  through a getter. The plugin now rewrites the expression before asking: a property whose getter merely
+  returns a field becomes that field (`Anagrafica.FIdAnagrafica`, strings and records included); a getter
+  with logic and a scalar result is called (`GetDoubled(Anagrafica)`); `Self` becomes the `this` GDB knows.
+  Methods with a scalar result can be called the same way (`Anagrafica.Score`).
+- **A call the debugger must not make is refused, not attempted.** Calling a routine that returns a string,
+  a record or an array — `IntToStr(X)`, a getter returning `String` — crashed the program inside GDB. Such a
+  call is now refused with the reason, and for a call the value of its argument is shown instead
+  (`IntToStr(Anagrafica.IdAnagrafica)` shows `Anagrafica.IdAnagrafica`). As a safety net GDB is told to
+  unwind on a signal, so an expression it does evaluate can no longer leave the program broken.
+- A type computed from the index before its file was opened lost all its members once the file was loaded;
+  found by the rewriter, it could affect any feature that holds a type across that moment.
+- GDB's error messages reached the IDE with terminal colour codes; styling is off on the MI channel now.
+
+### Known limits
+- Properties with an index, and getters with logic returning a string or a record, cannot be evaluated.
+  Intrinsics (`Length`, `High`) are not in the debug information.
+
 ## [1.37.0] — 2026-11-02
 
 ### Added

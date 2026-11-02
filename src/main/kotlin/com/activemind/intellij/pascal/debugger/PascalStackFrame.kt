@@ -68,5 +68,5 @@ class PascalStackFrame(
             }
     }
 
-    override fun getEvaluator(): XDebuggerEvaluator = PascalDebugEvaluator(process, threadId, frame.level)
+    override fun getEvaluator(): XDebuggerEvaluator = PascalDebugEvaluator(process, threadId, frame.level, getSourcePosition())
 }

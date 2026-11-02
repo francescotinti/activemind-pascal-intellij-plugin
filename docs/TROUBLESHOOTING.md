@@ -215,6 +215,17 @@ l'aggiunta di un parametro con default a una funzione di un `object` (`directInc
 `./gradlew compileTestKotlin --rerun`, poi la suite. Il controllo resta lo stesso: `javap -c` sulla classe di test
 e `javap -p` sulla classe chiamata; se la firma invocata non esiste più, è il compilatore, non il codice.
 
+### 28.14-bis Il caso dei task opt-in: non era la compilazione incrementale
+
+Trovato alla 1.38.0, e vale anche per il caso del 1.37.0: `fpcIntegrationTest` e `corpusTest` prendono il
+classpath di `test` *a configurazione*, e quello elenca `build/instrumented/instrumentCode` e il jar
+strumentato **prima** di `build/classes`; `test` lo riceve riscritto dal plugin della piattaforma durante la
+build, i task opt-in no. Una classe ricompilata era quindi invisibile a quei task — `NoSuchMethodError`
+sul costruttore, un `-gdb-set` che non arrivava mai a gdb — finché il jar non veniva ricostruito, cosa
+che `compileTestKotlin --rerun` faceva per caso. Correzione: le classi del progetto vengono per prime
+(`sourceSets.main.output + sourceSets.test.output + configuredTest.classpath`). Se un test opt-in si
+comporta come se il codice fosse vecchio, controllare che l'ordine sia ancora quello.
+
 ## 28.15 Nel diagramma non si capisce la gerarchia: le classi derivate non stanno sotto
 
 Il diagramma non impone una disposizione: la scelgono le impostazioni del grafo della piattaforma, ed è
@@ -295,6 +306,16 @@ abbandonato con `-exec-finish`, fino a otto volte. Se dopo otto finish si è anc
 chiamate della RTL più profonda), il frame viene mostrato in grigio e senza sorgente. Una unit del
 progetto che sta *fuori* da tutte quelle cartelle viene trattata come RTL: aggiungere la sua cartella alle
 unit path è la correzione.
+
+## 28.22 Debug: Evaluate dice "has no component named …" oppure "cannot call it"
+
+GDB legge il DWARF, che ha i campi e non le proprietà lette da un getter. Dalla 1.38.0 il plugin riscrive
+l'espressione prima di mandarla (`debugger/PascalDebugExpressions`): se il messaggio compare ancora, o la
+proprietà ha un indice, o il getter ha logica e restituisce una stringa o un record — chiamarlo da GDB fa
+crashare il programma, quindi viene rifiutato con il motivo — oppure la PSI non risolve il ricevitore (una
+unit fuori dalle unit path, l'RTL non indicizzata): in quel caso l'espressione passa invariata e GDB dice la
+sua. Provare con il campo (`Obj.FCampo`) per distinguere i casi. Un messaggio con codici colore di
+terminale è un gdb su cui `style enabled off` non ha effetto: segnalarlo.
 
 ## 28.21 Debug: l'output del programma arriva tutto alla fine, o `ReadLn` non riceve
 

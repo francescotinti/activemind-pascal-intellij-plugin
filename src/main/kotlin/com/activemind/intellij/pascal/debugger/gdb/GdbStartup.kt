@@ -14,6 +14,7 @@ import java.util.concurrent.TimeoutException
  * 2. `mi-async on` — `-exec-interrupt` and `-break-*` while the program runs;
  * 3. `startup-with-shell off` — GDB splits `-exec-arguments` itself: no shell, no expansion, the same
  *    "split, never interpret" rule as Run (CLAUDE.md §27.1);
+ * 3-bis. `unwind-on-signal on` — a crash inside a function Evaluate called is reported and undone;
  * 4. `debuginfod enabled off` — Fedora's gdb would otherwise ask; a gdb built without it says `^error`,
  *    which is why this one is optional;
  * 5. two `skip`s for the RTL's helpers (`fpc_…`), so a step into user code does not stop in them;
@@ -32,6 +33,13 @@ object GdbStartup {
         add(Command("-gdb-set confirm off"))
         add(Command("-gdb-set mi-async on"))
         add(Command("-gdb-set startup-with-shell off"))
+        // A function called from Evaluate that crashes — IntToStr and every routine returning a managed type
+        // does, GDB knows nothing of fpc's hidden result parameter — becomes a plain ^error with the program
+        // restored to where it was, instead of a session left inside the dead call (1.38.0, measured).
+        add(Command("-gdb-set unwind-on-signal on"))
+        // GDB styles its messages with ANSI escapes even on the MI channel (seen in an ^error's msg); the
+        // user reads them in a balloon, not a terminal.
+        add(Command("-gdb-set style enabled off", required = false))
         add(Command("-gdb-set debuginfod enabled off", required = false))
         add(Command("""-interpreter-exec console "skip -rfu ^fpc_""""))
         add(Command("""-interpreter-exec console "skip -rfu ^FPC_""""))
