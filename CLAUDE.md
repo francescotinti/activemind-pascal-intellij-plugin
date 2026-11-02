@@ -75,7 +75,10 @@ prezzo di non invalidare 150 commenti.
 3. eseguire i test pertinenti prima e dopo ogni cambiamento;
 4. non modificare manualmente file generati sotto `build/generated/sources/grammarkit-*`;
 5. non introdurre API IntelliJ marcate `@ApiStatus.Internal`, `@IntellijInternalApi`,
-   `@Experimental`, `@ScheduledForRemoval` o `@Deprecated(forRemoval = true)`;
+   `@Experimental`, `@ScheduledForRemoval` o `@Deprecated(forRemoval = true)`; si verifica con `javap -v -p`
+   (JDK del toolchain Gradle, jar della piattaforma nella cache Gradle: percorsi in `.claude.local.md`) leggendo
+   le `RuntimeInvisibleAnnotations` **del membro usato** — un `@Internal` nel constant pool può appartenere a un
+   altro membro, tipicamente `EP_NAME`;
 6. non aggirare il Plugin Verifier con suppressioni generiche;
 7. non cambiare versioni di Gradle, Kotlin, IntelliJ Platform Gradle Plugin, Grammar-Kit o IDEA
    senza una decisione esplicita (§2.2);
@@ -425,6 +428,18 @@ cui una correzione non si riapre.
 
 **Non eseguire FPC per ogni inspection, hover o completamento.** FPC è l'autorità sulla
 compilazione, non un servizio interattivo.
+
+**Quattro trappole del ciclo test, pagate:**
+
+- un test JUnit 3 con corpo a espressione che **restituisce un valore** (`fun testX() = helper(...)`) non è
+  un test: viene saltato in silenzio. Corpo a blocco;
+- `NoSuchMethodError` che sopravvive a `clean` → `./gradlew compileTestKotlin --rerun` (compilazione
+  incrementale Kotlin, `docs/TROUBLESHOOTING.md` §28.14), non il codice;
+- il parsing pulito non basta: dopo una modifica alla grammatica si asseriscono **nomi e risoluzione**, non la
+  sola assenza di error element;
+- per capire cosa fa il parser su un file vero, un test `Zz*Test` temporaneo che stampa (`DebugUtil.psiToString`,
+  primi error element con riga) e si legge dal report (`build/test-results/test/*.xml`, `system-out`); si
+  cancella prima del commit.
 
 **Due regole sono imposte da hook**, non sperate (`.claude/settings.json`, script in
 `.claude/hooks/`): una scrittura sotto `build/generated/` viene **rifiutata**, e modificando
