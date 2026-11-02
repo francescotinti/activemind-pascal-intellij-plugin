@@ -194,7 +194,10 @@ Order, never skipped:
    `docs/VERIFICATION.md` for any API checked, `CLAUDE.md` state line and any rule a decision made
    obsolete; the corpus floor in `PascalCorpusTest`. `docs/SPEC.md` is archive. Section numbers are
    never renumbered (code comments cite them).
-4. **Commit** on `feature/<topic>`: `feat|fix(scope): subject (X.Y.Z)`; the body is the story (symptom,
+4. **Commit** on `feature/<topic>` — **after `git status --short`**, never a blind `git add -A`: an
+   `OutOfMemoryError` in a test leaves a multi-gigabyte `java_pid*.hprof` in the project root, and the
+   1.39.0 push was rejected by GitHub for it (`*.hprof` is ignored since; delete the dump as soon as the OOM
+   is fixed). `feat|fix(scope): subject (X.Y.Z)`; the body is the story (symptom,
    real cause, why this fix, what was not verified). Then `git push -u origin <branch>`,
    `git push origin HEAD:main && git branch -f main HEAD`, annotated tag `vX.Y.Z` with message
    `X.Y.Z — …`, `git push origin vX.Y.Z`. Push and tags only when the owner asked (they do, per release).

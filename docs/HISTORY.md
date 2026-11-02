@@ -4129,3 +4129,14 @@ indice, `$main` senza locali). Manuale (owner): Globals in `pascal003.pas` con `
 1174 test, 0 failures (RTL reale 7/7; `fpcIntegrationTest` 10/10 con fpc e gdb veri); `verifyPlugin`
 `Compatible` su `262.8665.337` e `262.11879.100`, nessuna riga di API deprecate. Corpus non eseguito: grammatica
 invariata. Manuale: il `runIde` dell'owner.
+
+### Il push rifiutato, e la regola saltata
+
+Il primo push della 1.39.0 è stato respinto da GitHub: `git add -A` aveva messo nel commit
+`java_pid474884.hprof`, 3,7 GB, il dump della heap che la JVM dei test scrive su `OutOfMemoryError` — quello
+dell'`IntRange` da 134 M materializzato, risolto ore prima e dimenticato sul disco nella radice del progetto.
+Il passo 6 del protocollo (`CLAUDE.md` §0.2: ispezionare il diff) era stato saltato per fretta, e il file non
+era in `.gitignore`. Corretto con `git rm --cached` e un `--amend`, `*.hprof` ignorato; il blob resta nello
+store locale finché `git gc` non lo pota. Due righe nella skill: `git status --short` prima di `git add -A`,
+sempre; e un OOM nei test lascia un dump di gigabyte nella radice, da cancellare subito.
+
