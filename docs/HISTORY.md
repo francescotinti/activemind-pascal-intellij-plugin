@@ -4194,3 +4194,32 @@ manuale (owner), con un breakpoint su una riga di `var` e uno su una riga vuota 
 1177 test, 0 failures (RTL reale 7/7; `fpcIntegrationTest` 10/10 con fpc e gdb veri); `verifyPlugin`
 `Compatible` su `262.8665.337` e `262.11879.100`. Corpus non eseguito: grammatica invariata.
 
+## 1.40.1 — La console del debug non mostrava `WriteLn`
+
+Owner, provando la 1.40.0 su `pascal003.pas`: nella finestra Console del debug non compaiono le righe di
+`WriteLn`. Riprodurre prima di ragionare, in tre passi, ciascuno con un test che resta:
+
+1. la pty regge con `startup-with-shell off` (rischio 5 del piano 1.37.0, mai misurato: ora sì, `ptyspike2.py`,
+   156 byte in entrambi i casi);
+2. ciò che un processo scrive sul device arriva ai listener dell'handler dell'holder
+   (`PascalInferiorTtyTest`, scrittura con `sh -c "echo … > /dev/pts/N"`);
+3. il launcher intero, UI esclusa — `PascalDebugLauncher.launch` più `-exec-run` — consegna le righe del
+   programma al `consoleHandler` (`PascalDebugLauncherTest`, opt-in con fpc e gdb, platform perché l'holder è un
+   `KillableProcessHandler`).
+
+Tutti verdi: il difetto era nella UI. Nel bytecode della 2026.2 `XDebugProcess.createConsole()` crea la
+`ConsoleView` con `TextConsoleBuilderFactory` e basta; `XDebugSessionImpl.init` aggiunge un listener
+all'handler solo per la terminazione; gli unici chiamanti di `attachToProcess` nei cinque jar del debugger
+sono il dialogo *Attach to Process*. La console del tab non ascoltava nessun handler: ciò che l'holder
+emetteva finiva nel vuoto, e il canale di input era morto allo stesso modo. Correzione:
+`PascalDebugProcess.createConsole()` → `PascalDebugConsole.create(project, processHandler, workingDirectory)`,
+che attacca e aggiunge `PascalConsoleFilter` (posizioni fpc cliccabili in un errore a runtime).
+`PascalDebugConsoleTest` lo pinna con un `FakeGdb` come handler e il testo letto da `ConsoleViewImpl` (il cui
+editor esiste solo dopo `component`). Nessun avviso nel log dell'IDE in tutto questo: una console che non
+ascolta non logga niente.
+
+### Gate
+
+1179 test, 0 failures (RTL reale 7/7; `fpcIntegrationTest` 10/10 e i due test opt-in di piattaforma con fpc e gdb
+veri); `verifyPlugin` `Compatible` su `262.8665.337` e `262.11879.100`. Corpus non eseguito: grammatica invariata.
+

@@ -329,7 +329,13 @@ fra i campi: il DWARF ha i campi (`FNome`), non le proprietà; in Evaluate la ri
 risolve. Un valore `<unavailable: …>` porta il messaggio di gdb (tipicamente memoria non accessibile su un
 puntatore pendente).
 
-## 28.21 Debug: l'output del programma arriva tutto alla fine, o `ReadLn` non riceve
+## 28.21 Debug: la Console del tab di debug è vuota, l'output arriva tutto alla fine, o `ReadLn` non riceve
+
+Console **vuota** senza avvisi: fino alla 1.40.0 era il plugin — sulla 2026.2 la piattaforma crea la
+`ConsoleView` del tab ma non la attacca al process handler del debug process (`XDebugProcess.createConsole`
+crea e basta; gli unici `attachToProcess` nei jar del debugger sono nel dialogo *Attach to Process*), quindi
+l'holder della pty emetteva e nessuno ascoltava. Dalla 1.40.1 `PascalDebugProcess.createConsole` attacca la
+console (`PascalDebugConsole`); `PascalDebugConsoleTest` lo pinna. Se ricompare: il test, poi il bytecode.
 
 Compare l'avviso "No pseudo-terminal available": l'holder della pty (`/bin/sh -c 'tty; exec sleep …'` sotto
 `PtyCommandLine`) non è partito o non ha stampato un device. Senza pty il programma condivide le pipe di

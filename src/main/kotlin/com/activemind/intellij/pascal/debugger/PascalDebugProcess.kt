@@ -8,6 +8,7 @@ import com.activemind.intellij.pascal.debugger.gdb.GdbStopReason
 import com.activemind.intellij.pascal.debugger.gdb.PascalStepPolicy
 import com.intellij.execution.process.ProcessHandler
 import com.intellij.execution.process.ProcessOutputTypes
+import com.intellij.execution.ui.ExecutionConsole
 import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.ui.MessageType
 import com.intellij.xdebugger.XDebugProcess
@@ -50,6 +51,10 @@ class PascalDebugProcess(
     override fun getBreakpointHandlers(): Array<XBreakpointHandler<*>> = arrayOf(breakpointHandler)
 
     override fun doGetProcessHandler(): ProcessHandler = launch.consoleHandler
+
+    /** The platform creates a console but does not attach it to the handler (1.40.1): done here. */
+    override fun createConsole(): ExecutionConsole =
+        PascalDebugConsole.create(session.project, processHandler, launch.program.workingDirectory)
 
     /** Breakpoints are registered before this is called, and the command queue keeps that order. */
     override fun sessionInitialized() {

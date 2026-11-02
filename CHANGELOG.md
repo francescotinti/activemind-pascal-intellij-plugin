@@ -7,6 +7,14 @@ All notable, user-visible changes to the Object Pascal plugin. Format based on
 Engineering detail — decisions, verified facts and things deliberately left out — lives in
 `docs/HISTORY.md`. This file records only what a user of the plugin would notice.
 
+## [1.40.1] — 2026-11-02
+
+### Fixed
+- **The debug console shows the program's output again, and sends it input.** `WriteLn` lines never appeared in
+  the debug tab's Console: on 2026.2 the platform creates the console but does not attach it to the debug
+  process's handler, so the program's terminal was emitting to nobody. The plugin attaches it now; fpc-style
+  `file(line,col)` positions in a runtime error are clickable, as in Run.
+
 ## [1.40.0] — 2026-11-02
 
 ### Added

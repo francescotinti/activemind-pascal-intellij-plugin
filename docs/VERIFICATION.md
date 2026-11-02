@@ -126,6 +126,11 @@ valid properties. The actual legacy ones are `targetOutputDir` (lexer) and `targ
   `DefaultDebugExecutor.EXECUTOR_ID`, `KillableProcessHandler`, `NopProcessHandler`, `PtyCommandLine(List)`
   with `withConsoleMode`. The platform guards a second `startNotify()` (`ExecutionManagerImpl` checks
   `isStartNotified` first), so the pty holder may be started by the plugin and attached by the platform.
+  1.40.1: `XDebugProcess.createConsole()` on 262 builds a `ConsoleView` and **nothing attaches it** to
+  `getProcessHandler()` (bytecode of `XDebugSessionImpl.init`/`initSessionTab`: `addProcessListener` for
+  termination only; `attachToProcess` callers in the debugger jars are the attach dialog alone) — the plugin
+  attaches in its override. `ConsoleView.attachToProcess`, `addMessageFilter`, `TextConsoleBuilderFactory.
+  getInstance().createBuilder(project).getConsole()` are clean.
   1.39.0 adds `XValueGroup(String)` with `getIcon`/`isAutoExpand`, `XValueChildrenList.addBottomGroup`,
   `XCompositeNode.tooManyChildren(int, Runnable)` (the `int` overload alone is deprecated), `AllIcons.Nodes.Field/Record/Static`,
   `AllIcons.Debugger.Db_array/Db_db_object` — all clean on 262.8665.337.

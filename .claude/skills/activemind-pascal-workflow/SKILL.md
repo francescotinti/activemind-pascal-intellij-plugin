@@ -253,6 +253,7 @@ depend on the answer first.
 | `membersOf` answers, then answers nothing for the same type | `Named(body = null)` from a stub, file loaded in between | `PascalMembers.liveBodyOf` (1.38.0); never cache a `Named` across a load without it |
 | A walk over `node.getChildren(null)` skips or misreads | whitespace and comment leaves are in that list | filter `PsiWhiteSpace`/`PsiComment`; wrappers (`expr`, `primaryExpr`) are collapsed by Grammar-Kit, so `(x)` holds the `POSTFIX_EXPR` itself |
 | Evaluate: "no component named X" / a call crashes the program | GDB has fields, not getter properties; fpc's hidden result parameter | `PascalDebugExpressions` rewrite; `unwind-on-signal on` (1.38.0) |
+| Debug console empty, no warning | the platform does not attach its console to the debug process handler (2026.2) | `PascalDebugConsole` in `createConsole()` (1.40.1); `PascalDebugConsoleTest` |
 | Variables view empty in a program's main body | a program's variables are globals; `-stack-list-variables` lists locals only | `PascalGlobalsGroup` from the PSI (1.39.0) |
 | gdb stops answering on `-var-list-children` | an `array[0..MaxInt]` (134 M children) | elements by index, paged; never list an array (1.39.0) |
 
