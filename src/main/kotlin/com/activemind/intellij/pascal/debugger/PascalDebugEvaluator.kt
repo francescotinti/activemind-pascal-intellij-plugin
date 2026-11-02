@@ -15,7 +15,7 @@ import com.intellij.xdebugger.evaluation.XDebuggerEvaluator
 import com.intellij.xdebugger.frame.XNamedValue
 import com.intellij.xdebugger.frame.XValueNode
 import com.intellij.xdebugger.frame.XValuePlace
-import com.intellij.xdebugger.frame.presentation.XRegularValuePresentation
+import com.intellij.xdebugger.frame.presentation.XValuePresentation
 
 /**
  * Evaluate and watches (1.37.0; rewritten through the PSI in 1.38.0).
@@ -59,7 +59,7 @@ class PascalDebugEvaluator(
                     } else {
                         query(argument).whenComplete { value, error ->
                             if (error != null) callback.errorOccurred(rewritten.reason)
-                            else callback.evaluated(NotedValue(text, value, rewritten.reason + " " + PascalBundle.message("debug.evaluate.argumentShown", argument)))
+                            else callback.evaluated(NotedValue(text, value, PascalBundle.message("debug.evaluate.argumentShown", argument, rewritten.reason)))
                         }
                     }
                 }
@@ -87,15 +87,26 @@ class PascalDebugEvaluator(
         return psiFile.findElementAt(offset)
     }
 
-    /** A value with a note where its type would be: the argument shown in place of a refused call. */
+    /**
+     * The argument's value in place of a refused call, with a short grey comment after it saying so.
+     *
+     * Not in the type slot: the platform prints a type as `{…}` *before* the value, and a sentence there
+     * reads as noise in front of the one thing the user asked for (owner's report, 1.38.1).
+     */
     private class NotedValue(name: String, private val raw: String, private val note: String) : XNamedValue(name) {
         override fun computePresentation(node: XValueNode, place: XValuePlace) {
-            val text = when (val kind = PascalGdbValues.classify(null, raw)) {
-                is PascalGdbValues.Kind.Str -> "'" + kind.text + "'"
-                is PascalGdbValues.Kind.Number -> kind.text
-                is PascalGdbValues.Kind.Plain -> kind.text
+            val kind = PascalGdbValues.classify(null, raw)
+            val presentation = object : XValuePresentation() {
+                override fun renderValue(renderer: XValueTextRenderer) {
+                    when (kind) {
+                        is PascalGdbValues.Kind.Str -> renderer.renderStringValue(kind.text)
+                        is PascalGdbValues.Kind.Number -> renderer.renderNumericValue(kind.text)
+                        is PascalGdbValues.Kind.Plain -> renderer.renderValue(kind.text)
+                    }
+                    renderer.renderComment("  $note")
+                }
             }
-            node.setPresentation(AllIcons.Nodes.Variable, XRegularValuePresentation(text, note), false)
+            node.setPresentation(AllIcons.Nodes.Variable, presentation, false)
         }
     }
 }

@@ -7,6 +7,14 @@ All notable, user-visible changes to the Object Pascal plugin. Format based on
 Engineering detail — decisions, verified facts and things deliberately left out — lives in
 `docs/HISTORY.md`. This file records only what a user of the plugin would notice.
 
+## [1.38.1] — 2026-11-02
+
+### Fixed
+- The value shown in place of a refused call (`IntToStr(X)` → the value of `X`) carried its explanation in
+  the type slot, which the IDE prints in braces *before* the value. It is now a short grey comment after
+  it: `12  = Anagrafica.FIdAnagrafica; IntToStr not called: its String result cannot come back from a call
+  made by GDB`.
+
 ## [1.38.0] — 2026-11-02
 
 ### Fixed

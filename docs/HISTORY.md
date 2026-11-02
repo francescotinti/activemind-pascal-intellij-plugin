@@ -4058,3 +4058,15 @@ valore con la nota; `Anagrafica.IdAnagrafica` e `Anagrafica.RagioneSociale` nei 
 1160 test, 0 failures (RTL reale 7/7; `fpcIntegrationTest` 10/10 con fpc e gdb veri); `verifyPlugin`
 `Compatible` su `262.8665.337` e `262.11879.100`, nessuna riga di API deprecate. Corpus non eseguito: grammatica
 invariata. Manuale: il `runIde` dell'owner sulla riga 177 di `pascal003.pas`.
+
+## 1.38.1 — La nota dopo il valore, non prima
+
+Owner, stesso giorno: `IntToStr(Anagrafica.IdAnagrafica)` dà il valore giusto, "ma scrive anche, prima di
+mostrarlo: {IntToStr returns string, which the debugger cannot call: …}". La nota stava nello slot del tipo
+di `XRegularValuePresentation`, che la piattaforma stampa tra graffe **davanti** al valore. Ora è una
+`XValuePresentation` propria: valore con il renderer giusto (stringa, numero, testo) e poi
+`renderComment` in grigio, con un messaggio accorciato — `= Anagrafica.FIdAnagrafica; IntToStr not called:
+its String result cannot come back from a call made by GDB`. Nessun cambiamento di logica; test
+`PascalDebugExpressionsTest` invariato (il rifiuto e l'argomento sono gli stessi), verifica manuale
+dell'owner sulla stessa riga.
+
