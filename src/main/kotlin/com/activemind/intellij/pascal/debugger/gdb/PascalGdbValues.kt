@@ -58,6 +58,8 @@ object PascalGdbValues {
     enum class Shape { SCALAR, STRING, NIL_OBJECT, OBJECT, RECORD, ARRAY, SET }
 
     private val ARRAY_TYPE = Regex("""^array \[.*$""")
+    /** `String[N]` without `{$H+}`: a `CHAR` array to GDB, text to the user. */
+    private val CHAR_ARRAY_TYPE = Regex("""^array \[.*\] of (CHAR|ANSICHAR|WIDECHAR)$""", RegexOption.IGNORE_CASE)
     private val COUNT_VALUE = Regex("""^\[\d+\]$""")
     private val POINTER_VALUE = Regex("""^0x[0-9a-fA-F]+$""")
 
@@ -65,7 +67,7 @@ object PascalGdbValues {
         val type = info.type.orEmpty()
         val value = info.value.orEmpty()
         return when {
-            type.uppercase() in STRING_TYPES -> Shape.STRING
+            type.uppercase() in STRING_TYPES || CHAR_ARRAY_TYPE.matches(type) -> Shape.STRING
             POINTER_VALUE.matches(value) && info.numChildren > 0 -> if (value == "0x0") Shape.NIL_OBJECT else Shape.OBJECT
             ARRAY_TYPE.matches(type) || (COUNT_VALUE.matches(value) && info.numChildren > 0) -> Shape.ARRAY
             value == "{...}" -> Shape.RECORD
@@ -80,11 +82,31 @@ object PascalGdbValues {
         Shape.NIL_OBJECT -> Kind.Plain("nil", info.type)
         Shape.OBJECT -> Kind.Plain("${info.type ?: "object"} @ ${info.value}", info.type)
         Shape.RECORD, Shape.ARRAY -> Kind.Plain(evaluated ?: info.value ?: "", info.type)
-        Shape.STRING -> Kind.Str(cleanString(info.value.orEmpty()) ?: info.value.orEmpty())
+        // A ShortString is `{...}` to a variable object and `'text'` to -data-evaluate-expression: the
+        // evaluated text wins whenever the variable object's value is not a string literal (1.39.1).
+        Shape.STRING -> Kind.Str(
+            cleanString(info.value.orEmpty())
+                ?: evaluated?.let { cleanString(it) ?: it }
+                ?: info.value.orEmpty(),
+        )
         Shape.SET, Shape.SCALAR -> classify(info.type, info.value.orEmpty())
     }
 
     fun expands(shape: Shape): Boolean = shape == Shape.OBJECT || shape == Shape.RECORD || shape == Shape.ARRAY
+
+    /** Whether showing [info] needs `-data-evaluate-expression` besides what `-var-create` said. */
+    fun needsEvaluation(shape: Shape, info: GdbValueInfo): Boolean = when (shape) {
+        Shape.RECORD, Shape.ARRAY -> true
+        Shape.STRING -> cleanString(info.value.orEmpty()) == null
+        else -> false
+    }
+
+    /** A value that can be shown as it arrived, without asking GDB anything more. */
+    fun isSettledLeaf(info: GdbValueInfo): Boolean {
+        if (info.value == null) return false
+        val shape = shapeOf(info)
+        return !expands(shape) && !needsEvaluation(shape, info)
+    }
 
     fun classify(type: String?, raw: String): Kind {
         val isStringType = type?.uppercase() in STRING_TYPES

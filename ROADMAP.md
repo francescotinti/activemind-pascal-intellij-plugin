@@ -1,7 +1,7 @@
 # Roadmap
 
 What a 2.0 would need, why, and what it would cost. Written 2026-07-28; last revised 2026-11-02, with
-1.39.0 shipped.
+1.39.1 shipped.
 
 `CHANGELOG.md` records what a user would notice in each release; `docs/HISTORY.md` records how the current
 state was reached and what remains unproven. This file is the only forward-looking document, and it is

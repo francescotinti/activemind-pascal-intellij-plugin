@@ -4140,3 +4140,30 @@ era in `.gitignore`. Corretto con `git rm --cached` e un `--amend`, `*.hprof` ig
 store locale finché `git gc` non lo pota. Due righe nella skill: `git status --short` prima di `git add -A`,
 sempre; e un OOM nei test lascia un dump di gigabyte nella radice, da cancellare subito.
 
+## 1.39.1 — La ShortString che la 1.39.0 mostrava come `{...}`
+
+Owner, subito dopo la 1.39.0: "Il risultato è peggiorato. Ora vedo `Anagrafica.CAP = "{...}"`". Riprodotto in
+tre minuti: `UAnagrafica.pas` ha `{$mode objfpc}{$M+}` **senza** `{$H+}`, quindi `String` è una ShortString.
+Per `-var-create` una ShortString è un aggregato (`numchild="2"`, `value="{...}"`, `type="SHORTSTRING"`) e
+`String[3]` è `array [1..2] of CHAR` con `value="[2]"`, mentre `-data-evaluate-expression` stampa `'20100'` e
+`'MI'`. La 1.39.0 presentava dal varobj e chiedeva il testo valutato solo a record e array; la 1.38.x passava
+sempre dalla valutazione, e per questo funzionava. Correzione in `PascalGdbValues`: forma `STRING` anche per
+gli array di `CHAR`; `needsEvaluation` vera per RECORD, ARRAY e per una STRING il cui valore del varobj non è
+un letterale; `summary(STRING)` preferisce il testo valutato; `isSettledLeaf` — l'unica regola, usata sia per
+la presentazione sia per i figli elencati — non considera "settled" una ShortString arrivata come `{...}`.
+Test: `PascalGdbValuesTest.aShortStringIsAStringThatNeedsEvaluating`, fixture di integrazione con una
+`ShortString` globale. Lezione per i fixture: un `program` di test con `{$H+}` nasconde ogni differenza fra
+`String` e `AnsiString`; il progetto dell'owner non ce l'ha. Il fixture del riscrittore (1.38.0) ha `{$H+}`:
+lì non conta, perché si riscrive testo.
+
+### Gate
+
+Nel primo giro della suite completa `GdbValuesTest.fieldsOfARecordCarryTheirOwnExpressions` è fallito una
+volta su una corsa: `fields()` completava la risposta e *poi* accodava `-var-delete`, e l'asserzione
+sull'ultimo comando lo trovava o no. Ora la risposta si completa dopo che la cancellazione è stata
+inviata (`thenCompose` sul future della delete, rilanciando il `CompletionException` dello stadio e non un
+involucro di involucro, che `get()` spacchetta di un livello solo). Tre giri verdi del test, poi la suite.
+
+1175 test, 0 failures (RTL reale 7/7; `fpcIntegrationTest` 10/10 con fpc e gdb veri); `verifyPlugin`
+`Compatible` su `262.8665.337` e `262.11879.100`. Corpus non eseguito: grammatica invariata.
+

@@ -53,7 +53,7 @@ class PascalValue(
 
     override fun computePresentation(node: XValueNode, place: XValuePlace) {
         val known = info
-        if (known != null && known.value != null && !PascalGdbValues.expands(PascalGdbValues.shapeOf(known))) {
+        if (known != null && PascalGdbValues.isSettledLeaf(known)) {
             show(node, PascalGdbValues.shapeOf(known), known, null)
             return
         }
@@ -61,7 +61,7 @@ class PascalValue(
             info = described
             val described2 = described
             val shapeNow = PascalGdbValues.shapeOf(described2)
-            if (shapeNow == Shape.RECORD || shapeNow == Shape.ARRAY) {
+            if (PascalGdbValues.needsEvaluation(shapeNow, described2)) {
                 summaryOf().thenApply { summary -> Triple(described2, shapeNow, summary) }
             } else {
                 CompletableFuture.completedFuture(Triple(described2, shapeNow, null))
@@ -141,9 +141,10 @@ class PascalValue(
         expression = gdbChild.expression,
         type = gdbChild.type,
         rawValue = gdbChild.value,
-        // A listed leaf (scalar, string, set) with its value is settled; anything else is described when shown.
+        // A listed leaf (scalar, AnsiString, set) with its value is settled; a ShortString (`{...}`), an
+        // aggregate or anything without a value is described when shown.
         numChildren = gdbChild.numChildren.takeIf {
-            gdbChild.value != null && !PascalGdbValues.expands(PascalGdbValues.shapeOf(GdbValueInfo(gdbChild.value, gdbChild.type, it)))
+            PascalGdbValues.isSettledLeaf(GdbValueInfo(gdbChild.value, gdbChild.type, it))
         },
         icon = childIcon,
     )

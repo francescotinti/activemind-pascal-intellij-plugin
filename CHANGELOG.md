@@ -7,6 +7,13 @@ All notable, user-visible changes to the Object Pascal plugin. Format based on
 Engineering detail — decisions, verified facts and things deliberately left out — lives in
 `docs/HISTORY.md`. This file records only what a user of the plugin would notice.
 
+## [1.39.1] — 2026-11-02
+
+### Fixed
+- A `String` in a unit without `{$H+}` — a ShortString — showed as `"{...}"` in Evaluate, watches and the
+  Variables view since 1.39.0: GDB's variable objects describe a ShortString as an aggregate, and the
+  evaluated text (`'20100'`) was no longer asked for. Short strings, and `String[N]`, read as text again.
+
 ## [1.39.0] — 2026-11-02
 
 ### Added

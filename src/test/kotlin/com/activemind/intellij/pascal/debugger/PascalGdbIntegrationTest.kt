@@ -132,12 +132,14 @@ class PascalGdbIntegrationTest {
           Numbers: array of Integer;
           Total: Integer;
           Greeting: string;
+          Short: ShortString;
           Dog: TAnimal;
         begin
           P.X := 3; P.Y := 4;
           SetLength(Numbers, 3);
           Numbers[0] := 10; Numbers[1] := 20; Numbers[2] := 30;
           Greeting := 'Hello';
+          Short := 'brief';
           Dog := TAnimal.Create; Dog.Name := 'Rex'; Dog.Legs := 4;
           Total := Sum(Numbers);
           WriteLn(Dog.Describe, ' total=', Total);
@@ -217,6 +219,12 @@ class PascalGdbIntegrationTest {
         assertEquals(PascalGdbValues.Shape.ARRAY, PascalGdbValues.shapeOf(numbers))
         assertEquals(0..2, values.indicesOf(numbers))
         assertEquals(listOf("10", "20", "30"), values.elements("1", 0, "Numbers", numbers, 0, GdbValues.PAGE).get(15, TimeUnit.SECONDS).map { it.value })
+        // A ShortString is `{...}` to a variable object and text when evaluated (the 1.39.1 regression).
+        val short = values.describe("1", 0, "Short").get(15, TimeUnit.SECONDS)
+        assertEquals(PascalGdbValues.Shape.STRING, PascalGdbValues.shapeOf(short))
+        assertTrue(PascalGdbValues.needsEvaluation(PascalGdbValues.Shape.STRING, short))
+        val shortText = session.send("-data-evaluate-expression --thread 1 --frame 0 Short").results.string("value")
+        assertEquals(PascalGdbValues.Kind.Str("brief"), PascalGdbValues.summary(PascalGdbValues.Shape.STRING, short, shortText))
         // A program's variables are globals: GDB lists no locals in $main, which is why the Globals group exists.
         assertTrue(GdbVariable.listFrom(session.send("-stack-list-variables --thread 1 --frame 0 --simple-values")).isEmpty())
 

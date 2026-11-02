@@ -93,6 +93,31 @@ class PascalGdbValuesTest {
         assertEquals(Shape.SCALAR, PascalGdbValues.shapeOf(GdbValueInfo("0x4a8d30", "POINTER", 0)))
     }
 
+    /**
+     * The 1.39.0 regression: a `String` without `{$H+}` is a ShortString, `{...}` to a variable object and
+     * `'20100'` to -data-evaluate-expression. `String[3]` is a CHAR array to GDB, `'MI'` when evaluated.
+     */
+    @Test
+    fun aShortStringIsAStringThatNeedsEvaluating() {
+        val short = GdbValueInfo("{...}", "SHORTSTRING", 2)
+        val sized = GdbValueInfo("[2]", "array [1..2] of CHAR", 2)
+        val ansi = GdbValueInfo("0x424050 'long\\000'", "ANSISTRING", 1)
+        assertEquals(Shape.STRING, PascalGdbValues.shapeOf(short))
+        assertEquals(Shape.STRING, PascalGdbValues.shapeOf(sized))
+        assertTrue(PascalGdbValues.needsEvaluation(Shape.STRING, short))
+        assertTrue(PascalGdbValues.needsEvaluation(Shape.STRING, sized))
+        assertFalse(PascalGdbValues.needsEvaluation(Shape.STRING, ansi))
+        assertFalse(PascalGdbValues.isSettledLeaf(short))
+        assertTrue(PascalGdbValues.isSettledLeaf(ansi))
+        assertTrue(PascalGdbValues.isSettledLeaf(GdbValueInfo("4", "LONGINT", 0)))
+        assertFalse(PascalGdbValues.isSettledLeaf(GdbValueInfo("{...}", "TPoint", 2)))
+        assertFalse(PascalGdbValues.isSettledLeaf(GdbValueInfo(null, "TPoint", 2)))
+        assertEquals(Kind.Str("20100"), PascalGdbValues.summary(Shape.STRING, short, "'20100'"))
+        assertEquals(Kind.Str("MI"), PascalGdbValues.summary(Shape.STRING, sized, "'MI'"))
+        assertEquals(Kind.Str("long"), PascalGdbValues.summary(Shape.STRING, ansi, null))
+        assertFalse(PascalGdbValues.expands(PascalGdbValues.shapeOf(sized)))
+    }
+
     @Test
     fun summariesAndWhatExpands() {
         assertEquals(Kind.Plain("TAnimal @ 0x7ffff7f97340", "TAnimal"), PascalGdbValues.summary(Shape.OBJECT, GdbValueInfo("0x7ffff7f97340", "TAnimal", 5), null))

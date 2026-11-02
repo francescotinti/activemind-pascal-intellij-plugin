@@ -2,6 +2,7 @@ package com.activemind.intellij.pascal.debugger.gdb
 
 import com.activemind.intellij.pascal.debugger.mi.MiValue
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.CompletionException
 
 /** What `-var-create` says about an expression: its printed value, its type, how many children it has. */
 data class GdbValueInfo(val value: String?, val type: String?, val numChildren: Int)
@@ -41,10 +42,16 @@ class GdbValues(private val client: GdbClient) {
      */
     fun fields(threadId: String, frameLevel: Int, expression: String): CompletableFuture<List<GdbChild>> =
         create(threadId, frameLevel, expression).thenCompose { (name, _) ->
-            listFlattened(name, expression).handle { children, error ->
-                delete(name)
-                if (error != null) throw error else children
-            }
+            // The answer completes only after the variable object is gone: a caller (or a test) that looks
+            // at GDB right after the answer must find the delete already sent.
+            listFlattened(name, expression)
+                .handle { children, error -> children to error }
+                .thenCompose { (children, error) ->
+                    delete(name).thenApply {
+                        // Rethrow the stage's own wrapper, not a wrapper of a wrapper: `get()` unwraps one level.
+                        if (error != null) throw (error as? CompletionException ?: CompletionException(error)) else children
+                    }
+                }
         }
 
     /**
