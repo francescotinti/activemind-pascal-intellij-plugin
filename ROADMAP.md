@@ -1,20 +1,22 @@
 # Roadmap
 
 What a 2.0 would need, why, and what it would cost. Written 2026-07-28; last revised 2026-11-02, with
-1.38.1 shipped.
+1.39.0 shipped.
 
 `CHANGELOG.md` records what a user would notice in each release; `docs/HISTORY.md` records how the current
 state was reached and what remains unproven. This file is the only forward-looking document, and it is
 opinionated on purpose: a list of everything possible would help nobody choose.
 
-## Where 1.38.0 stands
+## Where 1.39.0 stands
 
 - **The debugger exists** (1.37.0, ADR-0003): Linux x86_64 with GDB/MI — breakpoints, continue/pause/stop,
   step over/into/out (into stays in the project's code), call stack, locals and arguments with strings as
   text, the program's console with input. Since 1.38.0 Evaluate and watches go through the PSI: properties
   read from fields or trivial getters, getters and methods with scalar results called, dangerous calls
-  refused with the argument's value shown. What it does not do yet is listed under "The debugger" below.
-- 1160 tests green; Plugin Verifier reports `Compatible` against both `262.8665.337` (the compile target)
+  refused with the argument's value shown. Since 1.39.0 records, objects (ancestors flattened) and arrays
+  (paged) expand into their fields; a Globals group shows a program's or unit's variables, which GDB never lists
+  as locals; locals carry the source's names. What it does not do yet is listed under "The debugger" below.
+- 1174 tests green; Plugin Verifier reports `Compatible` against both `262.8665.337` (the compile target)
   and `262.11879.100` (2026.2.4), with no deprecated, experimental or internal API.
 - Corpus: **62.4 % of Free Pascal's own 7 595 source files parse with zero error elements** (4 742 files),
   at **6.17 error elements per 1000 lines** (18 878 elements) over 3.06 M lines, zero exceptions, zero files
@@ -100,11 +102,15 @@ as a function with the object first), `Self` becomes `this`; a call GDB must not
 array result: fpc's hidden result parameter crashes the call) is refused and its argument's value shown;
 `unwind-on-signal on` as the safety net. Reported by the owner on the first day of use.
 
+**1.39.0 (done):** structured values through variable objects that live one question each (`-var-create`,
+listing, `-var-delete`; every node holds its own expression, nothing kept across stops); ancestors flattened;
+arrays by index in pages of a hundred, never listed (a `TStringItemList` is `array[0..MaxInt]` and GDB stopped
+answering on it); the Globals group from the PSI — a program's main body had an empty Variables view, since its
+variables are globals; locals named as the source names them.
+
 **Next slices, in order:**
 
-1. **Structured values** — records, classes, arrays expanded into their fields through `-var-create` /
-   `-var-list-children` (GDB already dereferences an object to `TOBJECT`, `Name`, `Legs`); the Evaluate
-   dialog and watches on them; names in the source's casing from the PSI; indexed properties and getters
+1. **Changing values** (`XValueModifier` → `-var-assign` / `-gdb-set var`), and indexed properties or getters
    with logic returning strings — through a helper routine compiled into the program, or not at all.
 2. **Breakpoint relocation of the marker** itself, conditions and hit counts (`-break-condition`), log
    breakpoints; **Run to Cursor** (`-exec-until`).

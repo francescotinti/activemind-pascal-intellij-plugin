@@ -5,6 +5,8 @@ import com.activemind.intellij.pascal.debugger.gdb.GdbFrame
 import com.activemind.intellij.pascal.debugger.gdb.GdbVariable
 import com.activemind.intellij.pascal.debugger.gdb.PascalGdbValues
 import com.intellij.icons.AllIcons
+import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.ui.ColoredTextContainer
 import com.intellij.ui.SimpleTextAttributes
@@ -54,18 +56,45 @@ class PascalStackFrame(
         component.setIcon(AllIcons.Debugger.Frame)
     }
 
+    /**
+     * Locals and arguments from GDB, named as the source names them, then the file's globals as a group
+     * (1.39.0). The PSI is read under a blocking read action on a pooled thread: the platform may call this
+     * from the EDT, and neither the read nor the round trip to GDB belongs there.
+     */
     override fun computeChildren(node: XCompositeNode) {
-        process.client.send("-stack-list-variables --thread $threadId --frame ${frame.level} --simple-values")
-            .whenComplete { result, error ->
-                if (error != null) {
-                    node.setErrorMessage(error.message ?: error.javaClass.simpleName)
-                    return@whenComplete
-                }
-                val children = XValueChildrenList()
-                PascalGdbValues.visibleVariables(GdbVariable.listFrom(result), frame.function)
-                    .forEach { children.add(PascalValue(process, threadId, frame.level, it)) }
-                node.addChildren(children, true)
+        val position = getSourcePosition()
+        ApplicationManager.getApplication().executeOnPooledThread {
+            val context = ReadAction.computeBlocking<PascalFrameContext, RuntimeException> {
+                PascalFrameContexts.of(process.session.project, position)
             }
+            process.client.send("-stack-list-variables --thread $threadId --frame ${frame.level} --simple-values")
+                .whenComplete { result, error ->
+                    if (error != null) {
+                        node.setErrorMessage(error.message ?: error.javaClass.simpleName)
+                        return@whenComplete
+                    }
+                    val locals = PascalGdbValues.visibleVariables(GdbVariable.listFrom(result), frame.function)
+                    val children = XValueChildrenList()
+                    locals.forEach { variable ->
+                        val name = context.localNames[variable.name.lowercase()] ?: PascalGdbValues.displayName(variable.name)
+                        children.add(
+                            PascalValue(
+                                process, threadId, frame.level, name,
+                                expression = variable.name,
+                                type = variable.type,
+                                rawValue = variable.value,
+                                // `--simple-values` gives a value to scalars only: those are settled leaves.
+                                numChildren = if (variable.value != null) 0 else null,
+                                icon = if (variable.isArgument) AllIcons.Nodes.Parameter else AllIcons.Nodes.Variable,
+                            )
+                        )
+                    }
+                    if (context.globals.isNotEmpty()) {
+                        children.addBottomGroup(PascalGlobalsGroup(process, threadId, frame.level, context.globals, autoExpand = locals.isEmpty()))
+                    }
+                    node.addChildren(children, true)
+                }
+        }
     }
 
     override fun getEvaluator(): XDebuggerEvaluator = PascalDebugEvaluator(process, threadId, frame.level, getSourcePosition())

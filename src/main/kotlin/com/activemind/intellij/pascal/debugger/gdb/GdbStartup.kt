@@ -40,6 +40,9 @@ object GdbStartup {
         // GDB styles its messages with ANSI escapes even on the MI channel (seen in an ^error's msg); the
         // user reads them in a balloon, not a terminal.
         add(Command("-gdb-set style enabled off", required = false))
+        // Summaries of arrays and strings are truncated by GDB with `...` past this many elements; the
+        // children of an array are paged by the plugin regardless (1.39.0).
+        add(Command("-gdb-set print elements 200", required = false))
         add(Command("-gdb-set debuginfod enabled off", required = false))
         add(Command("""-interpreter-exec console "skip -rfu ^fpc_""""))
         add(Command("""-interpreter-exec console "skip -rfu ^FPC_""""))

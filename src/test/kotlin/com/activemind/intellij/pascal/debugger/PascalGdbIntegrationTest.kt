@@ -6,6 +6,7 @@ import com.activemind.intellij.pascal.debugger.gdb.GdbFrame
 import com.activemind.intellij.pascal.debugger.gdb.GdbStartup
 import com.activemind.intellij.pascal.debugger.gdb.GdbStopEvent
 import com.activemind.intellij.pascal.debugger.gdb.GdbStopReason
+import com.activemind.intellij.pascal.debugger.gdb.GdbValues
 import com.activemind.intellij.pascal.debugger.gdb.GdbVariable
 import com.activemind.intellij.pascal.debugger.gdb.PascalGdbValues
 import com.activemind.intellij.pascal.debugger.mi.MiRecord
@@ -201,6 +202,23 @@ class PascalGdbIntegrationTest {
             assertTrue(e.cause?.message.orEmpty(), e.cause?.message.orEmpty().contains("restored"))
         }
         assertEquals("\$main", GdbFrame.from(session.send("-stack-list-frames --thread 1").results.list("stack")!!.tuples().first()).function)
+
+        // Structured values (1.39.0): the record, the object with its ancestor flattened, the array by index.
+        val values = GdbValues(session.client)
+        val pointInfo = values.describe("1", 0, "P").get(15, TimeUnit.SECONDS)
+        assertEquals(PascalGdbValues.Shape.RECORD, PascalGdbValues.shapeOf(pointInfo))
+        assertEquals(listOf("P.X" to "3", "P.Y" to "4"), values.fields("1", 0, "P").get(15, TimeUnit.SECONDS).map { it.expression to it.value })
+        val dog = values.describe("1", 0, "Dog").get(15, TimeUnit.SECONDS)
+        assertEquals(PascalGdbValues.Shape.OBJECT, PascalGdbValues.shapeOf(dog))
+        val dogFields = values.fields("1", 0, "Dog").get(15, TimeUnit.SECONDS)
+        assertTrue(dogFields.toString(), dogFields.any { it.label == "Name" && it.expression == "Dog.Name" && PascalGdbValues.cleanString(it.value.orEmpty()) == "Rex" })
+        assertTrue("the ancestor TObject is flattened, not a node: $dogFields", dogFields.none { it.label.equals("TObject", ignoreCase = true) })
+        val numbers = values.describe("1", 0, "Numbers").get(15, TimeUnit.SECONDS)
+        assertEquals(PascalGdbValues.Shape.ARRAY, PascalGdbValues.shapeOf(numbers))
+        assertEquals(0..2, values.indicesOf(numbers))
+        assertEquals(listOf("10", "20", "30"), values.elements("1", 0, "Numbers", numbers, 0, GdbValues.PAGE).get(15, TimeUnit.SECONDS).map { it.value })
+        // A program's variables are globals: GDB lists no locals in $main, which is why the Globals group exists.
+        assertTrue(GdbVariable.listFrom(session.send("-stack-list-variables --thread 1 --frame 0 --simple-values")).isEmpty())
 
         session.send("-exec-continue")
         assertEquals(GdbStopReason.Exited(0), session.nextStop().reason)

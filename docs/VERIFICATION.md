@@ -126,6 +126,9 @@ valid properties. The actual legacy ones are `targetOutputDir` (lexer) and `targ
   `DefaultDebugExecutor.EXECUTOR_ID`, `KillableProcessHandler`, `NopProcessHandler`, `PtyCommandLine(List)`
   with `withConsoleMode`. The platform guards a second `startNotify()` (`ExecutionManagerImpl` checks
   `isStartNotified` first), so the pty holder may be started by the plugin and attached by the platform.
+  1.39.0 adds `XValueGroup(String)` with `getIcon`/`isAutoExpand`, `XValueChildrenList.addBottomGroup`,
+  `XCompositeNode.tooManyChildren(int, Runnable)` (the `int` overload alone is deprecated), `AllIcons.Nodes.Field/Record/Static`,
+  `AllIcons.Debugger.Db_array/Db_db_object` — all clean on 262.8665.337.
   1.38.0 adds `ReadAction.computeBlocking(ThrowableComputable)` and `Application.executeOnPooledThread(Runnable)`
   for the evaluator's PSI read off the EDT (both clean; `ReadAction.compute`/`run` are the deprecated ones, rule 5).
   Extension points, read from the descriptors: `programRunner` (`intellij.platform.ide.impl.jar!

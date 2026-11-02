@@ -145,7 +145,12 @@ disk is stepped out of; `PascalInferiorTty` gives the program a pseudo-terminal 
 holder process under `PtyCommandLine`, so output is live and `ReadLn` works. The root `debugger/` package
 is layer E: `PascalDebugRunner` (the Debug executor, builds then starts gdb under a modal progress),
 `PascalDebugProcess` (one MI command per user action, one suspend context per stop), the breakpoint type
-and handler, the frames, the values, the evaluator. Nothing in `mi` or `gdb` imports `com.intellij.xdebugger`
+and handler, the frames, the values, the evaluator. Since 1.38.0 `PascalDebugExpressions` rewrites what
+Evaluate sends through the PSI (properties to fields or getter calls, unsafe calls refused), and since
+1.39.0 `GdbValues` (layer D) answers structured values through variable objects that live one question
+each — every `PascalValue` holds the expression that reaches it, so the tree needs no state across stops —
+while `PascalFrameContexts` reads from the PSI what GDB cannot say: the locals' names as written and the
+file's globals (`PascalGlobalsGroup`), which `-stack-list-variables` never lists. Nothing in `mi` or `gdb` imports `com.intellij.xdebugger`
 or PSI, which is what makes them testable on a stock JVM.
 
 ## Layer E — IDE features

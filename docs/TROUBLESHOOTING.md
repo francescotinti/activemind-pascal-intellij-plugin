@@ -317,6 +317,17 @@ unit fuori dalle unit path, l'RTL non indicizzata): in quel caso l'espressione p
 sua. Provare con il campo (`Obj.FCampo`) per distinguere i casi. Un messaggio con codici colore di
 terminale è un gdb su cui `style enabled off` non ha effetto: segnalarlo.
 
+## 28.23 Debug: Variables vuota nel programma principale, un array mostra cento elementi, un oggetto dice `nil`
+
+Nel corpo di un `program` le variabili sono **globali** e GDB non le elenca fra i locali: dalla 1.39.0 stanno
+nel gruppo *Globals*, letto dalla PSI del file del frame; se il gruppo manca, il file non è stato trovato dal
+suo `fullname` (sorgente spostato dopo la compilazione) o le sue `var` sono in un ramo morto. Un array mostra
+cento elementi per pagina con "N more" per scelta: un `array[0..MaxInt]` elencato per intero blocca gdb. Un
+oggetto `nil` è una foglia che dice `nil` — gdb dichiarerebbe cinque figli vuoti. Le proprietà non compaiono
+fra i campi: il DWARF ha i campi (`FNome`), non le proprietà; in Evaluate la riscrittura della 1.38.0 le
+risolve. Un valore `<unavailable: …>` porta il messaggio di gdb (tipicamente memoria non accessibile su un
+puntatore pendente).
+
 ## 28.21 Debug: l'output del programma arriva tutto alla fine, o `ReadLn` non riceve
 
 Compare l'avviso "No pseudo-terminal available": l'holder della pty (`/bin/sh -c 'tty; exec sleep …'` sotto

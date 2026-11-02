@@ -7,6 +7,23 @@ All notable, user-visible changes to the Object Pascal plugin. Format based on
 Engineering detail — decisions, verified facts and things deliberately left out — lives in
 `docs/HISTORY.md`. This file records only what a user of the plugin would notice.
 
+## [1.39.0] — 2026-11-02
+
+### Added
+- **Records, objects and arrays expand in the Variables view, in Evaluate and in watches.** A record shows its
+  fields, an object its fields with those of its ancestors alongside (no `TObject` node to open first), a pointer
+  to a record the record, an array its elements a hundred at a time with "N more". Strings, sets, enums and
+  `nil` objects are leaves. An object reads `TAnimal @ 0x7ffff7f97340`, a record `{X = 3, Y = 4}`.
+- **Globals.** The Variables view of a program's main body was empty: a program's variables are globals, which
+  GDB does not list as locals. A *Globals* group now holds the file's `var`s — a program's, or a unit's interface
+  and implementation — expanded by itself when there are no locals.
+- **Locals and arguments are named as the source names them** (`Result`, `Total`, `Values`), not as the debug
+  information spells them (`RESULT`, `TOTAL`).
+
+### Known limits
+- Values cannot be changed from the debugger yet. Properties are not among an object's fields (the debug
+  information has fields only). Each expansion reads GDB afresh; nothing is cached between stops.
+
 ## [1.38.1] — 2026-11-02
 
 ### Fixed

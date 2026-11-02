@@ -54,6 +54,38 @@ object PascalGdbValues {
         return null
     }
 
+    /** The shape of a value as `-var-create` describes it: what expands, what is a leaf (1.39.0). */
+    enum class Shape { SCALAR, STRING, NIL_OBJECT, OBJECT, RECORD, ARRAY, SET }
+
+    private val ARRAY_TYPE = Regex("""^array \[.*$""")
+    private val COUNT_VALUE = Regex("""^\[\d+\]$""")
+    private val POINTER_VALUE = Regex("""^0x[0-9a-fA-F]+$""")
+
+    fun shapeOf(info: GdbValueInfo): Shape {
+        val type = info.type.orEmpty()
+        val value = info.value.orEmpty()
+        return when {
+            type.uppercase() in STRING_TYPES -> Shape.STRING
+            POINTER_VALUE.matches(value) && info.numChildren > 0 -> if (value == "0x0") Shape.NIL_OBJECT else Shape.OBJECT
+            ARRAY_TYPE.matches(type) || (COUNT_VALUE.matches(value) && info.numChildren > 0) -> Shape.ARRAY
+            value == "{...}" -> Shape.RECORD
+            value.startsWith("[") && info.numChildren == 0 -> Shape.SET
+            info.numChildren > 0 -> Shape.RECORD
+            else -> Shape.SCALAR
+        }
+    }
+
+    /** What to print for a value of [shape]; [evaluated] is `-data-evaluate-expression`'s text when it was asked. */
+    fun summary(shape: Shape, info: GdbValueInfo, evaluated: String?): Kind = when (shape) {
+        Shape.NIL_OBJECT -> Kind.Plain("nil", info.type)
+        Shape.OBJECT -> Kind.Plain("${info.type ?: "object"} @ ${info.value}", info.type)
+        Shape.RECORD, Shape.ARRAY -> Kind.Plain(evaluated ?: info.value ?: "", info.type)
+        Shape.STRING -> Kind.Str(cleanString(info.value.orEmpty()) ?: info.value.orEmpty())
+        Shape.SET, Shape.SCALAR -> classify(info.type, info.value.orEmpty())
+    }
+
+    fun expands(shape: Shape): Boolean = shape == Shape.OBJECT || shape == Shape.RECORD || shape == Shape.ARRAY
+
     fun classify(type: String?, raw: String): Kind {
         val isStringType = type?.uppercase() in STRING_TYPES
         if (isStringType || ADDRESSED_STRING.matches(raw)) {

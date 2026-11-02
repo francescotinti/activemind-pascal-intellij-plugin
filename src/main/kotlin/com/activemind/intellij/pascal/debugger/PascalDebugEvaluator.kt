@@ -2,14 +2,10 @@ package com.activemind.intellij.pascal.debugger
 
 import com.activemind.intellij.pascal.PascalBundle
 import com.activemind.intellij.pascal.debugger.gdb.GdbClient
-import com.activemind.intellij.pascal.debugger.gdb.GdbVariable
 import com.activemind.intellij.pascal.debugger.gdb.PascalGdbValues
 import com.intellij.icons.AllIcons
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.ReadAction
-import com.intellij.psi.PsiDocumentManager
-import com.intellij.psi.PsiElement
-import com.intellij.psi.PsiManager
 import com.intellij.xdebugger.XSourcePosition
 import com.intellij.xdebugger.evaluation.XDebuggerEvaluator
 import com.intellij.xdebugger.frame.XNamedValue
@@ -44,12 +40,13 @@ class PascalDebugEvaluator(
         }
         ApplicationManager.getApplication().executeOnPooledThread {
             val rewritten = ReadAction.computeBlocking<PascalDebugExpressions.Result, RuntimeException> {
-                PascalDebugExpressions.rewrite(process.session.project, text, anchorFor(expressionPosition ?: framePosition))
+                PascalDebugExpressions.rewrite(process.session.project, text, PascalFrameContexts.anchorFor(process.session.project, expressionPosition ?: framePosition))
             }
             when (rewritten) {
+                // The node carries the rewritten expression, so an aggregate result expands like a variable.
                 is PascalDebugExpressions.Result.Gdb -> query(rewritten.text).whenComplete { value, error ->
                     if (error != null) callback.errorOccurred(error.message ?: error.javaClass.simpleName)
-                    else callback.evaluated(PascalValue(process, threadId, frameLevel, GdbVariable(text, false, null, value)))
+                    else callback.evaluated(PascalValue(process, threadId, frameLevel, text, expression = rewritten.text, type = null, rawValue = value, numChildren = null))
                 }
 
                 is PascalDebugExpressions.Result.Refused -> {
@@ -70,22 +67,6 @@ class PascalDebugEvaluator(
     private fun query(gdbExpression: String) =
         process.client.send("-data-evaluate-expression --thread $threadId --frame $frameLevel ${GdbClient.quote(gdbExpression)}")
             .thenApply { it.results.string("value") ?: "" }
-
-    /** An element at the frame's line in the real file: the scope the names are resolved from. */
-    private fun anchorFor(position: XSourcePosition?): PsiElement? {
-        val file = position?.file ?: return null
-        val project = process.session.project
-        val psiFile = PsiManager.getInstance(project).findFile(file) ?: return null
-        val document = PsiDocumentManager.getInstance(project).getDocument(psiFile) ?: return null
-        if (position.line < 0 || position.line >= document.lineCount) return null
-        val offset = document.getLineEndOffset(position.line).let { end ->
-            // The last non-blank character of the line, so the leaf sits inside the statement, not after it.
-            var o = end
-            while (o > document.getLineStartOffset(position.line) && document.charsSequence[o - 1].isWhitespace()) o--
-            (o - 1).coerceAtLeast(document.getLineStartOffset(position.line))
-        }
-        return psiFile.findElementAt(offset)
-    }
 
     /**
      * The argument's value in place of a refused call, with a short grey comment after it saying so.

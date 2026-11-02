@@ -1,8 +1,11 @@
 package com.activemind.intellij.pascal.debugger.gdb
 
 import com.activemind.intellij.pascal.debugger.gdb.PascalGdbValues.Kind
+import com.activemind.intellij.pascal.debugger.gdb.PascalGdbValues.Shape
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Every raw value here was printed by GDB 18.1 for an `fpc -g -gw3 -O-` program (1.37.0). */
@@ -72,6 +75,38 @@ class PascalGdbValuesTest {
             listOf("Values", "RESULT", "I"),
             PascalGdbValues.visibleVariables(variables, "Sum").map { it.name },
         )
+    }
+
+    /** Shapes as `-var-create` printed them on GDB 18.1 (1.39.0). */
+    @Test
+    fun shapesOfWhatVarCreatePrints() {
+        assertEquals(Shape.RECORD, PascalGdbValues.shapeOf(GdbValueInfo("{...}", "TPoint", 2)))
+        assertEquals(Shape.OBJECT, PascalGdbValues.shapeOf(GdbValueInfo("0x7ffff7f97340", "TAnimal", 5)))
+        assertEquals(Shape.NIL_OBJECT, PascalGdbValues.shapeOf(GdbValueInfo("0x0", "TAnimal", 5)))
+        assertEquals(Shape.OBJECT, PascalGdbValues.shapeOf(GdbValueInfo("0x4db040", "PPoint", 2)))
+        assertEquals(Shape.ARRAY, PascalGdbValues.shapeOf(GdbValueInfo("[3]", "array [0..2] of LONGINT", 3)))
+        assertEquals(Shape.ARRAY, PascalGdbValues.shapeOf(GdbValueInfo("[134217728]", "TSTRINGITEMLIST", 134217728)))
+        assertEquals(Shape.STRING, PascalGdbValues.shapeOf(GdbValueInfo("0x491018 'hello\\000'", "ANSISTRING", 1)))
+        assertEquals(Shape.SET, PascalGdbValues.shapeOf(GdbValueInfo("[clRed]", "TFlags", 0)))
+        assertEquals(Shape.SCALAR, PascalGdbValues.shapeOf(GdbValueInfo("clGreen", "TColor", 0)))
+        assertEquals(Shape.SCALAR, PascalGdbValues.shapeOf(GdbValueInfo("4", "LONGINT", 0)))
+        assertEquals(Shape.SCALAR, PascalGdbValues.shapeOf(GdbValueInfo("0x4a8d30", "POINTER", 0)))
+    }
+
+    @Test
+    fun summariesAndWhatExpands() {
+        assertEquals(Kind.Plain("TAnimal @ 0x7ffff7f97340", "TAnimal"), PascalGdbValues.summary(Shape.OBJECT, GdbValueInfo("0x7ffff7f97340", "TAnimal", 5), null))
+        assertEquals(Kind.Plain("nil", "TAnimal"), PascalGdbValues.summary(Shape.NIL_OBJECT, GdbValueInfo("0x0", "TAnimal", 5), null))
+        assertEquals(Kind.Plain("{X = 3, Y = 4}", "TPoint"), PascalGdbValues.summary(Shape.RECORD, GdbValueInfo("{...}", "TPoint", 2), "{X = 3, Y = 4}"))
+        assertEquals(Kind.Plain("[3]", "array [0..2] of LONGINT"), PascalGdbValues.summary(Shape.ARRAY, GdbValueInfo("[3]", "array [0..2] of LONGINT", 3), null))
+        assertEquals(Kind.Str("hello"), PascalGdbValues.summary(Shape.STRING, GdbValueInfo("0x491018 'hello\\000'", "ANSISTRING", 1), null))
+        assertEquals(Kind.Plain("[clRed]", "TFlags"), PascalGdbValues.summary(Shape.SET, GdbValueInfo("[clRed]", "TFlags", 0), null))
+        assertTrue(PascalGdbValues.expands(Shape.OBJECT))
+        assertTrue(PascalGdbValues.expands(Shape.RECORD))
+        assertTrue(PascalGdbValues.expands(Shape.ARRAY))
+        assertFalse(PascalGdbValues.expands(Shape.STRING))
+        assertFalse(PascalGdbValues.expands(Shape.NIL_OBJECT))
+        assertFalse(PascalGdbValues.expands(Shape.SET))
     }
 
     /** A local that happens to share the routine's name is kept when there is no RESULT to pair it with. */

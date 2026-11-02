@@ -4070,3 +4070,62 @@ its String result cannot come back from a call made by GDB`. Nessun cambiamento 
 `PascalDebugExpressionsTest` invariato (il rifiuto e l'argomento sono gli stessi), verifica manuale
 dell'owner sulla stessa riga.
 
+
+## 1.39.0 — Valori strutturati, globali, nomi del sorgente
+
+### Il buco trovato misurando
+
+Pianificando i figli di record e classi, la prima misura ha mostrato altro: in `$main`
+`-stack-list-variables --thread 1 --frame 0 --simple-values` risponde `variables=[]`. Le variabili di un
+`program` sono globali, e GDB elenca solo i locali: la vista Variables nel corpo del programma — dove
+l'owner debugga `pascal003.pas` — era vuota, e nessuno l'aveva detto perché Evaluate funzionava. Entrato in
+questa fetta come gruppo *Globals*, letto dalla PSI (le `varSection` di primo livello del file del frame,
+programma o unit, rami morti esclusi), espanso da solo quando non ci sono locali.
+
+### Gli oggetti variabile, misurati (`agg.pas`, `s7.txt`, `s8.txt`)
+
+`-var-create --thread T --frame L - * expr` dà `numchild`, `value`, `type`; i figli come varobj esistono
+**solo dopo** aver elencato il padre, con nomi case-sensitive (`var7.TBase`); `-var-delete` cancella anche i
+figli. Record `{...}`; classe come puntatore con numchild (e `0x0` con cinque figli vuoti per `nil`);
+l'antenato come figlio chiamato come il suo tipo (`exp="TBase"`, `type="TBase"`, `value="{...}"`), i cui
+campi si raggiungono dall'oggetto stesso (`Dog.BaseId`); puntatore a record con i campi auto-dereferenziati
+(`PP.X` e `PP^.X` valgono entrambi); puntatore generico con un figlio `*expr`; array `[3]` con tipo
+`array [0..2] of LONGINT` e figli `exp="0".."2"`, statici con i bounds veri (`[1..3]`); stringa con un figlio
+fittizio `*Greeting` (`CHAR`); set `[clRed]` senza figli. E `List.FLIST^` — un `TStringItemList`,
+`array[0..MaxInt]` — con `numchild="134217728"`: `-var-list-children` anche con un range ha lasciato gdb
+senza più risposte. Da qui le tre scelte: un varobj vive una domanda (create, listing, delete) e ogni nodo
+porta la propria espressione (`Dog.Pos`, `Numbers[1]`), così niente stato fra uno stop e l'altro; antenati
+appiattiti ricorsivamente; array mai elencati, elementi generati per indice a pagine di cento con
+`tooManyChildren(rest) { pagina successiva }`.
+
+### Cosa è stato costruito
+
+- `debugger/gdb/GdbValues` (layer D): `describe`, `fields` (appiattimento, `*expr` → `expr^`), `elements`
+  (indici dai bounds del tipo o da numchild, aritmetica sui bounds — il primo `drop/take` su un `IntRange`
+  da 134 M ha dato `OutOfMemoryError` nel test, che è esattamente ciò per cui il test esiste), `-var-delete`
+  anche dopo un errore. `PascalGdbValues.Shape` (`shapeOf`, `summary`, `expands`).
+- `PascalValue` riscritto: nome, espressione, tipo, valore grezzo, `numChildren` noto o no; una foglia
+  arrivata con il valore (`--simple-values`, figli scalari) non costa nulla; il resto si descrive quando
+  viene mostrato (una `-var-create`), record e array con il riassunto di `-data-evaluate-expression`
+  (`{X = 3, Y = 4}`, troncato da gdb con `print elements 200`).
+- `PascalFrameContexts` (ancora alla riga del frame, spostata qui dall'evaluator; nomi dei locali dalla
+  routine che contiene l'ancora: parametri, `var`, `Result`; globali del file) e `PascalGlobalsGroup`
+  (`XValueGroup`, `addBottomGroup`). `PascalStackFrame.computeChildren` su thread di pool con
+  `ReadAction.computeBlocking`, come l'evaluator; il risultato di Evaluate porta l'espressione riscritta ed è
+  espandibile.
+
+### Test
+
+`GdbValuesTest` (8, con `FakeGdb`: create/delete, campi con espressioni, antenati appiattiti su due livelli,
+puntatori, elementi per indice, l'array da 134 M che non deve mai essere elencato — il fake risponde
+`^error` a qualunque `-var-list-children` —, delete dopo errore), `PascalGdbValuesTest` (+2: forme e
+riassunti di ogni valore misurato), `PascalFrameContextsTest` (4: nomi dei locali, globali di programma e
+unit, ramo morto), `PascalGdbIntegrationTest` esteso (record, oggetto con `TObject` appiattito, array per
+indice, `$main` senza locali). Manuale (owner): Globals in `pascal003.pas` con `Anagrafica` espandibile fino a
+`FRagioneSociale`; un array con "N more"; Evaluate di `Anagrafica` espandibile; nomi dei locali in un metodo.
+
+### Gate
+
+1174 test, 0 failures (RTL reale 7/7; `fpcIntegrationTest` 10/10 con fpc e gdb veri); `verifyPlugin`
+`Compatible` su `262.8665.337` e `262.11879.100`, nessuna riga di API deprecate. Corpus non eseguito: grammatica
+invariata. Manuale: il `runIde` dell'owner.

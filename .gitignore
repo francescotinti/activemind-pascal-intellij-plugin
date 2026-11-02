@@ -46,3 +46,6 @@ CLAUDE.local.md
 # Codex: non in uso. Il progetto è gestito solo da Claude Code; i file che Codex genera restano fuori.
 AGENTS.md
 .codex/
+
+# Heap dumps the test JVM writes on OutOfMemoryError (3.7 GB once; never committable)
+*.hprof
