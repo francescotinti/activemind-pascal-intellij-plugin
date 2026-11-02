@@ -112,7 +112,9 @@ Due conseguenze che ritornano continuamente: il parser deve produrre PSI usabile
 
 ## 0.2 Protocollo di lavoro per ogni task
 
-1. identificare cosa si sta cambiando e quale criterio lo dichiara fatto;
+1. identificare cosa si sta cambiando e quale criterio lo dichiara fatto; per una **segnalazione**,
+   riprodurla prima in una fixture con la RTL vera e i file dell'utente: dieci casi su dieci il sintomo
+   indicava il sottosistema sbagliato (`docs/HISTORY.md`, memoria "closed reports");
 2. leggere le classi e i test pertinenti;
 3. scrivere prima un test che fallisce, quando praticabile;
 4. implementare il cambiamento minimo;
@@ -434,7 +436,9 @@ quella regola, pur scritta, è già stata violata una volta (1.10.1).
 ./gradlew test --tests '*StubVersion*'     # mirato
 ./gradlew generateParser generateLexer     # dopo una modifica alla grammatica
 FPC_EXECUTABLE=/usr/bin/fpc ./gradlew fpcIntegrationTest   # differenziali, opt-in
-./gradlew fetchCorpus && ./gradlew corpusTest              # corpus reale, opt-in
+FPC_SOURCE_DIR=/usr/share/fpcsrc ./gradlew test            # la suite con la RTL vera (PascalRtlIntegrationTest): il gate di ogni release
+PASCAL_CORPUS_DIR=/usr/share/fpcsrc ./gradlew corpusTest   # corpus reale, dopo OGNI modifica alla grammatica; i numeri si leggono e si confrontano, non si guardano solo verdi
+./gradlew fetchCorpus && ./gradlew corpusTest              # lo stesso, in CI (in un checkout fresco serve prima `prepareTestSandbox`, §28.16)
 ```
 
 # Build e verifica

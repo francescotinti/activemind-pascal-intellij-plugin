@@ -59,12 +59,32 @@ il guard risulterebbe UP-TO-DATE e non girerebbe mai. Non rimuoverla.
 ```bash
 ./gradlew generateParser generateLexer
 ./gradlew test
-./gradlew corpusTest          # se la modifica tocca una regola usata da codice reale
+PASCAL_CORPUS_DIR=/usr/share/fpcsrc ./gradlew corpusTest   # sempre, dopo una modifica alla grammatica
 ```
 
-`corpusTest` è la rete che dice se una regola nuova ha fatto regredire i numeri su codice vero: oggi
-43,5 % dei 7.595 file di FPC parsa senza error element, a 6,2 error element per 1000 righe. Un calo
-va spiegato, non accettato.
+`PASCAL_CORPUS_DIR=/usr/share/fpcsrc ./gradlew corpusTest` è la rete che dice se una regola nuova ha fatto
+regredire i numeri su codice vero: alla 1.36.0 il 62,4 % dei 7 595 file di FPC parsa senza error element, a
+6,17 per 1000 righe (`ROADMAP.md`, "Where … stands"). Un calo va spiegato, non accettato — e anche una
+**salita** degli error element va letta: un file prima abbandonato in un errore solo e ora letto riga per riga
+ne conta cento (1.29.0, 1.31.0).
+
+## Prima di scrivere una regola
+
+- Il fixture del test si **compila con fpc** prima: `fpc -vew fixture.pas`. Un costrutto che fpc rifiuta non entra.
+- Dopo `./gradlew generateParser`, `PascalStubVersionTest` fallisce e stampa la nuova `GRAMMAR_FINGERPRINT`:
+  si copia nel test, insieme al bump di `stubVersion`. Due passi, sempre entrambi.
+
+## Tre trappole di Grammar-Kit, pagate
+
+- **Una regola `private` lascia i suoi token come figli diretti del nodo padre.** `Time: Int64 platform;` si
+  chiamava `platform`, `Hook: procedure; cdecl;` si chiamava `cdecl`: `nameIdentifierOf` leggeva il primo
+  IDENTIFIER diretto. Ora guarda prima l'`identifierList`; ma una parola che può confondersi con il nome o
+  il tipo di una dichiarazione va comunque in una regola **pubblica** (`hintDirective`, `callingConvention`).
+- **`recoverWhile` gira anche dopo una regola riuscita.** Una `uses` corretta ha mangiato `initialization`
+  perché il predicato non lo elencava. Ogni keyword che può seguire legittimamente la regola va nel predicato.
+- **L'errore riportato è il più lontano, non la causa.** Quando un corpo opzionale fallisce per intero,
+  l'error element sta dove l'alternativa più ambiziosa è arrivata più in là, anche trenta righe dopo il
+  costrutto mancante. Si bisecano i costrutti con fixture da una riga, compilate con fpc.
 
 Copertura e profondità per costrutto: `docs/GRAMMAR-COVERAGE.md`. Decisioni fondanti (case
 insensitivity, direttive, include, recovery, modello dei token): `docs/GRAMMAR-DESIGN.md`.
