@@ -7,6 +7,19 @@ All notable, user-visible changes to the Object Pascal plugin. Format based on
 Engineering detail — decisions, verified facts and things deliberately left out — lives in
 `docs/HISTORY.md`. This file records only what a user of the plugin would notice.
 
+## [1.41.2] — 2026-11-03
+
+### Fixed
+- **Routines of library units are no longer called by the debugger.** `Stream.Position` on a `TFileStream`, in a
+  condition or in Evaluate, answered a random number since 1.41.1 and moved the file position: the installed
+  RTL's debug information describes `FileSeek`'s `Int64` parameters as `LONGINT`, so GDB passed the wrong
+  arguments to the system call. Such a property is now refused with the reason instead; getters and routines
+  of your own units — compiled with the debugger's `-gw3` — are still called.
+
+### Known limits
+- `TStream.Position` and `Size` on file streams cannot be read in the debugger; a `TMemoryStream`'s `FPosition`
+  and `FSize` fields can.
+
 ## [1.41.1] — 2026-11-03
 
 ### Fixed

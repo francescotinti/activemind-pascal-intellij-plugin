@@ -240,6 +240,45 @@ class PascalDebugExpressionsTest : BasePlatformTestCase() {
         assertEquals("this.FSize", result.text)
     }
 
+    /**
+     * A getter of a *library* unit (the RTL) is never called: `TStream.Position` on a TFileStream answered a
+     * random number from GDB and moved the file position (1.41.2). The refusal names the unit.
+     */
+    fun testAGetterWithLogicInALibraryUnitIsRefused() {
+        val library = java.nio.file.Files.createTempDirectory("fake-rtl")
+        try {
+            java.nio.file.Files.writeString(
+                library.resolve("ustream.pas"),
+                """
+                unit ustream;
+                interface
+                type
+                  TStreamLike = class
+                  private
+                    FHandle: Integer;
+                    function GetPosition: Int64;
+                  public
+                    property Position: Int64 read GetPosition;
+                  end;
+                implementation
+                function TStreamLike.GetPosition: Int64; begin Result := FHandle * 2; end;
+                end.
+                """.trimIndent(),
+            )
+            val root = com.intellij.openapi.vfs.LocalFileSystem.getInstance().refreshAndFindFileByNioFile(library)!!
+            com.intellij.testFramework.PsiTestUtil.addLibrary(myFixture.module, "fake-rtl", library.toString(), arrayOf(), arrayOf(""))
+            assertTrue(com.intellij.openapi.roots.ProjectFileIndex.getInstance(project).isInLibrary(root.findChild("ustream.pas")!!))
+            val text = "program s;\nuses ustream;\nvar Stream: TStreamLike;\nbegin\n  Stream := nil; // here\nend.\n"
+            val file = myFixture.configureByText("s.pas", text)
+            val here = file.findElementAt(text.indexOf("// here"))!!
+            val result = PascalDebugExpressions.rewrite(project, "Stream.Position = 3", here)
+            assertTrue("expected a refusal, got $result", result is Result.Refused)
+            assertTrue((result as Result.Refused).reason, result.reason.contains("ustream.pas") && result.reason.contains("GetPosition"))
+        } finally {
+            library.toFile().deleteRecursively()
+        }
+    }
+
     fun testWithoutAContextEverythingPassesThrough() {
         val result = PascalDebugExpressions.rewrite(project, "Anagrafica.IdAnagrafica", null) as Result.Gdb
         assertEquals("Anagrafica.IdAnagrafica", result.text)

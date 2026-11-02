@@ -23,6 +23,7 @@ import com.activemind.intellij.pascal.types.PascalMembers
 import com.activemind.intellij.pascal.types.PascalType
 import com.activemind.intellij.pascal.types.PascalTypeInference
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiComment
 import com.intellij.psi.PsiErrorElement
@@ -115,6 +116,15 @@ object PascalDebugExpressions {
             val plain = "$name(${arguments.joinToString(", ")})"
             val anchorFile = anchor?.containingFile ?: return plain
             val declaringFile = routine.containingFile ?: return plain
+            // A library routine is never called (1.41.2): the installed RTL's debug information describes
+            // `FileSeek(…, Int64, …)` with LONGINT parameters, GDB passed the wrong arguments to lseek, and
+            // `TStream.Position` on a TFileStream answered a random number — having moved the file position.
+            // The program's own units are compiled with the plugin's `-gw3` and their DWARF is right.
+            declaringFile.virtualFile?.let { file ->
+                if (ProjectFileIndex.getInstance(declaringFile.project).isInLibrary(file)) {
+                    throw Refusal(PascalBundle.message("debug.evaluate.libraryRoutine", name, declaringFile.name), arguments)
+                }
+            }
             if (declaringFile == anchorFile) return plain
             val unit = PascalIncludes.declaringUnit(declaringFile) ?: declaringFile
             val placeholder = "__ext${externalCalls.size}"

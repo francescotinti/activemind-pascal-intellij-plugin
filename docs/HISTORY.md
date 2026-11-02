@@ -4343,3 +4343,29 @@ piano fallisce, il bracket valuta `(__ext0 = 42) and (__ext1 + 1 = __ext2)` con 
 1195 test, 0 failures (RTL reale 7/7; `fpcIntegrationTest` 11/11 e i due test opt-in di piattaforma con fpc e gdb
 veri); `verifyPlugin` `Compatible` su `262.8665.337` e `262.11879.100`. Corpus non eseguito: grammatica invariata.
 
+## 1.41.2 — Le routine della RTL non si chiamano
+
+Owner, su 1.41.1: `Stream.Position = 3` e `Stream.Position + 2 = Stream.Size` "non funzionano". Il
+riscrittore produceva il testo giusto anche con la RTL vera (`'classes.pp'::GetPosition(Stream)`, verificato in
+un test con `classesh.inc` e `classes.pp` montati). La misura su un **`TFileStream`** (`fstrm.pas`, `s19.txt`,
+`s20.txt`) ha chiuso la questione in un'altra direzione: `GetPosition` risponde 1409057 e `GetSize` 4788248
+(attesi 0 e 10); `FileSeek(Stream.FHandle, 0, 1)` chiamata direttamente dà lo stesso 1409057; `info
+functions` mostra `FILESEEK(LONGINT, LONGINT, LONGINT)` — il DWARF della RTL installata descrive come LONGINT i
+parametri `Int64` — e gdb passa alla `lseek` argomenti sbagliati. Dopo la chiamata il ciclo `while
+Stream.Position < Stream.Size` termina al primo `continue`: la posizione del file è stata spostata. Sul
+`TMemoryStream` funzionava perché `Seek` è aritmetica pura.
+
+Una chiamata dal debugger che corrompe il programma è il peggiore degli esiti. Politica: una routine di un
+**file di libreria** (`ProjectFileIndex.isInLibrary`) non viene mai chiamata — rifiuto con il motivo e il nome
+della unit —; le routine delle unit del progetto, compilate con `-gw3` del plugin e con un DWARF corretto
+(`'uthing.pas'::GetDoubled(T)` → 42, `Twice(20)` → 40 misurati), restano chiamabili come nella 1.41.1. Il
+getter banale (`Result := FCampo`) resta sostituito dal campo anche nella RTL. Test:
+`PascalDebugExpressionsTest.testAGetterWithLogicInALibraryUnitIsRefused` con una libreria aggiunta al modulo
+(`PsiTestUtil.addLibrary`) e una unit che imita `TStream`. Limite dichiarato: `Position` e `Size` di uno stream
+su file non si leggono nel debugger.
+
+### Gate
+
+1196 test, 0 failures (RTL reale 7/7; `fpcIntegrationTest` 11/11 e i due test opt-in di piattaforma con fpc e gdb
+veri); `verifyPlugin` `Compatible` su `262.8665.337` e `262.11879.100`. Corpus non eseguito: grammatica invariata.
+

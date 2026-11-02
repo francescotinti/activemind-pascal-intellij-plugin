@@ -340,6 +340,13 @@ della unit che la *dichiara*, mai di un include — `'classesh.inc'::` fallisce)
 plugin a ogni hit. Se compare ancora "No symbol", la routine è in un file che la PSI non vede come unit
 (`PascalIncludes.declaringUnit`), o `case-sensitive off` non è attivo (gdb molto vecchio).
 
+"… is a routine of the library unit classes.pp: the debugger does not call library routines": dalla 1.41.2 le
+routine della RTL (file di libreria, `ProjectFileIndex.isInLibrary`) non vengono chiamate — su un
+`TFileStream` `GetPosition` dava un numero casuale e **spostava** la posizione del file, perché il DWARF
+della RTL installata descrive i parametri `Int64` di `FileSeek` come `LONGINT`. Le routine delle unit del
+progetto, compilate con `-gw3`, restano chiamabili. Per uno stream in memoria i campi `FPosition`/`FSize`
+si leggono direttamente.
+
 Dalla 1.41.0 la condizione va a gdb (`-break-condition`) quando non contiene stringhe; con un letterale
 stringa (`Nome = 'Rossi'`) è il plugin a deciderla a ogni hit, perché gdb non sa confrontare le stringhe di
 fpc — una condizione così è più lenta di una numerica, ma funziona. "Condition not evaluable: …" come motivo
