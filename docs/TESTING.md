@@ -105,7 +105,7 @@ For semantics that are ambiguous from docs alone (overload resolution, resolutio
 suffixes, mode-dependent behavior), compile a minimal program with the configured FPC and compare.
 
 ```
-src/test/testData/fpcDifferential/<case>/
+src/test/testData/fpcDifferential/<case>/   # layout del piano originale: NON esiste, i casi sono inline (§3)
 ├── main.lpr
 ├── unit1.pas
 └── expected.json
@@ -251,7 +251,7 @@ Adottare convenzioni:
 Creare programmi minimi compilabili per verificare comportamenti ambigui:
 
 ```text
-src/test/testData/fpcDifferential/<case>/
+src/test/testData/fpcDifferential/<case>/   # layout del piano originale: NON esiste, i casi sono inline (§3)
 ├── main.lpr
 ├── unit1.pas
 └── expected.json

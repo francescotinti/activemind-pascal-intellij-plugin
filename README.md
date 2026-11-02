@@ -144,7 +144,7 @@ Gradle itself is 9.5.0 and pinned by checksum.
 ```bash
 ./gradlew test                   # full suite, no external toolchain needed
 ./gradlew runIde                 # sandbox IDE with the plugin installed
-./gradlew clean test verifyPluginProjectConfiguration verifyPluginStructure buildPlugin verifyPlugin
+./gradlew clean test verifyPluginProjectConfiguration verifyPluginStructure verifyPlugin buildPlugin
 ```
 
 The last line is the full gate every change must pass. One suite is opt-in, because the ordinary tests

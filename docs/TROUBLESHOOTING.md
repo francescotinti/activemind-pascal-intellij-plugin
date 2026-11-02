@@ -156,10 +156,13 @@ Il sintomo è una gerarchia, la causa è quasi sempre l'indicizzazione.
 
 ## 28.13 Una classe compare nella gerarchia ma non dovrebbe esistere su questa piattaforma
 
-Gli stub indicizzano **entrambi** i rami di un `{$IFDEF}`, quindi una classe dichiarata solo sotto
-`{$IFDEF WINDOWS}` compare anche compilando per Linux. Il difetto è noto, precede questa funzione ed è
-in `ROADMAP.md` fra il debito di correttezza da pagare: la gerarchia non lo introduce, lo rende
-visibile per la prima volta.
+**Storico (fino alla 1.27.0).** Gli stub indicizzavano **entrambi** i rami di un `{$IFDEF}`, quindi una classe
+dichiarata solo sotto `{$IFDEF WINDOWS}` compariva anche compilando per Linux. Dalla 1.28.0 un ramo che la
+configurazione prova morto non ha stub, e dalla 1.31.0 (ADR-0002) nemmeno PSI. Se il sintomo ricompare,
+il primo controllo è la **lettura** del file: strict per una unit del progetto, lenient per un file sotto le
+root della RTL o un frammento (`PascalDefinesSettings.configurationFor`), e i define/target in *Settings ›
+Tools › Free Pascal* — un simbolo che la configurazione non nomina è indefinito in una unit del progetto e
+ignoto (entrambi i rami) altrove.
 
 ## 28.14 La suite falla con `NoSuchMethodError` dopo un cambio di firma, e `clean` non basta
 

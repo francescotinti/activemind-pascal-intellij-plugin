@@ -40,6 +40,7 @@ storia né lavoro da fare.
 | `docs/VERIFICATION.md` | fact-check di versioni, API e toolchain, con le fonti |
 | `docs/decisions/` | ADR |
 | skill `intellij-plugin-development` | le lezioni di piattaforma riutilizzabili. **Non duplicarle qui** |
+| skill `activemind-pascal-workflow` (`.claude/skills/`) | **il metodo di questo progetto**: le ricette passo per passo (segnalazione, grammatica, resolve, completamento, test, gate e release, API, decisioni) con i comandi e l'indice dei sintomi. Si carica a richiesta; le regole restano qui |
 
 ## Mappa delle sezioni storiche
 

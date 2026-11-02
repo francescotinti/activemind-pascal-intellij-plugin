@@ -117,7 +117,7 @@ Non fare debug del plugin dentro la stessa istanza che ospita il progetto senza 
 Output atteso:
 
 ```text
-build/distributions/object-pascal-intellij-0.1.0-SNAPSHOT.zip
+build/distributions/Active Mind Object Pascal-<pluginVersion>.zip   # nome da pluginName e pluginVersion in gradle.properties
 ```
 
 Il nome esatto può derivare da project/plugin name e version. Non rinominare manualmente il contenuto dello ZIP.
