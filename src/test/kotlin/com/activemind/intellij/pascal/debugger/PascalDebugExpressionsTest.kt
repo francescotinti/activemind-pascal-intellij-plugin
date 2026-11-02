@@ -171,6 +171,12 @@ class PascalDebugExpressionsTest : BasePlatformTestCase() {
         assertEquals("Anagrafica.FCount", gdb("Anagrafica.FCount"))
     }
 
+    /** A condition such as `Anagrafica.RagioneSociale = 'Rossi'`: the property is rewritten, the literal kept. */
+    fun testAStringLiteralInAComparisonPassesThrough() {
+        assertEquals("Anagrafica.FRagioneSociale = 'Rossi'", gdb("Anagrafica.RagioneSociale = 'Rossi'"))
+        assertEquals("(N > 1) and (Anagrafica.FCount = 3)", gdb("(N > 1) and (Anagrafica.Count = 3)"))
+    }
+
     fun testWhatThePsiCannotResolvePassesThroughUnchanged() {
         assertEquals("Nowhere.Prop", gdb("Nowhere.Prop"))
         assertEquals("Anagrafica.NoSuchMember", gdb("Anagrafica.NoSuchMember"))

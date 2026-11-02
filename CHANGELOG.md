@@ -7,6 +7,24 @@ All notable, user-visible changes to the Object Pascal plugin. Format based on
 Engineering detail — decisions, verified facts and things deliberately left out — lives in
 `docs/HISTORY.md`. This file records only what a user of the plugin would notice.
 
+## [1.41.0] — 2026-11-02
+
+### Added
+- **Breakpoint conditions**, written in Pascal in the breakpoint's *Condition* field: `I = 3`,
+  `(Count > 5) and not Done`, `Anagrafica.IdAnagrafica > 100`. Properties and getters are rewritten as in
+  Evaluate. GDB evaluates the condition itself; one that compares a string (`Anagrafica.RagioneSociale =
+  'Rossi'`) is decided by the plugin on every hit, which costs a round trip and is a little slower. A
+  condition GDB cannot take marks the breakpoint invalid with the reason; one that fails while the program
+  runs is reported once and stops anyway.
+- **Log breakpoints**: *Suspend: none* with "Breakpoint hit message" or "Evaluate and log" prints to the
+  debug console without stopping.
+- **Temporary breakpoints** (*Remove once hit*), and **Run to Cursor** (`Alt+F9`): a temporary breakpoint at
+  the caret and a continue.
+
+### Known limits
+- No hit count: the platform has no field for it. `Length(...)`, indexed properties and routines that cannot be
+  called are as unavailable in a condition as in Evaluate.
+
 ## [1.40.2] — 2026-11-02
 
 ### Fixed

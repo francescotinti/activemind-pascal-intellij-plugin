@@ -150,7 +150,9 @@ Evaluate sends through the PSI (properties to fields or getter calls, unsafe cal
 1.39.0 `GdbValues` (layer D) answers structured values through variable objects that live one question
 each — every `PascalValue` holds the expression that reaches it, so the tree needs no state across stops —
 while `PascalFrameContexts` reads from the PSI what GDB cannot say: the locals' names as written and the
-file's globals (`PascalGlobalsGroup`), which `-stack-list-variables` never lists. Nothing in `mi` or `gdb` imports `com.intellij.xdebugger`
+file's globals (`PascalGlobalsGroup`), which `-stack-list-variables` never lists. `PascalDebugConditions`
+(layer D, 1.41.0) decides the breakpoint conditions GDB cannot — the ones comparing fpc strings — on the
+text GDB prints, delegating every other fragment whole. Nothing in `mi` or `gdb` imports `com.intellij.xdebugger`
 or PSI, which is what makes them testable on a stock JVM.
 
 ## Layer E — IDE features

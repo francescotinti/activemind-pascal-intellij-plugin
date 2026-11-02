@@ -329,6 +329,16 @@ fra i campi: il DWARF ha i campi (`FNome`), non le proprietà; in Evaluate la ri
 risolve. Un valore `<unavailable: …>` porta il messaggio di gdb (tipicamente memoria non accessibile su un
 puntatore pendente).
 
+## 28.24 Debug: una condizione sul breakpoint ferma lo stesso, o il breakpoint diventa invalido
+
+Dalla 1.41.0 la condizione va a gdb (`-break-condition`) quando non contiene stringhe; con un letterale
+stringa (`Nome = 'Rossi'`) è il plugin a deciderla a ogni hit, perché gdb non sa confrontare le stringhe di
+fpc — una condizione così è più lenta di una numerica, ma funziona. "Condition not evaluable: …" come motivo
+di un breakpoint invalido è il rifiuto del riscrittore (una chiamata non eseguibile) o di gdb (un nome
+sconosciuto a quella riga). "The condition … could not be evaluated (…); stopping anyway" compare una volta
+per breakpoint: la condizione si riferisce a qualcosa che gdb non valuta in quel frame (`Length`, una
+proprietà con indice) e il breakpoint si comporta come incondizionato.
+
 ## 28.21 Debug: la Console del tab di debug è vuota, l'output arriva tutto alla fine, o `ReadLn` non riceve
 
 Console **vuota** senza avvisi: fino alla 1.40.0 era il plugin — sulla 2026.2 la piattaforma crea la

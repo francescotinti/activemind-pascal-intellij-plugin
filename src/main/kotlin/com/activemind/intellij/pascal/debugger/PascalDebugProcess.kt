@@ -2,6 +2,8 @@ package com.activemind.intellij.pascal.debugger
 
 import com.activemind.intellij.pascal.PascalBundle
 import com.activemind.intellij.pascal.debugger.gdb.GdbClient
+import com.activemind.intellij.pascal.debugger.gdb.PascalDebugConditions
+import com.activemind.intellij.pascal.debugger.gdb.PascalGdbValues
 import com.activemind.intellij.pascal.debugger.gdb.GdbFrame
 import com.activemind.intellij.pascal.debugger.gdb.GdbStopEvent
 import com.activemind.intellij.pascal.debugger.gdb.GdbStopReason
@@ -17,6 +19,8 @@ import com.intellij.xdebugger.XSourcePosition
 import com.intellij.xdebugger.breakpoints.XBreakpointHandler
 import com.intellij.xdebugger.evaluation.XDebuggerEditorsProvider
 import com.intellij.xdebugger.frame.XSuspendContext
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -56,12 +60,18 @@ class PascalDebugProcess(
     override fun createConsole(): ExecutionConsole =
         PascalDebugConsole.create(session.project, processHandler, launch.program.workingDirectory)
 
-    /** Breakpoints are registered before this is called, and the command queue keeps that order. */
+    /**
+     * The platform registers the breakpoints before this is called; since 1.41.0 a registration rewrites its
+     * condition under a read action first, so the run waits for the registrations in flight (ten seconds at
+     * most) and only then `-exec-run` — the queue keeps everything after it in order.
+     */
     override fun sessionInitialized() {
         if (launch.tty == null) {
             session.reportMessage(PascalBundle.message("debug.console.noPty"), MessageType.WARNING)
         }
-        exec("-exec-run")
+        breakpointHandler.whenRegistered()
+            .orTimeout(10, TimeUnit.SECONDS)
+            .whenComplete { _, _ -> exec("-exec-run") }
     }
 
     override fun startStepOver(context: XSuspendContext?) = exec("-exec-next")
@@ -76,8 +86,12 @@ class PascalDebugProcess(
         client.send("-exec-interrupt").whenComplete { _, error -> error?.let { report(it) } }
     }
 
+    /** A temporary breakpoint and a continue (1.41.0): `-exec-until` would also stop when the frame returns. */
     override fun runToPosition(position: XSourcePosition, context: XSuspendContext?) {
-        session.reportMessage(PascalBundle.message("debug.runToCursor.notYet"), MessageType.WARNING)
+        val location = "${position.file.path}:${position.line + 1}"
+        client.send("-break-insert -t -f " + GdbClient.quote(location)).whenComplete { _, error ->
+            if (error != null) report(error) else exec("-exec-continue")
+        }
     }
 
     /**
@@ -115,12 +129,23 @@ class PascalDebugProcess(
             }
 
             is GdbStopReason.BreakpointHit -> {
-                val breakpoint = reason.number?.let(breakpointHandler::breakpointFor)
+                val hit = reason.number?.let(breakpointHandler::registrationFor)
                 val context = suspendContext(event)
-                if (breakpoint == null) {
-                    session.positionReached(context)
-                } else if (!session.breakpointReached(breakpoint, null, context)) {
-                    resume(context)
+                if (hit == null) {
+                    session.positionReached(context) // Run to Cursor's temporary breakpoint, or one GDB forgot
+                } else {
+                    val (breakpoint, registration) = hit
+                    val threadId = event.threadId ?: "1"
+                    conditionHolds(breakpoint, registration, threadId).thenCompose { holds ->
+                        if (!holds) {
+                            resume(context)
+                            CompletableFuture.completedFuture(null)
+                        } else {
+                            logValue(registration, threadId).thenAccept { logged ->
+                                if (!session.breakpointReached(breakpoint, logged, context)) resume(context)
+                            }
+                        }
+                    }.whenComplete { _, error -> error?.let { report(it) } }
                 }
             }
 
@@ -165,6 +190,47 @@ class PascalDebugProcess(
     override fun onLogStream(text: String) {
         if (LOG.isDebugEnabled) LOG.debug("gdb log: $text")
     }
+
+    /**
+     * A condition GDB could not take (a string comparison) is decided here on every hit (1.41.0). One that
+     * cannot be evaluated is reported once per breakpoint and then stops anyway: a stop too many beats one
+     * missed while the user is looking for the bug.
+     */
+    private fun conditionHolds(
+        breakpoint: com.intellij.xdebugger.breakpoints.XLineBreakpoint<*>,
+        registration: PascalBreakpointHandler.Registration,
+        threadId: String,
+    ): CompletableFuture<Boolean> {
+        val condition = registration.pluginCondition ?: return CompletableFuture.completedFuture(true)
+        return PascalDebugConditions.evaluate(condition) { expression -> evaluateInTopFrame(threadId, expression) }
+            .thenApply { verdict ->
+                if (verdict.error != null) {
+                    if (!registration.conditionErrorReported) {
+                        registration.conditionErrorReported = true
+                        session.reportMessage(
+                            PascalBundle.message("debug.breakpoint.conditionError", breakpoint.line + 1, verdict.error),
+                            MessageType.WARNING,
+                        )
+                    }
+                    true
+                } else {
+                    verdict.holds
+                }
+            }
+    }
+
+    /** "Evaluate and log": the value the platform prints with the breakpoint's message, or the error text. */
+    private fun logValue(registration: PascalBreakpointHandler.Registration, threadId: String): CompletableFuture<String?> {
+        val expression = registration.logExpression ?: return CompletableFuture.completedFuture(null)
+        return evaluateInTopFrame(threadId, expression).handle { value, error ->
+            if (error != null) error.cause?.message ?: error.message
+            else PascalGdbValues.cleanString(value) ?: value
+        }
+    }
+
+    private fun evaluateInTopFrame(threadId: String, expression: String): CompletableFuture<String> =
+        client.send("-data-evaluate-expression --thread $threadId --frame 0 ${GdbClient.quote(expression)}")
+            .thenApply { it.results.string("value") ?: "" }
 
     private fun suspendContext(event: GdbStopEvent): PascalSuspendContext {
         val threadId = event.threadId ?: "1"

@@ -4246,3 +4246,51 @@ sull'input dell'handler (`Got typed by the console`). Il rischio 4 del piano 1.3
 1179 test, 0 failures (RTL reale 7/7; `fpcIntegrationTest` 10/10 e i due test opt-in di piattaforma con fpc e gdb
 veri); `verifyPlugin` `Compatible` su `262.8665.337` e `262.11879.100`. Corpus non eseguito: grammatica invariata.
 
+## 1.41.0 — Condizioni sui breakpoint, log e temporanei, Run to Cursor
+
+### Misurato (`cond.pas`, `s11.txt`–`s13.txt`)
+
+`-break-condition N I = 3`, `(I > 5) and (Dog.Legs = 4)`, `I >= 8 or I = 2`, `not (I < 10)`: gdb valuta la
+sintassi Pascal e si ferma ai valori giusti; `nosuch = 1` è rifiutata all'impostazione. Ma **le stringhe no**:
+`S = 'ab'` è "Unmatched single quote" (anche dentro la c-string MI: è il lexer Pascal di gdb, non MI),
+`A = "xy"` chiede `malloc` nel programma, `S = "ab"` su una ShortString è "Invalid cast", e una condizione che
+fallisce a runtime **fa fermare** gdb (stop a I=2 con `Dog.Name = "Rex"`). `A[1] = 'x'` (un char) va.
+`-break-insert -t` sparisce dopo lo stop; `-break-after N 2` funziona ma la piattaforma non ha un campo per
+il conteggio: fuori. `-exec-until` si ferma anche quando il frame ritorna: Run to Cursor è un temporaneo più
+`-exec-continue`.
+
+### Cosa è stato costruito
+
+- `debugger/gdb/PascalDebugConditions` (layer D, puro): `needsPluginSide` (un letterale di ≥ 2 caratteri o
+  vuoto); `evaluate(condition, evaluate)` con una grammatica minima — `or`, `and`, `not`, parentesi, un confronto
+  `=`/`<>` con un letterale stringa da un lato deciso sul testo che gdb stampa (`cleanString`), tutto il resto
+  delegato intero e letto come `true`/`false`; `and`/`or` in corto circuito; un `^error` → `Verdict(false, msg)`.
+  Sette test con una "gdb" a mappa.
+- `PascalBreakpointHandler` riscritto: `Registration(number, pluginCondition, logExpression)`; la registrazione
+  riscrive condizione e log expression con la PSI (`ReadAction.computeBlocking` su pool, ancora alla posizione del
+  breakpoint) e inserisce `-break-insert [-t] -f`; la condizione senza stringhe va a gdb con `-break-condition`
+  (un `^error` → breakpoint invalido con il motivo, e `-break-delete`); con stringhe resta nel plugin. Le
+  registrazioni in volo sono future: `sessionInitialized` aspetta `whenRegistered()` (≤ 10 s) prima di
+  `-exec-run`, perché la riscrittura è asincrona e il primo hit non deve mancare. Lo spostamento del marker
+  copia anche condizione, log, "temporary".
+- `PascalDebugProcess`: sull'hit, `conditionHolds` (plugin) → `resume` se falsa; un errore di valutazione viene
+  riportato una volta per breakpoint e poi si ferma comunque; `logValue` per "Evaluate and log" passato a
+  `breakpointReached`; `runToPosition` = `-break-insert -t -f` + `-exec-continue` (lo stop senza registrazione
+  è `positionReached`, già dalla 1.37.0).
+
+### Test
+
+`PascalDebugConditionsTest` (7), `PascalDebugExpressionsTest` (+1: il letterale passa invariato accanto alla
+proprietà riscritta), `PascalGdbIntegrationTest` esteso (condizione numerica su gdb nel ciclo di `Sum` che ferma
+a `I = 1`; `Values[0] = 10`, `Greeting = 'Hello'` vera e `(Greeting = 'x') or (Dog.Name <> 'Rex')` falsa decise dal
+plugin su gdb vero; temporaneo assente da `-break-list` dopo lo stop). Un errore mio nel giro: il blocco delle
+condizioni era stato inserito dopo il `-exec-finish`, quando `Sum` era già tornata — il breakpoint nel ciclo
+non poteva più colpire e il programma usciva; rifatto a mano con gdb in un minuto e spostato dentro `Sum`.
+Manuale (owner): condizione numerica in un ciclo; con stringa su `Anagrafica.RagioneSociale`; "Evaluate and
+log" con suspend none; Run to Cursor su una riga più avanti e in un'altra routine; "Remove once hit".
+
+### Gate
+
+1187 test, 0 failures (RTL reale 7/7; `fpcIntegrationTest` 10/10 e i due test opt-in di piattaforma con fpc e gdb
+veri); `verifyPlugin` `Compatible` su `262.8665.337` e `262.11879.100`. Corpus non eseguito: grammatica invariata.
+

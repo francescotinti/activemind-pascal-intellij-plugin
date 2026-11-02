@@ -8,6 +8,7 @@ import com.activemind.intellij.pascal.debugger.gdb.GdbStopEvent
 import com.activemind.intellij.pascal.debugger.gdb.GdbStopReason
 import com.activemind.intellij.pascal.debugger.gdb.GdbValues
 import com.activemind.intellij.pascal.debugger.gdb.GdbVariable
+import com.activemind.intellij.pascal.debugger.gdb.PascalDebugConditions
 import com.activemind.intellij.pascal.debugger.gdb.PascalGdbValues
 import com.activemind.intellij.pascal.debugger.mi.MiRecord
 import com.activemind.intellij.pascal.toolchain.PascalBuildRequest
@@ -176,6 +177,15 @@ class PascalGdbIntegrationTest {
         assertEquals(session.executable.parent.resolve("demo.pas").toString(), inSum.frame?.fullName)
         assertEquals(resultZeroLine, inSum.frame?.line)
 
+        // A numeric condition goes to GDB (1.41.0): the loop line stops only when I = 1.
+        val loopLine = demo.lines().indexOfFirst { it.contains("Result := Result + Values[I]") } + 1
+        val loop = GdbBreakpoint.from(session.send("-break-insert -f " + GdbClient.quote("${session.executable.parent.resolve("demo.pas")}:$loopLine")).results.tuple("bkpt")!!)!!
+        session.send("-break-condition ${loop.number} I = 1")
+        session.send("-exec-continue")
+        assertEquals(GdbStopReason.BreakpointHit(loop.number), session.nextStop().reason)
+        assertEquals("1", session.send("-data-evaluate-expression --thread 1 --frame 0 I").results.string("value"))
+        session.send("-break-delete ${loop.number}")
+
         val raw = GdbVariable.listFrom(session.send("-stack-list-variables --thread 1 --frame 0 --simple-values"))
         assertTrue("the compiler's open-array bound is in the raw list: $raw", raw.any { it.name == "\$highVALUES" })
         val visible = PascalGdbValues.visibleVariables(raw, inSum.frame?.function).map { PascalGdbValues.displayName(it.name) }
@@ -219,6 +229,19 @@ class PascalGdbIntegrationTest {
         assertEquals(PascalGdbValues.Shape.ARRAY, PascalGdbValues.shapeOf(numbers))
         assertEquals(0..2, values.indicesOf(numbers))
         assertEquals(listOf("10", "20", "30"), values.elements("1", 0, "Numbers", numbers, 0, GdbValues.PAGE).get(15, TimeUnit.SECONDS).map { it.value })
+        val evaluate: (String) -> java.util.concurrent.CompletableFuture<String> = { expression ->
+            session.client.send("-data-evaluate-expression --thread 1 --frame 0 " + GdbClient.quote(expression)).thenApply { it.results.string("value") ?: "" }
+        }
+        // A string condition is decided by the plugin on the text GDB prints (1.41.0).
+        assertEquals(PascalDebugConditions.Verdict(true, null), PascalDebugConditions.evaluate("Greeting = 'Hello'", evaluate).get(15, TimeUnit.SECONDS))
+        assertEquals(PascalDebugConditions.Verdict(false, null), PascalDebugConditions.evaluate("(Greeting = 'x') or (Dog.Name <> 'Rex')", evaluate).get(15, TimeUnit.SECONDS))
+        // A temporary breakpoint (Run to Cursor) is gone after it stops.
+        val writeLine = demo.lines().indexOfFirst { it.contains("WriteLn(Dog.Describe") } + 1
+        val temporary = GdbBreakpoint.from(session.send("-break-insert -t -f " + GdbClient.quote("${session.executable.parent.resolve("demo.pas")}:$writeLine")).results.tuple("bkpt")!!)!!
+        session.send("-exec-continue")
+        assertEquals(GdbStopReason.BreakpointHit(temporary.number), session.nextStop().reason)
+        assertTrue(session.send("-break-list").results.tuple("BreakpointTable")?.list("body")?.tuples().orEmpty().none { it.int("number") == temporary.number })
+
         // Set Value (1.40.0): -var-assign writes in place, on a field and on an element.
         assertEquals("30", values.assign("1", 0, "P.X", "30").get(15, TimeUnit.SECONDS))
         assertEquals("99", values.assign("1", 0, "Numbers[1]", "99").get(15, TimeUnit.SECONDS))
