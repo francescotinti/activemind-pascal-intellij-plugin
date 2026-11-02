@@ -3825,3 +3825,50 @@ l'implementazione può voler dire che l'implementazione non è mai arrivata sul 
 
 1068 test, 0 failures (RTL reale 7/7); `verifyPlugin` `Compatible` su entrambe le build. Non eseguito:
 `corpusTest` (parser invariato).
+
+## 1.36.0 — La coda lunga del parser: cinque facce dal corpus
+
+Le facce annotate in ROADMAP durante le release 1.29.0–1.32.0, chiuse insieme perché condividono il metodo: un
+fixture che le contiene tutte, compilato con fpc 3.2.3 prima di scrivere una regola; test rossi; misura sul corpus.
+
+- **Literal giustapposti** (`'Hello'#13#10'World'`, `#27'['`): `literal ::= … | (STRING_LITERAL |
+  CHAR_CODE_LITERAL)+`. Era il costo di `strtxt.inc` e delle 298 righe di `keyboard.pp`.
+- **`absolute` e le direttive di variabile** (`cvar; public name '_FPC_X';`): `absoluteClause` e
+  `variableDirective`, **pubbliche** — il primo tentativo privato ha ridato il nome `absolute` alla variabile,
+  la stessa trappola della 1.29.0 (`nameIdentifierOf` prende il primo IDENTIFIER figlio diretto). La parola di
+  direttiva vale solo se il token dopo non è `:` o `,`: `public: Integer;` resta una variabile.
+- **`+=` `-=` `*=` `/=`**: quattro token nuovi nel lexer, prima degli operatori a un carattere;
+  `assignmentOperator` in `assignmentOrCall`. Tre consumatori leggevano `PascalTypes.ASSIGN` per decidere "è un
+  assegnamento" — formatter, `PascalDataFlow`, `PascalExpectedType` — e ora leggono
+  `PascalTokenSets.ASSIGNMENT_OPERATORS`: un set, un posto solo.
+- **Calling convention dopo un tipo procedurale** (`TCallback = procedure(Buf: PChar); cdecl;`): coda opzionale di
+  `typeDeclBody`, accettata solo per una parola della tabella delle convenzioni **seguita da `;`**
+  (`callingConventionWord` in `PascalParserUtil`), così `Register = …` resta una dichiarazione di tipo.
+- **`implementation uses …; initialization`**: il dump della PSI mostrava l'error element *dentro* la
+  `USES_CLAUSE`. Grammar-Kit esegue il `recoverWhile` dopo la regola anche quando è riuscita, e `usesRecover`
+  non elencava `INITIALIZATION`/`FINALIZATION`: la sezione veniva mangiata come detrito della clausola `uses`.
+  Due parole nel predicato.
+
+### Il primo corpus e la trappola chiusa alla radice
+
+Il primo giro di corpus di questa release: 61,5 % puliti, ma `cupsdyn.pp` entrava nella coda con 424 errori.
+Due cose: le **variabili procedurali** con la convenzione dopo il `;` (`cupsLangFlush: procedure; cdecl;`,
+centinaia di righe — stessa coda opzionale di `typeDeclBody`, ora un nodo `callingConvention` condiviso) e gli
+**enum con valori assegnati tramite `:=`** (`CUPS_MSG_HTTP_BASE := 200`, che fpc accetta accanto a `=`).
+
+E la trappola dei nomi, per la terza volta: `Hook: procedure(X: Integer); cdecl;` si chiamava `cdecl`, perché
+`<<callingConventionWord>>` lasciava il token come figlio diretto del `varDecl` e `nameIdentifierOf` prendeva il
+primo IDENTIFIER diretto. Oltre al nodo pubblico, questa volta è stata chiusa alla radice: `nameIdentifierOf`
+guarda **prima** l'`identifierList`, quando c'è, e solo poi un IDENTIFIER diretto — che è il nome solo per le
+dichiarazioni senza lista (`constDecl`, `typeDecl`, `enumMember`). Nessun test di nome, rename o structure
+view è cambiato.
+
+`stubVersion` 15, impronta nuova.
+
+### Gate
+
+1074 test, 0 failures (RTL reale 7/7); `verifyPlugin` `Compatible` su entrambe le build. Corpus
+(`PASCAL_CORPUS_DIR=/usr/share/fpcsrc`): **4 742 file puliti, 62,4 %** (erano 4 012, 52,8 % alla 1.32.0: +730
+file, il salto più grande di una singola release), **18 878 error element, 6,17 per 1000 righe** (erano 29 743 e
+9,73). In coda restano file fuori ambito per specifica: `jidctasm.pas` (assembler inline, 1 090), i binding
+Objective-Pascal di `cocoaint`, l'RTL Amiga/MorphOS, gli header C di `httpd13`. Pavimento a 0,61.

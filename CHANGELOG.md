@@ -7,6 +7,21 @@ All notable, user-visible changes to the Object Pascal plugin. Format based on
 Engineering detail — decisions, verified facts and things deliberately left out — lives in
 `docs/HISTORY.md`. This file records only what a user of the plugin would notice.
 
+## [1.36.0] — 2026-11-02
+
+### Added
+- **Five forms from the parser's long tail**, found by measuring the Free Pascal sources: string literals
+  joined by juxtaposition (`'Hello'#13#10'World'`, `#27'['`); the `absolute` clause and the variable directives
+  `cvar`, `export`, `external`, `public` after a declaration; the C-style compound assignments `+=`, `-=`, `*=`,
+  `/=` (on by default in `objfpc`); a calling convention written after a procedural type
+  (`TCallback = procedure(Buf: PChar); cdecl;`); and a unit whose `implementation` holds a `uses` clause and
+  nothing else before `initialization`, which used to lose its initialization section as an error. Two more
+  from the first corpus run of this release: a calling convention after a procedural *variable*
+  (`Hook: procedure(X: Integer); cdecl;`) and enumeration values assigned with `:=` (`mBase := 200`).
+- The compound assignments count as assignments everywhere `:=` did: formatter spacing, data flow in Extract
+  Routine, the expected type ranking in completion (`A += <caret>` expects `A`'s type).
+- The stub version moved to 15 (a grammar change), so the first start after updating reindexes once.
+
 ## [1.35.0] — 2026-11-02
 
 ### Added

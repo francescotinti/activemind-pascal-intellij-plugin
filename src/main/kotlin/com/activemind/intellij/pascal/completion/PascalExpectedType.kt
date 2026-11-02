@@ -62,7 +62,7 @@ object PascalExpectedType {
     private fun fromAssignment(position: PsiElement): PascalType? {
         val assignment = PsiTreeUtil.getParentOfType(position, PascalAssignmentOrCall::class.java)
             ?: return null
-        val assign = assignment.node.findChildByType(PascalTypes.ASSIGN) ?: return null
+        val assign = assignment.node.findChildByType(com.activemind.intellij.pascal.psi.PascalTokenSets.ASSIGNMENT_OPERATORS) ?: return null
         // Only when the caret is genuinely to the RIGHT of `:=`; on the left the target is being written.
         if (position.textOffset <= assign.startOffset) return null
 

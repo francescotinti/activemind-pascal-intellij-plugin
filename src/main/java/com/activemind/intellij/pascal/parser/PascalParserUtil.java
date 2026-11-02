@@ -29,6 +29,43 @@ public class PascalParserUtil extends GeneratedParserUtilBase {
      * {@code toPascalKey()} (Locale.ROOT) and cannot misbehave under a Turkish locale. Pascal
      * identifiers are ASCII in this lexer, which makes the two definitions equivalent here.
      */
+    private static final java.util.Set<String> VARIABLE_DIRECTIVES =
+        java.util.Set.of("cvar", "export", "external", "public");
+
+    private static final java.util.Set<String> CALLING_CONVENTIONS = java.util.Set.of(
+        "cdecl", "cppdecl", "stdcall", "safecall", "register", "pascal", "mwpascal", "hardfloat", "softfloat",
+        "varargs", "winapi", "syscall", "oldfpccall", "ms_abi_default", "ms_abi_cdecl", "sysv_abi_default",
+        "sysv_abi_cdecl", "vectorcall", "interrupt", "nostackframe", "saveregisters", "local", "noreturn");
+
+    /**
+     * A variable directive word (`cvar`, `export`, `external`, `public`) at the start of a token run that is
+     * not itself a declaration: the next token is not `:` or `,`, so `public: Integer;` stays a variable.
+     */
+    public static boolean variableDirectiveWord(PsiBuilder builder, int level) {
+        return contextualWordIn(builder, VARIABLE_DIRECTIVES, /* requireSemicolonNext */ false);
+    }
+
+    /** A calling convention word followed by `;` — `cdecl;` after a procedural type declaration. */
+    public static boolean callingConventionWord(PsiBuilder builder, int level) {
+        return contextualWordIn(builder, CALLING_CONVENTIONS, /* requireSemicolonNext */ true);
+    }
+
+    private static boolean contextualWordIn(PsiBuilder builder, java.util.Set<String> words, boolean requireSemicolonNext) {
+        if (builder.getTokenType() != PascalTypes.IDENTIFIER) {
+            return false;
+        }
+        String text = builder.getTokenText();
+        if (text == null || !words.contains(text.toLowerCase(java.util.Locale.ROOT))) {
+            return false;
+        }
+        com.intellij.psi.tree.IElementType next = builder.lookAhead(1);
+        if (requireSemicolonNext ? next != PascalTypes.SEMI : (next == PascalTypes.COLON || next == PascalTypes.COMMA)) {
+            return false;
+        }
+        builder.advanceLexer();
+        return true;
+    }
+
     public static boolean contextualKeyword(PsiBuilder builder, int level, String keyword) {
         if (builder.getTokenType() != PascalTypes.IDENTIFIER) {
             return false;

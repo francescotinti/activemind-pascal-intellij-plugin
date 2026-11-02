@@ -20,6 +20,10 @@ object PascalTokenSets {
         com.activemind.intellij.pascal.lexer.PascalInactiveCode.TOKEN,
     )
 
+    /** `:=` and the C-style compound forms: what turns an expression statement into an assignment. */
+    val ASSIGNMENT_OPERATORS: TokenSet = TokenSet.create(
+        PascalTypes.ASSIGN, PascalTypes.PLUS_ASSIGN, PascalTypes.MINUS_ASSIGN, PascalTypes.STAR_ASSIGN, PascalTypes.SLASH_ASSIGN,
+    )
     val STRINGS: TokenSet = TokenSet.create(
         PascalTypes.STRING_LITERAL,
         PascalTypes.CHAR_CODE_LITERAL,
@@ -54,7 +58,8 @@ object PascalTokenSets {
     )
 
     val OPERATORS: TokenSet = TokenSet.create(
-        PascalTypes.ASSIGN, PascalTypes.PLUS, PascalTypes.MINUS, PascalTypes.STAR,
+        PascalTypes.ASSIGN, PascalTypes.PLUS_ASSIGN, PascalTypes.MINUS_ASSIGN, PascalTypes.STAR_ASSIGN,
+        PascalTypes.SLASH_ASSIGN, PascalTypes.PLUS, PascalTypes.MINUS, PascalTypes.STAR,
         PascalTypes.SLASH, PascalTypes.EQ, PascalTypes.NEQ, PascalTypes.LT,
         PascalTypes.GT, PascalTypes.LE, PascalTypes.GE, PascalTypes.AT,
         PascalTypes.CARET, PascalTypes.DOTDOT,

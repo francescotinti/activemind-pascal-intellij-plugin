@@ -89,6 +89,11 @@ Foundational lexer/parser decisions for all tranches are fixed in `docs/GRAMMAR-
 | `string[N]`, `AnsiString(CP)` (short string with length, codepage string) | ✅ | ✅ | ✅ | — | — | ✅ | done (1.32.0) — suffixes of `simpleType` |
 | global `property` at unit level | ✅ | ✅ | ✅ | ◐ | ◐ | ✅ | done (1.32.0) — `propertyDecl` is a `declaration` (`property cmdline: PChar read get_cmdline;` in `system.pp`) |
 | bracketed routine directives `[public, alias: '…'];` | ✅ | ✅ | ✅ | — | — | ✅ | done (1.32.0) — a `routineDirective` alternative |
+| juxtaposed string literals `'a'#13#10'b'` | ✅ | ✅ | ✅ | — | — | ✅ | done (1.36.0) — one `literal` of several tokens |
+| `absolute` clause; variable directives `cvar; public name '…';` | ✅ | ✅ | ✅ | — | — | ✅ | done (1.36.0) — `absoluteClause`/`variableDirective` nodes (public, so the variable keeps its name) |
+| compound assignments `+=` `-=` `*=` `/=` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | done (1.36.0) — new tokens; `PascalTokenSets.ASSIGNMENT_OPERATORS` is what formatter, data flow and expected type read |
+| calling convention after a procedural type or variable `TProc = procedure; cdecl;`, `Hook: procedure; cdecl;` | ✅ | ✅ | ✅ | — | — | ✅ | done (1.36.0) — `callingConvention` node: a known convention word followed by `;`, so no type name is ever taken for one |
+| assigned enumeration values with `:=` (`mBase := 200`) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | done (1.36.0) — alongside `=` |
 | hint directives on declarations (`deprecated 'msg'`, `platform`, `experimental`, `unimplemented`, `library`) | ✅ | ✅ | ✅ | — | — | ✅ | done (1.29.0) — on `const`, `type`, `var` and fields, stackable; a public `hintDirective` node, so the directive's word is never mistaken for the declared name. On routine headings they were already read as a `routineDirective`. Same release: `recordType` tolerates a stray `;` between members like `classBody`, so a broken field costs the field, not the record. Not yet interpreted: no "deprecated symbol" inspection |
 
 ## Dialect scope reminder (CLAUDE.md §3.1)

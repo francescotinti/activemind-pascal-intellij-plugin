@@ -111,8 +111,11 @@ class PascalStubDefinition : LanguageStubDefinition {
      * Version 14: the typeDecl stub records the type's kind (class, object, interface, record), so the stub
      * path can give a class without an ancestor clause the members of the implicit `TObject` without loading
      * its file — and a grammar change (`string[N]`, codepage strings, global properties, `[directives]`).
+     *
+     * Version 15 is a grammar change: juxtaposed string literals, `absolute` and variable directives, the
+     * C-style compound assignments, a calling convention after a procedural type, and the `uses` recovery.
      */
-    override val stubVersion: Int get() = 14
+    override val stubVersion: Int get() = 15
 
     override val builder: StubBuilder get() = PascalStubBuilder()
 }

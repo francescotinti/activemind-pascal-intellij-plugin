@@ -60,6 +60,7 @@
 
     // --- operators and punctuation ---------------------------------------------
     ASSIGN=':='        PLUS='+'             MINUS='-'            STAR='*'
+    PLUS_ASSIGN='+='   MINUS_ASSIGN='-='    STAR_ASSIGN='*='     SLASH_ASSIGN='/='
     SLASH='/'          EQ='='               NEQ='<>'             LT='<'
     GT='>'             LE='<='              GE='>='              AT='@'
     CARET='^'          DOTDOT='..'          DOT='.'              COMMA=','
@@ -151,7 +152,10 @@ finalizationSection ::= FINALIZATION statementList? { pin=1 }
 
 usesClause ::= USES usesItem (',' usesItem)* ';' { pin=1 recoverWhile=usesRecover }
 usesItem ::= qualifiedName (IN STRING_LITERAL)?
-private usesRecover ::= !(';' | INTERFACE | IMPLEMENTATION | declarationStart | BEGIN | END)
+// INITIALIZATION and FINALIZATION belong here: Grammar-Kit runs the recovery after the clause whether it
+// succeeded or not, and an `implementation uses …;` followed directly by `initialization` (`classes.pp`) had its
+// initialization section eaten as debris of the uses clause.
+private usesRecover ::= !(';' | INTERFACE | IMPLEMENTATION | INITIALIZATION | FINALIZATION | declarationStart | BEGIN | END)
 
 // ============================================================================
 // Declarations
@@ -195,11 +199,24 @@ private visibilityWord ::= <<contextualKeyword "private">> | <<contextualKeyword
 // The body is a rule of its own so that a missing `=` ends the declaration at the name: `TFoo` still being
 // typed is one broken typeDecl, and `TBar = Integer;` on the next line is the next one — not TFoo's type.
 typeDecl ::= GENERIC? IDENTIFIER typeParamList? typeDeclBody { pin=2 recoverWhile=memberRecover }
-private typeDeclBody ::= '=' typeRef hintDirective* ';' { pin=1 }
+// `TCallback = procedure(Buf: PChar); cdecl;` — a calling convention written after the declaration's own `;`
+// (every C binding, `gdbint.pp`). Only a known convention word followed by `;` is taken, so the next type
+// declaration can never be mistaken for one.
+private typeDeclBody ::= '=' typeRef hintDirective* ';' callingConvention? { pin=1 }
+// A node of its own (not private): its IDENTIFIER must not become a direct child of the declaration.
+callingConvention ::= <<callingConventionWord>> ';'
 
 varSection ::= VAR varDecl* { pin=1 }
 threadVarSection ::= THREADVAR varDecl* { pin=1 }
-varDecl ::= identifierList ':' typeRef ('=' expr)? hintDirective* ';' { pin=2 recoverWhile=memberRecover }
+// `Word0: LongWord absolute Key;` overlays a variable on another; `cvar; public name '_X';` after the `;` are the
+// variable directives the RTL puts on its exported globals (`sysutils.pp`, `objpas.pp`). `absolute` is contextual.
+varDecl ::= identifierList ':' typeRef (absoluteClause | '=' expr)? hintDirective* ';' callingConvention? variableDirective*
+          { pin=2 recoverWhile=memberRecover }
+// Both PUBLIC, for the reason hintDirective is: a private rule leaves `absolute`/`cvar` as direct IDENTIFIER
+// children of the declaration, and `nameIdentifierOf` would call the variable `absolute`.
+absoluteClause ::= <<contextualKeyword "absolute">> expr
+variableDirective ::= <<variableDirectiveWord>> directiveArgument* ';'
+
 
 // Hint directives — `deprecated ['message']`, `platform`, `experimental`, `unimplemented`, `library` — may
 // close any constant, type, variable or field declaration, and several may stack: `platform deprecated;`.
@@ -326,7 +343,8 @@ arrayType ::= PACKED? ARRAY ('[' arrayIndex (',' arrayIndex)* ']')? OF (typeRef 
 private arrayIndex ::= expr ('..' expr)?
 setType ::= PACKED? SET OF typeRef { pin=2 }
 enumType ::= '(' enumMember (',' enumMember)* ')'
-enumMember ::= IDENTIFIER ('=' expr)?
+// `mBase := 200` — FPC accepts `:=` as well as `=` for an assigned enumeration value (`cupsdyn.pp`).
+enumMember ::= IDENTIFIER (('=' | ':=') expr)?
 subrangeType ::= expr '..' expr
 routineType ::= (PROCEDURE | FUNCTION) parameterList? (':' typeRef)? (OF OBJECT)?
 
@@ -493,7 +511,10 @@ private asmElement ::= !END <<consumeAnyToken>>
 // `1: WriteLn(...)` / `Done: ...` — a statement may be preceded by a label.
 labelledStatement ::= (IDENTIFIER | INTEGER_LITERAL) ':' statement?
 
-assignmentOrCall ::= expr (':=' expr)?
+// `A += 1`, `A -= 1`, `A *= 2`, `R /= 2`: the C-style operators (`{$COPERATORS}`, on by default in objfpc).
+assignmentOrCall ::= expr (assignmentOperator expr)?
+private assignmentOperator ::= ':=' | '+=' | '-=' | '*=' | '/='
+
 
 // ============================================================================
 // Expressions (precedence climbing — no direct left recursion)
@@ -553,7 +574,9 @@ private specializeExprFpc ::= SPECIALIZE qualifiedName typeArguments? { pin=1 }
 private specializeExprDelphi ::= <<typeArgumentListAheadInExpr>> qualifiedName typeArguments
 referenceExpr ::= IDENTIFIER
 
-literal ::= INTEGER_LITERAL | REAL_LITERAL | STRING_LITERAL | CHAR_CODE_LITERAL | NIL
+// Adjacent string and character-code literals are one string constant — `'Hello'#13#10'World'`, `#27'['` —
+// as the compiler reads them; the corpus has hundreds of these (`strtxt.inc`, `keyboard.pp`).
+literal ::= INTEGER_LITERAL | REAL_LITERAL | (STRING_LITERAL | CHAR_CODE_LITERAL)+ | NIL
           | STRING
 
 // ============================================================================

@@ -130,7 +130,7 @@ object PascalDataFlow {
         // is evaluated. `X[i] := …` also reads X to find the slot, so a partial write is read-then-write.
         val assignment = head.parent as? PascalAssignmentOrCall
         if (assignment != null && assignment.exprList.size == 2 && assignment.exprList[0] === head &&
-            assignment.node.findChildByType(PascalTypes.ASSIGN) != null
+            assignment.node.findChildByType(com.activemind.intellij.pascal.psi.PascalTokenSets.ASSIGNMENT_OPERATORS) != null
         ) {
             val write = Occurrence(identifier, Access.WRITE, assignment.textRange.endOffset)
             return if (head === reference) listOf(write) else listOf(Occurrence(identifier, Access.READ, at), write)

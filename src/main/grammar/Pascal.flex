@@ -149,6 +149,12 @@ LINE_COMMENT_TXT = "//" [^\r\n]*
   {IDENT}               { return keywordOrIdentifier(); }
 
   ":="                  { return ASSIGN; }
+  // C-style compound assignments, on by default in objfpc/delphi mode (`{$COPERATORS}`): before the one-char
+  // operators, or `+=` would lex as PLUS EQ.
+  "+="                  { return PLUS_ASSIGN; }
+  "-="                  { return MINUS_ASSIGN; }
+  "*="                  { return STAR_ASSIGN; }
+  "/="                  { return SLASH_ASSIGN; }
   "<>"                  { return NEQ; }
   "<="                  { return LE; }
   ">="                  { return GE; }

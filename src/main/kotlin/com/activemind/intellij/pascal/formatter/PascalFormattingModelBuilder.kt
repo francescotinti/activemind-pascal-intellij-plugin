@@ -47,7 +47,7 @@ class PascalFormattingModelBuilder : FormattingModelBuilder {
             .after(PascalTypes.COMMA).spaceIf(common.SPACE_AFTER_COMMA)
             .before(PascalTypes.COLON).spaceIf(common.SPACE_BEFORE_COLON)
             .after(PascalTypes.COLON).spaceIf(common.SPACE_AFTER_COLON)
-            .around(PascalTypes.ASSIGN).spaceIf(common.SPACE_AROUND_ASSIGNMENT_OPERATORS)
+            .around(com.activemind.intellij.pascal.psi.PascalTokenSets.ASSIGNMENT_OPERATORS).spaceIf(common.SPACE_AROUND_ASSIGNMENT_OPERATORS)
             .around(PascalTypes.EQ).spaceIf(common.SPACE_AROUND_EQUALITY_OPERATORS)
             .around(PascalTypes.NEQ).spaceIf(common.SPACE_AROUND_EQUALITY_OPERATORS)
             // Generic brackets FIRST: `SpacingBuilder` is first-match-wins, and in a type-parameter

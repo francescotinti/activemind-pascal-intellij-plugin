@@ -7,14 +7,15 @@ What a 2.0 would need, why, and what it would cost. Written 2026-07-28; last rev
 state was reached and what remains unproven. This file is the only forward-looking document, and it is
 opinionated on purpose: a list of everything possible would help nobody choose.
 
-## Where 1.35.0 stands
+## Where 1.36.0 stands
 
-- 1068 tests green; Plugin Verifier reports `Compatible` against both `262.8665.337` (the compile target)
+- 1074 tests green; Plugin Verifier reports `Compatible` against both `262.8665.337` (the compile target)
   and `262.11879.100` (2026.2.4), with no deprecated, experimental or internal API.
-- Corpus: **52.8 % of Free Pascal's own 7 595 source files parse with zero error elements** (4 012 files),
-  at **9.73 error elements per 1000 lines** (29 743 elements) over 3.06 M lines, zero exceptions, zero files
-  abandoned. Measured at 1.32.0 (`PASCAL_CORPUS_DIR=/usr/share/fpcsrc`); the per-release trail is in
-  `docs/HISTORY.md`. The clean share is the metric; the density counts how much of the rest is looked at.
+- Corpus: **62.4 % of Free Pascal's own 7 595 source files parse with zero error elements** (4 742 files),
+  at **6.17 error elements per 1000 lines** (18 878 elements) over 3.06 M lines, zero exceptions, zero files
+  abandoned. Measured at 1.36.0 (`PASCAL_CORPUS_DIR=/usr/share/fpcsrc`); 1.32.0 was 52.8 % and 9.73. What is
+  left at the top of the worst-50 is out of scope by specification: inline assembler (`jidctasm.pas`),
+  Objective-Pascal bindings (`cocoaint`), the Amiga/MorphOS RTL, half-translated C headers (`httpd13`).
 - Editing, navigation, completion (including the standard library), refactoring, inspections, FPC build
   and run, and read-only Lazarus import all work. There is no debugger.
 
@@ -109,7 +110,7 @@ includer→define index); `PascalIncludeIndex` still records an `{$I}` in a dead
 follow it); and the inspections that reason about absence still stand down on any file with a directive —
 relaxing that guard is the visible payoff, and a release of its own.
 
-**The parser's long tail.** 52.8 % clean is honest but not a 2.0 number. Much of the remainder is out of
+**The parser's long tail.** 62.4 % clean is honest but not a 2.0 number. Much of the remainder is out of
 scope by specification — Objective-C bridge bindings, Amiga/MorphOS platform code, generated ARM register
 maps — but not all of it. Target above 70 % by attacking the generic clusters and leaving the exotic ones
 documented. The method that works, shown by 1.29.0: find a cluster with a face — hint directives on record
@@ -125,17 +126,14 @@ code — structure view, rename and inspections inside a `{$ELSE}` — for clean
 Three more faces, all generic, all cheap, exposed by the 1.29.0 corpus run and verified as pre-existing on
 the previous grammar with one-line fixtures — in this order:
 
-1. **string-literal juxtaposition**: `'a'#13#10'b'` and even `#13#10` are two tokens the expression grammar
-   does not join (one error element per `#NN` after the first). Ubiquitous in real code; `keyboard.pp` alone
-   has 298 rows of it;
-2. ~~**`string[N]`**~~ — done in 1.32.0, with the codepage string `AnsiString(CP)`;
-3. ~~**variant records**~~ — done in 1.30.0, together with `class of`, `type T`, interface GUIDs and nested
-   `type`/`const` sections, the five forms the `SysUtils` and `Classes` headers open with.
-4. **a calling convention after a procedural type**: `TProc = procedure(Buf: PChar); cdecl;` — the directive
-   follows the declaration's `;` (`gdbint.pp`, every C binding). One optional tail on `typeDecl`;
-5. **the `absolute` clause** (`var K: array[0..3] of Byte absolute AKey;`) and **C-style assignment operators**
-   (`a += 1`, `b -= 3`, `{$COPERATORS ON}`, the default in `{$mode objfpc}`): `generics.hashes.pas` is 324 error
-   elements of these two alone, counted since 1.30.0 lets its class bodies close.
+1. ~~**string-literal juxtaposition**~~ — 1.36.0;
+2. ~~**`string[N]`**~~ — 1.32.0, with the codepage string `AnsiString(CP)`;
+3. ~~**variant records**~~ — 1.30.0, with `class of`, `type T`, interface GUIDs and nested sections;
+4. ~~**a calling convention after a procedural type**~~, ~~**the `absolute` clause**~~ and ~~**the C-style
+   assignment operators**~~ — 1.36.0, together with the `uses`-before-`initialization` recovery.
+
+The next faces are in the corpus report again (`build/reports/corpus/summary.txt`, "worst 50"), not in this
+file: read it before choosing.
 
 Each is a grammar release of its own (`stubVersion`, fingerprint, parser tests compiled with fpc first).
 
@@ -148,10 +146,8 @@ method on them had no declaration to go to. Recovery could not absorb it; the pa
 evaluator proves dead, and with `array of const` and `class property` both headers parse to their end:
 `Exception`, `TStringList`, `TFileStream` and their methods resolve from the real RTL (opt-in test).
 
-Known since 1.31.0 and not yet done: a unit whose `implementation` holds a `uses` clause and no declaration
-before `initialization` (`rtl/unix/classes.pp`) reports two spurious errors at `initialization` — harmless for
-the indices, wrong for the editor; and `D: TFPList.TDirection` (a nested type as a qualified type name) does not
-resolve.
+Known since 1.31.0: `D: TFPList.TDirection` (a nested type as a qualified type name) does not resolve; the
+`implementation uses …; initialization` error was closed in 1.36.0.
 
 **Four mapped resolution gaps**, all small and well bounded, from `docs/GRAMMAR-COVERAGE.md` (the fourth
 since 1.30.0: a nested type used as a qualified type name, `D: TFPList.TDirection`, goes through the type-name
