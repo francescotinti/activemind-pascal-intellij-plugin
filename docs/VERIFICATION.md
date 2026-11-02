@@ -94,6 +94,42 @@ valid properties. The actual legacy ones are `targetOutputDir` (lexer) and `targ
   The platform's `CompletionAutoPopupHandler` schedules on `Character.isLetterOrDigit` and `_` only — a dot is
   the language's job. `LookupElementDocumentationTargetProvider` is `@ApiStatus.Experimental` at class level
   (plus `@OverrideOnly`): not used, so builtins get no documentation card inside the popup.
+- **XDebugger and execution API (1.37.0, `javap -v -p` on `262.8665.337`; all in
+  `intellij.platform.debugger.jar`, part of `com.intellij.modules.platform` — no new `<depends>`).** One
+  method of reading changed with this release: a search for the `ApiStatus` annotations alone **misses the
+  `Deprecated: true` attribute** that javap prints for `@Deprecated` (Java's, not JetBrains'). Read both.
+  Found that way: `XDebuggerManager.startSession(ExecutionEnvironment, XDebugProcessStarter)` and every
+  `startSessionAndShowTab` overload are deprecated; the current path is
+  `newSessionBuilder(starter).environment(env).startSession()` → `XSessionStartedResult.getRunContentDescriptor()`
+  (both interfaces `@NonExtendable` at class level: called, never implemented). Also deprecated and avoided:
+  `XDebugProcess.startStepOver/Into/Out()`, `resume()`, `runToPosition(pos)` without an `XSuspendContext`;
+  `XDebugSession.getRunContentDescriptor()`; `XDebuggerEditorsProvider.createDocument(Project, String, …)`;
+  `XCompositeNode.tooManyChildren(int)`; `GenericProgramRunner.doExecute(Project, …)` (`ScheduledForRemoval`);
+  `PtyCommandLine.withUnixOpenTtyToPreserveOutputAfterTermination`. Internal or Experimental, not touched:
+  on `XDebugProcess` `getDropFrameHandler`, `getAlternativeSourceHandler`, `dependsOnPlugin`,
+  `getMixedModeDebugProcessExtension`, `getCurrentStateMessageFlow`, `getSessionEventsProvider`,
+  `computeRunningExecutionStacks`, `getProcessDescriptor`; on `XLineBreakpointType` `supportsInterLinePlacement`,
+  `getDisplayTextDefaultWithPathAndLine`, `isCreationOfDefaultBreakpointVariantAllowed`; `XSuspendContext.
+  getCoroutineScope`; on `XExecutionStack` `getTopFrameAsync`, `setIcon`, `getIconFlow`; on `XStackFrame`
+  `isDocumentEvaluator` and the `Flow` `customizePresentation()`; on `XValue` `getModifierAsync`, `isReady`,
+  `getXValueDescriptorAsync`; on `XDebuggerEditorsProvider` `getSupportedLanguages`, `isEvaluateExpressionFieldEnabled`;
+  on `PtyCommandLine` `startProcessWithPty`, `getPreparedEnvironment`, `getDefaultPtyOptions`. Clean and used:
+  `XDebugProcessStarter.start`, `XDebugSession.{positionReached, breakpointReached, stop, reportError,
+  reportMessage, setBreakpointVerified, setBreakpointInvalid, updateBreakpointPresentation}`,
+  `XLineBreakpointType(id, title)` with `canPutAt`/`createBreakpointProperties`/`getEditorsProvider(breakpoint, project)` — the no-argument `getEditorsProvider()` is **scheduled for removal**, and only the verifier caught the override (the javap pass had not read that member's attribute: the lesson applied twice in one release),
+  `XBreakpointHandler(Class)`, `XBreakpointType.EXTENSION_POINT_NAME`, `XDebuggerUtil.{createPosition,
+  createExpression, findBreakpointType}`, `XExecutionStack(name, icon)`, `XStackFrame.{getSourcePosition,
+  computeChildren, customizePresentation(ColoredTextContainer), getEqualityObject, getEvaluator}`,
+  `XNamedValue`, `XValueNode.setPresentation(icon, XValuePresentation, boolean)`, the three
+  `X*ValuePresentation`s, `XValueChildrenList`, `XDebuggerEvaluator.evaluate(String, cb, pos)`,
+  `GenericProgramRunner.doExecute(RunProfileState, ExecutionEnvironment)`, `ProgramRunner.getRunner`,
+  `DefaultDebugExecutor.EXECUTOR_ID`, `KillableProcessHandler`, `NopProcessHandler`, `PtyCommandLine(List)`
+  with `withConsoleMode`. The platform guards a second `startNotify()` (`ExecutionManagerImpl` checks
+  `isStartNotified` first), so the pty holder may be started by the plugin and attached by the platform.
+  Extension points, read from the descriptors: `programRunner` (`intellij.platform.ide.impl.jar!
+  META-INF/LangExtensionPoints.xml`) and `com.intellij.xdebugger.breakpointType`
+  (`intellij.platform.debugger.jar!intellij.platform.debugger.content.xml`). `verifyPlugin`: `Compatible`,
+  no deprecated/experimental/internal usage line.
 - Kotlin UI DSL **v2** (`com.intellij.ui.dsl.builder`) is current; v1 (`com.intellij.ui.layout.*`)
   is an **error since 2025.1** and **fully removed in 2026.3**. Never touch `com.intellij.ui.layout`.
 - `<depends>com.intellij.modules.platform</depends>` remains the correct minimal dependency.

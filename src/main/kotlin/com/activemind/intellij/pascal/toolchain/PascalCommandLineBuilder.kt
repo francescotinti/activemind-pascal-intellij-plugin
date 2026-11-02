@@ -26,6 +26,8 @@ class PascalBuildRequest(
     var targetCpu: String = "",
     val environment: MutableMap<String, String> = mutableMapOf(),
     var inheritParentEnvironment: Boolean = true,
+    /** A build meant for the debugger: DWARF 3, no optimisation ([PascalCommandLineBuilder.DEBUG_FLAGS]). */
+    var debugInfo: Boolean = false,
 ) {
     companion object {
         /**
@@ -77,6 +79,14 @@ class PascalBuildRequest(
  */
 object PascalCommandLineBuilder {
 
+    /**
+     * What a debug build adds (1.37.0): `-g` for debug information, `-gw3` for DWARF 3 — the format GDB
+     * reads in Pascal mode, with `ANSISTRING` and the record and class layouts intact — and `-O-`, so
+     * that no local is optimised away while the user is looking for it. Measured with GDB 18.1 on fpc
+     * 3.2.3 (`docs/HISTORY.md`, 1.37.0).
+     */
+    val DEBUG_FLAGS: List<String> = listOf("-g", "-gw3", "-O-")
+
     fun argumentsFor(request: PascalBuildRequest): List<String> = buildList {
         add(request.mode.flag)
 
@@ -94,6 +104,10 @@ object PascalCommandLineBuilder {
         // Last before the source, so a user can deliberately override any flag above — which is the
         // only reason a free-text field is worth having.
         addAll(splitExtraArguments(request.extraArguments))
+
+        // After the extra arguments on purpose: fpc keeps the last of two conflicting flags, and a
+        // project built with `-O2` must still debug with every local visible.
+        if (request.debugInfo) addAll(DEBUG_FLAGS)
 
         add(request.mainSource.toString())
     }

@@ -3872,3 +3872,102 @@ view è cambiato.
 file, il salto più grande di una singola release), **18 878 error element, 6,17 per 1000 righe** (erano 29 743 e
 9,73). In coda restano file fuori ambito per specifica: `jidctasm.pas` (assembler inline, 1 090), i binding
 Objective-Pascal di `cocoaint`, l'RTL Amiga/MorphOS, gli header C di `httpd13`. Pavimento a 0,61.
+
+## 1.37.0 — Il debugger, prima fetta: GDB/MI su Linux (ADR-0003)
+
+### Perché adesso, e perché così
+
+L'owner ha scelto il debugger dalla roadmap con una motivazione precisa: *vedere l'esecuzione passo per passo e
+capire dove ci sono errori che non sono bug* — programmi che compilano e girano ma fanno la cosa sbagliata. Non
+i crash: breakpoint, step e lettura dei valori, prima di tutto. Tre decisioni prese con lui il 2026-11-02:
+fetta minima prima (i criteri di accettazione di §19.6 più la console del programma) e poi fette settimanali;
+numerazione 1.37.0, 1.38.0, … con la 2.0.0 quando §19.3 è completo; *step into* solo nel codice del progetto,
+come Lazarus di default.
+
+### Prima del codice: tre sessioni scriptate con gdb vero
+
+Il metodo della skill: riprodurre prima di ragionare. Un `demo.pas` compilato con `fpc -g -gw3 -O-` e
+tre script MI su GDB 18.1 (scratchpad, non versionati) hanno detto tutto ciò che il piano poi assume:
+
+- GDB legge il DWARF 3 di fpc in modalità Pascal: `*stopped` con `frame={func,file,fullname,line}`, `$main` per
+  il programma, i metodi con argomento `this`; `-break-insert -f` su una riga senza codice **sposta** il
+  breakpoint e lo dice in `bkpt.line` (30 → 37); `exit-code` è in **ottale** (`Halt(10)` → `"012"`).
+- I locali con `--simple-values`: `LONGINT`, `DOUBLE`, `BOOLEAN`, `ANSISTRING` stampata come
+  `0x491088 'Rex\000'` (indirizzo, testo, terminatore), `SHORTSTRING` come `'short'`, array dinamici
+  `{10, 20, 30}`, record `{X = 3, Y = 4}`, oggetti come puntatori con il tipo (`TANIMAL`); e i nomi inventati
+  dal compilatore: `$highVALUES`, `$result`, l'alias maiuscolo con il nome della funzione (`SUM` accanto a
+  `RESULT`). Le espressioni sono case-insensitive; proprietà (`List.Count`) e intrinseci (`Length`) non esistono.
+- Lo step da codice utente finisce nei helper della RTL (`fpc_pushexceptaddr`, `fpc_setjmp`,
+  `fpc_dynarray_high`) con `fullname` `/builddir/...` inesistente su disco; con `skip -rfu ^fpc_` lo step da
+  `WriteLn(Dog.Describe, …)` entra in `Describe`.
+- **La console.** Con gdb su pipe lo stdout del programma è bufferizzato a blocchi e il suo stdin è il canale
+  MI: le righe `tick …` non arrivavano mai. Con una pty creata da noi e `-inferior-tty-set /dev/pts/N` prima di
+  `-exec-run`: righe in diretta, e `ReadLn` legge ciò che si scrive sul master (`Name? ` → `Hi Francesco`).
+  Nessun orfano dopo `-gdb-exit` con `confirm off`.
+- Disciplina MI: un comando alla volta; mentre il programma gira passano solo `-exec-interrupt`, `-break-*`,
+  `-gdb-exit`; `--frame` richiede `--thread`.
+
+### L'API, e la trappola dell'attributo
+
+Tutto ciò che serve sta in `intellij.platform.debugger.jar`, parte di `com.intellij.modules.platform`: nessun
+nuovo `<depends>`. La verifica con `javap` sui membri usati ha dato pulite le classi e ha elencato i membri
+`Internal`/`Experimental` da non toccare (`docs/VERIFICATION.md` §4). Ma il primo passaggio ha dato pulito
+`XDebuggerManager.startSession(env, starter)`, che è **deprecato**: `@Deprecated` di Java è un attributo
+(`Deprecated: true`), non un'annotazione `ApiStatus`, e il grep cercava solo quelle. L'ha trovato l'agente di
+pianificazione rileggendo la classe; il percorso corrente è `newSessionBuilder(starter).environment(env)
+.startSession()`. E la lezione si è ripetuta nello stesso giorno: il verifier ha segnalato l'override di
+`XBreakpointType.getEditorsProvider()` senza argomenti come *scheduled for removal* — l'overload giusto è
+`getEditorsProvider(breakpoint, project)`. Regola 5 di `CLAUDE.md` e Recipe 7 della skill ora dicono di leggere
+anche l'attributo.
+
+### Cosa è stato costruito
+
+- `run/PascalProgramBuild`: il passo di build estratto da `PascalCommandLineState` e condiviso con il
+  debugger; `PascalBuildRequest.debugInfo` aggiunge `-g -gw3 -O-` **dopo** gli extra arguments (in fpc vince
+  l'ultimo flag: un progetto con `-O2` deve comunque mostrare ogni locale).
+- `debugger/mi`: `MiValue` (const, tuple, list), `MiRecord`, `MiParser` a discesa ricorsiva, mai un'eccezione.
+  Una sottigliezza: dopo l'unescape il testo di una AnsiString contiene ancora `\000` letterale (GDB lo stampa e MI
+  lo escapa); lo toglie il cleaner, non il parser.
+- `debugger/gdb`: `GdbClient` (un thread "Pascal GDB", coda FIFO, un comando in volo, token, `^error` →
+  `GdbException`, `exit()` con `-gdb-exit` e `destroyProcess` di riserva dopo 3 s), `GdbStartup` (la lista
+  ordinata di avvio, usata dal launcher e dal test di integrazione), i modelli (`GdbStopEvent` con `exit-code`
+  in ottale, `GdbBreakpoint` con `pending` e `locations`), `PascalGdbValues` (pulizia e filtro),
+  `PascalStepPolicy` (file assente su disco o fuori dai root → `-exec-finish`, al più 8 volte),
+  `PascalInferiorTty` (holder `/bin/sh -c 'tty; exec sleep 2147483647'` sotto `PtyCommandLine`; la piattaforma
+  controlla `isStartNotified` prima di `startNotify`, verificato nel bytecode di `ExecutionManagerImpl`),
+  `GdbExecutable` (impostazione, poi PATH).
+- `debugger/` (layer E): `PascalDebugRunner` (solo Debug su `PascalRunConfiguration`; non esegue lo stato, che
+  farebbe partire il programma), `PascalDebugLauncher` (pty, gdb, i 12 comandi di avvio, sotto modal progress su
+  IO, con un relay per gli eventi prima che il processo esista), `PascalDebugProcess` (un comando per azione,
+  un contesto per stop, finish-out dopo uno step fuori progetto, uscita del programma in console e
+  `session.stop()`), `PascalBreakpointHandler` (`-break-insert -f`, retry per basename se `pending`, tooltip
+  "Set at line N" se spostato), `PascalExecutionStack`/`PascalStackFrame` (`--thread`/`--frame`, nessuna
+  selezione in gdb), `PascalValue` (stringa/numero/testo con tipo), `PascalDebugEvaluator`,
+  `PascalDebuggerEditorsProvider`, `PascalLineBreakpointType`. Campo *GDB executable* nella pagina Free Pascal.
+
+### Test
+
+Rossi prima, poi verdi: `PascalCommandLineBuilderTest` e `PascalProgramBuildTest` (i flag dopo `-O2`, nessuna
+attesa su EDT), `MiParserTest` (17 forme registrate), `GdbModelsTest`, `PascalGdbValuesTest`,
+`PascalStepPolicyTest`, `GdbClientTest` contro `FakeGdb` (un `ProcessHandler` che rigioca trascrizioni:
+prompt, ordine, token, errore, `*stopped`, morte di gdb, chunk spezzati), `PascalInferiorTtyTest` (fallisce se
+`/dev/ptmx` esiste e la pty no), `PascalLineBreakpointTypeTest` e `PascalDebugRunnerTest` (ottenuti dalla
+piattaforma, non costruiti), `PascalDebuggerEditorsProviderTest`, `GdbExecutableTest`. Opt-in,
+`PascalGdbIntegrationTest` con gdb e fpc veri: breakpoint colpito alla riga chiesta, step che entra in `Sum`
+e non nella RTL, `$highVALUES` presente e filtrato, finish a `$main`, `greeting` → `Hello`, `Halt(10)` → 10,
+`-exec-interrupt` → `SIGINT`, nessun processo del programma dopo `exit()`. Due trappole note ripagate nel
+giro: `NoSuchMethodError` da compilazione incrementale (`compileTestKotlin --rerun`, §28.14) e un fixture
+`program halt;` che scontra con la procedura `Halt`.
+
+Cosa non copre nessun test light, e resta al `runIde` dell'owner: le icone nel gutter e il tooltip della
+riga spostata; Debug dalla toolbar che compila con i flag e si ferma; step dai pulsanti; click sui frame;
+l'albero Variables (stringa, numero, record, oggetto con tipo); Pause in un loop; toggle dei breakpoint
+mentre gira; console con `WriteLn` in diretta e `ReadLn` che riceve (eco una volta sola: altrimenti
+`withConsoleMode`); uscita del programma con la riga di exit code e il tab che finisce; Stop mentre gira
+senza `demo` in `pgrep`; gdb assente → balloon con il nome dell'impostazione; Run to Cursor → avviso.
+
+### Gate
+
+1146 test, 0 failures (RTL reale 7/7; integrazione gdb 3/3 con `GDB_EXECUTABLE`); `verifyPlugin`
+`Compatible` su `262.8665.337` e `262.11879.100`, senza righe di API deprecate dopo la correzione di
+`getEditorsProvider`. Corpus non eseguito: grammatica invariata.

@@ -2,7 +2,7 @@
 
 ## Active Mind Object Pascal — plugin linguistico nativo per IntelliJ IDEA
 
-**Stato:** 1.36.0 · milestone 0–10 consegnate · nessun debugger · 1074 test verdi  
+**Stato:** 1.37.0 · milestone 0–10 consegnate · debugger Linux/GDB, prima fetta (milestone 12 in corso) · 1146 test verdi  
 **Target di compilazione:** IntelliJ IDEA 2026.2.0.1, build `262.8665.337`, `since-build 262`  
 **Verificato su:** `262.8665.337` **e** `262.11879.100` (2026.2.4, la build in uso) — entrambe
 `Compatible`  
@@ -79,7 +79,9 @@ prezzo di non invalidare 150 commenti.
    `@Experimental`, `@ScheduledForRemoval` o `@Deprecated(forRemoval = true)`; si verifica con `javap -v -p`
    (JDK del toolchain Gradle, jar della piattaforma nella cache Gradle: percorsi in `.claude.local.md`) leggendo
    le `RuntimeInvisibleAnnotations` **del membro usato** — un `@Internal` nel constant pool può appartenere a un
-   altro membro, tipicamente `EP_NAME`;
+   altro membro, tipicamente `EP_NAME` — **e l'attributo `Deprecated: true`** del membro, che una ricerca delle
+   sole annotazioni `ApiStatus` non vede (`XDebuggerManager.startSession` era deprecato e il primo grep lo
+   aveva dato pulito, 1.37.0);
 6. non aggirare il Plugin Verifier con suppressioni generiche;
 7. non cambiare versioni di Gradle, Kotlin, IntelliJ Platform Gradle Plugin, Grammar-Kit o IDEA
    senza una decisione esplicita (§2.2);
@@ -379,6 +381,7 @@ activemind-pascal-intellij-plugin/
 │   │   │   ├── resolve/ types/ stubs/ index/ directives/   # layer B — simboli e tipi
 │   │   │   ├── project/                                    # layer C — project model
 │   │   │   ├── toolchain/ run/                             # layer D — FPC
+│   │   │   ├── debugger/ (mi/, gdb/ = layer D; radice = E)  # GDB/MI, dalla 1.37.0 (ADR-0003)
 │   │   │   ├── editor/ completion/ navigation/ documentation/
 │   │   │   ├── refactoring/ inspections/ formatter/        # layer E — funzioni IDE
 │   │   │   ├── generate/ hierarchy/                        # layer E — scrive codice, legge gerarchie

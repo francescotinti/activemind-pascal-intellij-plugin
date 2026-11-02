@@ -207,7 +207,10 @@ Order, never skipped:
 
 `javap -v -p -cp "<platform jars>" <class>` (paths in `.claude.local.md`): read the annotations of the
 **member you use** and the class-level block after the body; a `@Internal` in the constant pool may
-belong to `EP_NAME` only. Forbidden: `@Internal`, `@Experimental`, `@ScheduledForRemoval`, `impl`
+belong to `EP_NAME` only. Read the member's **`Deprecated: true` attribute too** — Java's `@Deprecated`
+is an attribute, not an `ApiStatus` annotation, and a grep for `ApiStatus` alone called
+`XDebuggerManager.startSession` clean when it was deprecated (1.37.0). `InnerClasses` entries naming
+`ApiStatus$Internal` after the closing brace are references, not class-level annotations. Forbidden: `@Internal`, `@Experimental`, `@ScheduledForRemoval`, `impl`
 packages, `@NonExtendable` implementations (even in tests), copies from old plugins. Read EP names from
 the jar's `*ExtensionPoints.xml` — an unknown EP is a fatal descriptor error. Look at how the platform's
 own implementation uses a base class before choosing it (`JavaUmlProvider`, `UmlCategorySwitcher`).
@@ -247,8 +250,10 @@ depend on the answer first.
 ## Where things live
 
 `parser/` + `src/main/grammar` (layer A) · `resolve/ types/ stubs/ index/ directives/` (B) · `project/
-toolchain/ run/` (C/D) · `completion/ navigation/ documentation/ refactoring/ inspections/ formatter/
-generate/ hierarchy/ diagram/` (E). Details: `docs/ARCHITECTURE.md`; pipeline: `docs/RESOLUTION.md`;
+toolchain/ run/ debugger/mi debugger/gdb` (C/D) · `completion/ navigation/ documentation/ refactoring/
+inspections/ formatter/ generate/ hierarchy/ diagram/ debugger/` (E). The debugger's engine is platform-free
+and tested on a stock JVM against `FakeGdb` and the real gdb (`GDB_EXECUTABLE`); the XDebugger adapters
+are thin and what they decide lives below them (ADR-0003). Details: `docs/ARCHITECTURE.md`; pipeline: `docs/RESOLUTION.md`;
 grammar decisions: `docs/GRAMMAR-DESIGN.md`; coverage: `docs/GRAMMAR-COVERAGE.md`; fixtures and harness
 mechanics: `docs/TESTING.md`; symptoms: `docs/TROUBLESHOOTING.md` §28.x; API status:
 `docs/VERIFICATION.md`; extension points: `docs/PLUGIN-XML.md`; what is not planned and what is still

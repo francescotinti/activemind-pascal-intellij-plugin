@@ -91,9 +91,18 @@
             files. A <i>Lazarus (lazbuild)</i> run configuration builds with <code>lazbuild</code>.
         </p>
 
+        <h3>Debugging</h3>
+        <p>
+            On Linux, with GDB: the Debug button on the <i>Free Pascal</i> configuration builds with debug
+            information and stops on your breakpoints. Step over, into and out of your own code, read the
+            call stack and the variables of every frame, type into the program's console. The first slice of
+            the debugger; records, classes and arrays expand into their fields in the next.
+        </p>
+
         <h3>Not yet</h3>
         <p>
-            No debugger. Delphi's own toolchain and the visual form designers are out of scope.
+            Debugging on macOS and Windows, conditional breakpoints, Run to Cursor. Delphi's own toolchain
+            and the visual form designers are out of scope.
         </p>
     ]]></description>
 
@@ -225,6 +234,16 @@
 
         <runConfigurationProducer
             implementation="com.activemind.intellij.pascal.run.PascalRunConfigurationProducer"/>
+
+        <!-- The debugger (1.37.0, ADR-0003): the Debug executor on the Free Pascal configuration, and the
+             line breakpoints it stops on. Both extension points belong to the platform itself:
+             `programRunner` is declared in LangExtensionPoints.xml, `xdebugger.breakpointType` in
+             intellij.platform.debugger — no new <depends>. -->
+        <programRunner
+            implementation="com.activemind.intellij.pascal.debugger.PascalDebugRunner"/>
+
+        <xdebugger.breakpointType
+            implementation="com.activemind.intellij.pascal.debugger.PascalLineBreakpointType"/>
 
         <configurationType
             implementation="com.activemind.intellij.pascal.lazarus.LazbuildRunConfigurationType"/>

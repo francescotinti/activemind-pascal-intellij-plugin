@@ -18,7 +18,9 @@ Installare:
 3. Plugin DevKit dall'IDE Marketplace;
 4. opzionalmente Grammar-Kit nell'IDE per editing `.bnf/.flex`;
 5. FPC 3.2.3 per test toolchain (3.2.2 accettabile: è la minima supportata);
-6. Lazarus 4.8 per milestone Lazarus.
+6. Lazarus 4.8 per milestone Lazarus;
+7. GDB (18.1 in sviluppo; qualunque gdb con MI 3 e supporto Pascal) per il debugger e per il test di
+   integrazione opt-in (`GDB_EXECUTABLE`), dalla 1.37.0.
 
 Verifica terminale:
 

@@ -376,3 +376,31 @@ chooser della unit, poi processor — e ritorna `true`, così `MoveHandler` non 
 destinazione per noi; `doMove` serve il percorso da Project View con un file come destinazione. Il processor
 è un `BaseRefactoringProcessor` proprio, come Change Signature (A. — nessun EP: `getChangeSignatureHandler`
 del `lang.refactoringSupport`).
+
+## A.13 Il debugger (1.37.0)
+
+```xml
+<programRunner
+    implementation="com.activemind.intellij.pascal.debugger.PascalDebugRunner"/>
+
+<xdebugger.breakpointType
+    implementation="com.activemind.intellij.pascal.debugger.PascalLineBreakpointType"/>
+```
+
+EP `com.intellij.programRunner` (interfaccia `com.intellij.execution.runners.ProgramRunner`, dichiarato in
+`META-INF/LangExtensionPoints.xml` di `intellij.platform.ide.impl.jar`): `PascalDebugRunner` estende
+`GenericProgramRunner` e risponde solo a `DefaultDebugExecutor.EXECUTOR_ID` su una `PascalRunConfiguration`;
+Run resta al runner di default della piattaforma. `doExecute(RunProfileState, ExecutionEnvironment)` — non
+l'overload a quattro argomenti, `ScheduledForRemoval` — compila, avvia gdb e apre la sessione con
+`XDebuggerManager.newSessionBuilder(starter).environment(env).startSession()`, perché
+`startSession(env, starter)` è deprecato (`docs/VERIFICATION.md` §4).
+
+EP `com.intellij.xdebugger.breakpointType` (classe base `com.intellij.xdebugger.breakpoints.XBreakpointType`,
+dichiarato in `intellij.platform.debugger.content.xml` dentro `intellij.platform.debugger.jar`, parte di
+`com.intellij.modules.platform`): `PascalLineBreakpointType` con id `pascal-line`; `canPutAt` accetta le
+righe non vuote e non commento dei file Pascal, il resto lo decide gdb. Nessun nuovo `<depends>`.
+
+Il test (`PascalDebugRunnerTest`, `PascalLineBreakpointTypeTest`) ottiene entrambi dalla piattaforma —
+`ProgramRunner.getRunner`, `XDebuggerUtil.findBreakpointType` — non per costruzione: una registrazione
+mancante è il difetto che un'istanza fatta a mano non vede.
+

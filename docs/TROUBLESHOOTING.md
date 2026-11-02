@@ -262,3 +262,45 @@ perché `test` è sempre già girato almeno una volta.
 
 **Cosa fare.** `./gradlew prepareTestSandbox corpusTest`, oppure un `test` qualunque prima. Osservato il
 2026-11-01 misurando il corpus sulla grammatica precedente in un worktree (HISTORY, 1.29.0).
+
+## 28.17 Debug: "GDB was not found"
+
+Il runner cerca prima il campo *GDB executable* in Settings | Tools | Free Pascal, poi `gdb` sul PATH
+dell'IDE (`PascalExecutables.findOnPath`, che legge l'ambiente della login shell come lo vede la piattaforma).
+Un campo che punta a un file non eseguibile vale come vuoto. Installare `gdb` oppure impostare il percorso;
+il commento sotto il campo dice quale gdb verrebbe usato con il campo vuoto.
+
+## 28.18 Debug: la sessione non parte, "GDB could not be started: …"
+
+Il messaggio porta la risposta `^error` di gdb al comando di avvio fallito, oppure "timeout" se gdb non ha
+stampato il prompt entro 15 secondi. Le cause viste: un `gdb` che non è gdb (un wrapper che chiede
+qualcosa), un eseguibile compilato senza `-g` perché *Build before run* è spento e il binario è vecchio
+(accendere la build, o ricompilare), un gdb senza `debuginfod` — quel comando è facoltativo e il suo
+errore viene ignorato, ma un gdb più vecchio di 10 può rifiutare `mi-async`. Riprodurre a mano:
+`gdb --interpreter=mi -nx -q ./programma`, poi i comandi di `GdbStartup.commands` uno per riga.
+
+## 28.19 Debug: il tooltip del breakpoint dice "Set at line N, the nearest line with code"
+
+Non è un errore: la riga scelta non ha codice (una dichiarazione, un `type`, una riga vuota prima del
+`begin`) e gdb ha spostato il breakpoint alla prima riga con codice. Il marker resta dove è stato messo
+nella 1.37.0; lo spostamento del marker è una fetta successiva. Un breakpoint "No code at this line" invece
+non ha trovato nulla nemmeno per nome di file: il file non è nel programma compilato (una unit non usata,
+un `.inc` mai incluso) o il binario è stato compilato senza `-g`.
+
+## 28.20 Debug: Step Into mostra un frame della RTL, o sembra fare Step Over
+
+Per decisione dell'owner lo step entra solo nel codice del progetto: un frame il cui file non esiste su
+disco o non sta sotto il progetto, la cartella del programma, le unit path o le include path viene
+abbandonato con `-exec-finish`, fino a otto volte. Se dopo otto finish si è ancora fuori (una catena di
+chiamate della RTL più profonda), il frame viene mostrato in grigio e senza sorgente. Una unit del
+progetto che sta *fuori* da tutte quelle cartelle viene trattata come RTL: aggiungere la sua cartella alle
+unit path è la correzione.
+
+## 28.21 Debug: l'output del programma arriva tutto alla fine, o `ReadLn` non riceve
+
+Compare l'avviso "No pseudo-terminal available": l'holder della pty (`/bin/sh -c 'tty; exec sleep …'` sotto
+`PtyCommandLine`) non è partito o non ha stampato un device. Senza pty il programma condivide le pipe di
+gdb: lo stdout è bufferizzato a blocchi e lo stdin è il canale MI. Controllare che `/dev/ptmx` esista e che
+`/bin/sh` e `tty` ci siano; in un container minimale è normale. L'eco doppia di ciò che si digita è invece
+`withConsoleMode`: segnalarlo, è un flag da invertire.
+

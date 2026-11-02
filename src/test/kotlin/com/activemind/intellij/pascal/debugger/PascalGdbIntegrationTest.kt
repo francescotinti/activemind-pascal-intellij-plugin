@@ -1,0 +1,230 @@
+package com.activemind.intellij.pascal.debugger
+
+import com.activemind.intellij.pascal.debugger.gdb.GdbBreakpoint
+import com.activemind.intellij.pascal.debugger.gdb.GdbClient
+import com.activemind.intellij.pascal.debugger.gdb.GdbFrame
+import com.activemind.intellij.pascal.debugger.gdb.GdbStartup
+import com.activemind.intellij.pascal.debugger.gdb.GdbStopEvent
+import com.activemind.intellij.pascal.debugger.gdb.GdbStopReason
+import com.activemind.intellij.pascal.debugger.gdb.GdbVariable
+import com.activemind.intellij.pascal.debugger.gdb.PascalGdbValues
+import com.activemind.intellij.pascal.debugger.mi.MiRecord
+import com.activemind.intellij.pascal.toolchain.PascalBuildRequest
+import com.activemind.intellij.pascal.toolchain.PascalCommandLineBuilder
+import com.intellij.execution.process.OSProcessHandler
+import com.intellij.execution.util.ExecUtil
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import org.junit.Test
+import java.nio.file.Files
+import java.nio.file.Path
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
+
+/**
+ * The debugger's engine against a real gdb and a real fpc (1.37.0; SPEC §19.6).
+ *
+ * **Opt-in**, like the fpc tests: skipped without both variables.
+ *
+ * ```
+ * FPC_EXECUTABLE=/usr/bin/fpc GDB_EXECUTABLE=/usr/bin/gdb ./gradlew fpcIntegrationTest
+ * ```
+ *
+ * Drives [GdbClient] with the launcher's own startup list, not the UI: a breakpoint is hit where it was
+ * set, a step lands in the user's routine and not in the RTL, the locals are the ones the source names,
+ * an AnsiString reads as text, the exit code comes back in decimal, an interrupt stops a running loop, and
+ * nothing survives `exit()`. Plain JUnit on a stock JVM: the GDB process is an `OSProcessHandler`, and the
+ * program shares GDB's pipes (the pty belongs to the platform half, covered by `PascalInferiorTtyTest`).
+ */
+class PascalGdbIntegrationTest {
+
+    private val compiler: Path? = System.getenv("FPC_EXECUTABLE")?.trim()?.takeIf { it.isNotEmpty() }?.let(Path::of)
+    private val gdb: Path? = System.getenv("GDB_EXECUTABLE")?.trim()?.takeIf { it.isNotEmpty() }?.let(Path::of)
+    private val sessions = mutableListOf<Session>()
+    private lateinit var directory: Path
+
+    private fun requireToolchain(): Pair<Path, Path> {
+        assumeTrue("set FPC_EXECUTABLE and GDB_EXECUTABLE to run the gdb integration tests", compiler != null && gdb != null)
+        directory = Files.createTempDirectory("pascal-gdb-it")
+        return compiler!! to gdb!!
+    }
+
+    @After
+    fun tearDown() {
+        sessions.forEach { runCatching { it.client.exit().get(15, TimeUnit.SECONDS) } }
+        if (::directory.isInitialized) directory.toFile().deleteRecursively()
+    }
+
+    private fun compile(fpc: Path, name: String, source: String): Path {
+        val main = directory.resolve(name)
+        Files.writeString(main, source)
+        val request = PascalBuildRequest(compiler = fpc, mainSource = main).apply {
+            workingDirectory = directory
+            debugInfo = true
+        }
+        val output = ExecUtil.execAndGetOutput(PascalCommandLineBuilder.commandLineFor(request), 120_000)
+        assertEquals("fpc failed:\n${output.stdout}${output.stderr}", 0, output.exitCode)
+        return PascalCommandLineBuilder.expectedExecutable(request)
+    }
+
+    /** One gdb on one executable, with the stops queued for the test to take in order. */
+    private inner class Session(gdbPath: Path, val executable: Path) : GdbClient.Listener {
+        val stops = LinkedBlockingQueue<GdbStopEvent>()
+        val output = CopyOnWriteArrayList<String>()
+        val handler = OSProcessHandler(GdbClient.commandLine(gdbPath, directory))
+        val client = GdbClient(handler, this)
+
+        init {
+            sessions.add(this)
+            client.start()
+            client.ready.get(15, TimeUnit.SECONDS)
+            GdbStartup.configure(client, GdbStartup.commands(executable, directory, "", ttyDevice = null))
+        }
+
+        fun send(command: String): MiRecord.Result = client.send(command).get(15, TimeUnit.SECONDS)
+        fun nextStop(): GdbStopEvent = stops.poll(20, TimeUnit.SECONDS) ?: error("no stop within 20 s")
+
+        override fun onStopped(event: GdbStopEvent) { stops.add(event) }
+        override fun onRunning() = Unit
+        override fun onInferiorExited(exitCode: Int?) = Unit
+        override fun onGdbExited() = Unit
+        override fun onInferiorOutput(text: String) { output.add(text) }
+        override fun onConsoleStream(text: String) = Unit
+        override fun onLogStream(text: String) = Unit
+    }
+
+    private val demo = """
+        program demo;
+        {${'$'}mode objfpc}{${'$'}H+}
+        uses SysUtils;
+        type
+          TPoint = record X, Y: Integer; end;
+          TAnimal = class
+            Name: string;
+            Legs: Integer;
+            function Describe: string;
+          end;
+        function TAnimal.Describe: string;
+        begin
+          Result := Name + ' has ' + IntToStr(Legs) + ' legs';
+        end;
+        function Sum(const Values: array of Integer): Integer;
+        var I: Integer;
+        begin
+          Result := 0;
+          for I := Low(Values) to High(Values) do
+            Result := Result + Values[I];
+        end;
+        var
+          P: TPoint;
+          Numbers: array of Integer;
+          Total: Integer;
+          Greeting: string;
+          Dog: TAnimal;
+        begin
+          P.X := 3; P.Y := 4;
+          SetLength(Numbers, 3);
+          Numbers[0] := 10; Numbers[1] := 20; Numbers[2] := 30;
+          Greeting := 'Hello';
+          Dog := TAnimal.Create; Dog.Name := 'Rex'; Dog.Legs := 4;
+          Total := Sum(Numbers);
+          WriteLn(Dog.Describe, ' total=', Total);
+          Dog.Free;
+        end.
+    """.trimIndent()
+
+    private val sumCallLine = demo.lines().indexOfFirst { it.contains("Total := Sum(Numbers)") } + 1
+    private val resultZeroLine = demo.lines().indexOfFirst { it.trim() == "Result := 0;" } + 1
+
+    @Test
+    fun breakStepIntoUserCodeReadLocalsFinishAndRunToTheEnd() {
+        val (fpc, gdbPath) = requireToolchain()
+        val session = Session(gdbPath, compile(fpc, "demo.pas", demo))
+
+        val inserted = session.send("-break-insert -f " + GdbClient.quote("${session.executable.parent.resolve("demo.pas")}:$sumCallLine"))
+        val breakpoint = GdbBreakpoint.from(inserted.results.tuple("bkpt")!!)!!
+        assertFalse(breakpoint.pending)
+        assertEquals(sumCallLine, breakpoint.line)
+
+        session.send("-exec-run")
+        val hit = session.nextStop()
+        assertEquals(GdbStopReason.BreakpointHit(breakpoint.number), hit.reason)
+        assertEquals(sumCallLine, hit.frame?.line)
+
+        val stack = session.send("-stack-list-frames --thread 1").results.list("stack")!!.tuples().map(GdbFrame::from)
+        assertEquals("\$main", stack.first().function)
+
+        // Step into: with the skips in place the first stop is inside Sum, in the user's file.
+        session.send("-exec-step")
+        val inSum = session.nextStop()
+        assertTrue(inSum.reason.isStepStop)
+        assertEquals("Sum", inSum.frame?.function?.let { f -> if (f.equals("Sum", ignoreCase = true)) "Sum" else f })
+        assertEquals(session.executable.parent.resolve("demo.pas").toString(), inSum.frame?.fullName)
+        assertEquals(resultZeroLine, inSum.frame?.line)
+
+        val raw = GdbVariable.listFrom(session.send("-stack-list-variables --thread 1 --frame 0 --simple-values"))
+        assertTrue("the compiler's open-array bound is in the raw list: $raw", raw.any { it.name == "\$highVALUES" })
+        val visible = PascalGdbValues.visibleVariables(raw, inSum.frame?.function).map { PascalGdbValues.displayName(it.name) }
+        assertEquals(listOf("Values", "Result", "I"), visible)
+        assertTrue(raw.first { it.name == "Values" }.isArgument)
+
+        session.send("-exec-finish")
+        val back = session.nextStop()
+        assertEquals(GdbStopReason.FunctionFinished, back.reason)
+        assertEquals("\$main", back.frame?.function)
+
+        val greeting = session.send("-data-evaluate-expression --thread 1 --frame 0 greeting").results.string("value")!!
+        assertEquals("Hello", PascalGdbValues.cleanString(greeting))
+        val point = session.send("-data-evaluate-expression --thread 1 --frame 0 P").results.string("value")
+        assertEquals("{X = 3, Y = 4}", point)
+
+        session.send("-exec-continue")
+        assertEquals(GdbStopReason.Exited(0), session.nextStop().reason)
+        waitUntil("the program's output reaches the listener") { session.output.any { it.contains("Rex has 4 legs total=60") } }
+    }
+
+    @Test
+    fun theExitCodeComesBackInDecimal() {
+        val (fpc, gdbPath) = requireToolchain()
+        val session = Session(gdbPath, compile(fpc, "exitten.pas", "program exitten;\nbegin\n  Halt(10);\nend.\n"))
+        session.send("-exec-run")
+        assertEquals(GdbStopReason.Exited(10), session.nextStop().reason)
+    }
+
+    @Test
+    fun aRunningLoopCanBeInterruptedAndNothingSurvivesExit() {
+        val (fpc, gdbPath) = requireToolchain()
+        val executable = compile(
+            fpc, "loop.pas",
+            "program loop;\nuses SysUtils;\nbegin\n  while True do Sleep(50);\nend.\n",
+        )
+        val session = Session(gdbPath, executable)
+        session.send("-exec-run")
+        waitUntil("the program is running") { session.client.isRunning }
+        Thread.sleep(300)
+
+        session.send("-exec-interrupt")
+        val stop = session.nextStop()
+        assertTrue("expected SIGINT, got ${stop.reason}", stop.reason is GdbStopReason.SignalReceived)
+        assertEquals("SIGINT", (stop.reason as GdbStopReason.SignalReceived).name)
+
+        session.client.exit().get(15, TimeUnit.SECONDS)
+        waitUntil("no process of the debugged program survives") {
+            ProcessHandle.allProcesses().noneMatch { it.info().command().orElse("") == executable.toString() }
+        }
+        assertNotNull(session.handler.exitCode)
+    }
+
+    private fun waitUntil(what: String, condition: () -> Boolean) {
+        val deadline = System.currentTimeMillis() + 10_000
+        while (!condition()) {
+            if (System.currentTimeMillis() > deadline) throw AssertionError("timed out waiting until $what")
+            Thread.sleep(50)
+        }
+    }
+}

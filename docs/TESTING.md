@@ -64,6 +64,16 @@ The lesson generalises: before writing "cannot be tested", try to construct the 
 untestable surface here turned out to be only the drawing itself, and `./gradlew runIde` is where that
 closes.
 
+The debugger (1.37.0) applies the same split. An `XDebugSession` cannot be opened in a light test: it
+needs the Debug tool window and the run content manager. So everything that decides lives below it —
+the MI parser, the stop reasons, the value cleaning, the step policy, the client's state machine — in
+`debugger/mi` and `debugger/gdb`, which import no `com.intellij.xdebugger` class and run on a stock JVM;
+the client is tested against `FakeGdb`, a `ProcessHandler` that replays recorded MI transcripts, and
+against the real gdb in the opt-in `PascalGdbIntegrationTest`. The adapters are tested where the
+platform exposes them (`ProgramRunner.getRunner`, `XDebuggerUtil.findBreakpointType`, `canPutAt`, the
+editors provider). What stays manual, and is listed per release in `docs/HISTORY.md`: the gutter, the
+Frames and Variables views, the console's input, Stop from the toolbar.
+
 ### Dead branches have no PSI in fixtures
 
 Since 1.31.0 (ADR-0002) a `{$IFDEF X}` branch the configuration proves dead — `WINDOWS` on a Linux host, a
@@ -116,6 +126,20 @@ Gated behind an env var so normal CI does not require FPC:
 ```bash
 FPC_EXECUTABLE=/usr/bin/fpc ./gradlew fpcIntegrationTest
 ```
+
+The same task runs the debugger's engine against the real gdb (1.37.0) when a second variable is set —
+the gdb tests need fpc anyway and have the same stock-JVM constraint, so one task is one thing to remember:
+
+```bash
+FPC_EXECUTABLE=/usr/bin/fpc GDB_EXECUTABLE=/usr/bin/gdb ./gradlew fpcIntegrationTest
+```
+
+`PascalGdbIntegrationTest` compiles three fixtures with `-g -gw3 -O-`, drives `GdbClient` through the
+launcher's own startup list and asserts: the breakpoint hits where it was set; a step from `Sum(Numbers)`
+lands in `Sum`'s first line and not in the RTL; `$highVALUES` is in the raw locals and gone from the
+visible ones; `-exec-finish` returns to `$main`; an AnsiString reads as text; `Halt(10)` comes back as 10
+(gdb prints it in octal); `-exec-interrupt` stops a loop with `SIGINT`; after `exit()` no process of the
+program survives (`ProcessHandle.allProcesses()`).
 
 The FPC output parser under test must key on the real FPC severities — **Fatal, Error, Warning,
 Note, Hint** — and the `file(line,col) Severity: text` format (`docs/VERIFICATION.md` §5).
@@ -319,6 +343,12 @@ Controllo completo locale:
   verifyPluginStructure \
   verifyPlugin \
   buildPlugin
+```
+
+Debugger contro gdb e fpc veri (opt-in, 1.37.0):
+
+```bash
+FPC_EXECUTABLE=/usr/bin/fpc GDB_EXECUTABLE=/usr/bin/gdb ./gradlew fpcIntegrationTest
 ```
 
 Parsing su corpus reale (opt-in, scarica sorgenti esterni):

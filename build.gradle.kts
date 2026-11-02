@@ -156,21 +156,24 @@ tasks {
         // The fpc integration tests opt IN through this variable, so the ordinary suite never depends on
         // a compiler being installed (CLAUDE.md §22.4).
         System.getenv("FPC_EXECUTABLE")?.let { environment("FPC_EXECUTABLE", it) }
+        System.getenv("GDB_EXECUTABLE")?.let { environment("GDB_EXECUTABLE", it) }
     }
 }
 
 /**
- * Differential tests against a real Free Pascal compiler (CLAUDE.md §22.4).
+ * Differential tests against a real Free Pascal compiler, and the debugger's engine against a real gdb
+ * (CLAUDE.md §22.4; 1.37.0).
  *
  * Named by the specification, and separate from `test` on purpose: `test` must stay runnable with no
- * toolchain present. Without FPC_EXECUTABLE the tests it runs skip themselves, so the task is safe to
- * invoke unconditionally.
+ * toolchain present. Without FPC_EXECUTABLE (and, for the gdb tests, GDB_EXECUTABLE) the tests it runs
+ * skip themselves, so the task is safe to invoke unconditionally. One task for both because the gdb tests
+ * need fpc anyway and have the same stock-JVM requirement.
  *
- *     FPC_EXECUTABLE="$(command -v fpc)" ./gradlew fpcIntegrationTest
+ *     FPC_EXECUTABLE="$(command -v fpc)" GDB_EXECUTABLE="$(command -v gdb)" ./gradlew fpcIntegrationTest
  */
 tasks.register<Test>("fpcIntegrationTest") {
     group = "verification"
-    description = "Runs the Free Pascal differential tests (requires FPC_EXECUTABLE)."
+    description = "Runs the Free Pascal and GDB integration tests (require FPC_EXECUTABLE, GDB_EXECUTABLE)."
 
     // The CLASSPATH is taken from `test`, because the IntelliJ Platform plugin puts the platform jars and
     // the Kotlin stdlib there (this project does not bundle its own, §2.2) — building one from
@@ -191,9 +194,13 @@ tasks.register<Test>("fpcIntegrationTest") {
         sourceSets.test.get().output
     dependsOn(tasks.named("testClasses"))
     useJUnit()
-    filter { includeTestsMatching("*PascalFpcIntegrationTest*") }
+    filter {
+        includeTestsMatching("*PascalFpcIntegrationTest*")
+        includeTestsMatching("*PascalGdbIntegrationTest*")
+    }
 
     System.getenv("FPC_EXECUTABLE")?.let { environment("FPC_EXECUTABLE", it) }
+    System.getenv("GDB_EXECUTABLE")?.let { environment("GDB_EXECUTABLE", it) }
 
     // Always re-run: the result depends on which compiler is installed, which Gradle cannot see.
     outputs.upToDateWhen { false }

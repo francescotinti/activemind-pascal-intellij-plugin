@@ -24,8 +24,8 @@ and **no feature may scan the project** — anything cross-file goes through an 
 | **A — Syntax** | `src/main/grammar/` (`Pascal.flex`, `Pascal.bnf`), `parser/`, `src/main/java/…/parser/PascalParserUtil.java`, `lexer/`, `psi/`, `psi/impl/` | tokens, grammar, error recovery, PSI |
 | **B — Symbols & types** | `resolve/`, `types/`, `stubs/`, `index/`, `directives/` | scopes, visibility, inference, cross-file symbols, conditional compilation |
 | **C — Project model** | `project/`, and the settings half of `toolchain/` | defines, paths, main source |
-| **D — Toolchain** | `toolchain/`, `run/` | finding fpc, building command lines, compiling, running, diagnostics |
-| **E — IDE features** | `editor/`, `completion/`, `navigation/`, `documentation/`, `refactoring/`, `inspections/`, `formatter/`, `generate/`, `hierarchy/`, `diagram/` | everything the user touches |
+| **D — Toolchain** | `toolchain/`, `run/`, `debugger/mi/`, `debugger/gdb/` | finding fpc and gdb, building command lines, compiling, running, diagnostics; the GDB/MI protocol and client |
+| **E — IDE features** | `editor/`, `completion/`, `navigation/`, `documentation/`, `refactoring/`, `inspections/`, `formatter/`, `generate/`, `hierarchy/`, `diagram/`, `debugger/` (root) | everything the user touches — the XDebugger adapters included |
 
 Shared: `lang/` (language, file type, icons), `util/` (`PascalKeys.kt`), `PascalBundle.kt`.
 
@@ -127,6 +127,27 @@ Every flag and every probe was verified by compiling with it. That habit belongs
 not just to the history: the compiler is the authority (§35), and the differential suite
 (`fpcIntegrationTest`, opt-in) keeps it that way.
 
+`run/PascalProgramBuild` is the one build step Run and Debug share (1.37.0): save, compile under a modal
+progress, locate the executable; the only difference between the two is `PascalBuildRequest.debugInfo`,
+which appends `-g -gw3 -O-` *after* the user's extra arguments because fpc keeps the last of two flags.
+
+### The debugger (1.37.0, ADR-0003)
+
+Three packages, two layers. `debugger/mi` is the GDB/MI protocol: a value model (`MiValue`: const, tuple,
+list) and a hand-written recursive-descent parser for one output line (`MiParser`), platform-free.
+`debugger/gdb` is the client and what it knows about fpc programs: `GdbClient` owns one thread ("Pascal
+GDB") that holds the command queue — one command in flight, numbered tokens to match answers,
+`*stopped`/`*running` delivered to a listener — over any `ProcessHandler` (a `KillableProcessHandler` on the
+real gdb, a `FakeGdb` in tests); `GdbStartup` is the ordered list of what gdb is told before `-exec-run`,
+shared with the integration test; `PascalGdbValues` turns `0x491088 'Rex\000'` into `Rex` and hides the
+compiler's `$highVALUES`; `PascalStepPolicy` decides that a stop in a file that is not a project file on
+disk is stepped out of; `PascalInferiorTty` gives the program a pseudo-terminal of its own through a
+holder process under `PtyCommandLine`, so output is live and `ReadLn` works. The root `debugger/` package
+is layer E: `PascalDebugRunner` (the Debug executor, builds then starts gdb under a modal progress),
+`PascalDebugProcess` (one MI command per user action, one suspend context per stop), the breakpoint type
+and handler, the frames, the values, the evaluator. Nothing in `mi` or `gdb` imports `com.intellij.xdebugger`
+or PSI, which is what makes them testable on a stock JVM.
+
 ## Layer E — IDE features
 
 Standard platform extension points, 35 of them, registered in `META-INF/plugin.xml` and grouped there by
@@ -192,11 +213,16 @@ and is always available, which is the reason the two are separate packages rathe
 
 ## Threading
 
-External processes never run on the EDT. Probing and compiling both go through
-`ExecUtil.execAndGetOutput` with an explicit timeout; `OSProcessHandler.waitFor()` is called nowhere,
-which since the 2026.1 cycle logs an error off its allowed threads — avoiding the API entirely means a
-later refactoring cannot reintroduce the violation. The compile itself runs inside `startProcess`, which
-the platform already calls off the EDT, and the toolchain probe asserts it is not on the EDT.
+External processes are never *waited for* on the EDT. The toolchain probe goes through
+`ExecUtil.execAndGetOutput` with an explicit timeout and refuses to run on the EDT. The platform calls
+`startProcess` and a runner's `doExecute` **on** the EDT, under the write-intent lock, so the compile
+(`run/PascalProgramBuild`) and the start of gdb (`debugger/PascalDebugLauncher`) wait under
+`runWithModalProgressBlocking` on the IO dispatcher, each with a `check(!isDispatchThread)` the tests
+enforce: since the 2026.1 cycle `OSProcessHandler.waitFor()` logs an error off its allowed threads, and
+that logged error is what `PascalCommandLineStateTest` and `PascalProgramBuildTest` would fail on.
+GDB's own I/O lives on the client's dedicated thread; the `XDebugSession` callbacks it makes are
+thread-safe by the platform's contract, and `stop()` asks and returns without waiting. (This paragraph
+once said the compile ran off the EDT because the platform called it there; it does not — corrected 1.37.0.)
 
 Caching goes through `CachedValuesManager` keyed on a `PsiFile` with
 `PsiModificationTracker.MODIFICATION_COUNT`. No service holds PSI; no `VirtualFile` is cached without
@@ -265,7 +291,7 @@ Object Pascal Plugin
 Tool esterni
 ├── fpc
 ├── lazbuild
-└── GDB/LLDB, soltanto nella fase debugger
+└── GDB (debugger, dalla 1.37.0 — ADR-0003; LLDB per macOS in una fetta successiva)
 ```
 
 ## 4.2 Layer obbligatori
@@ -321,7 +347,8 @@ Responsabilità:
 - diagnostica;
 - esecuzione;
 - cancellazione del processo;
-- output console.
+- output console;
+- debug: il protocollo GDB/MI e il client (`debugger/mi`, `debugger/gdb`, dalla 1.37.0).
 
 ### Layer E — IDE Features
 

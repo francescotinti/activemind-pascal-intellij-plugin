@@ -32,6 +32,9 @@ class PascalToolchainState {
 
     /** Empty means "find it": see [PascalLibrarySources.detect]. Stored so a user can override it. */
     var fpcSourceDirectory: String = ""
+
+    /** Empty means "the gdb on PATH" (`GdbExecutable.resolve`). Stored so a user can point at another build. */
+    var gdbExecutablePath: String = ""
     var mode: String = PascalMode.OBJFPC.name
     var mainSourcePath: String = ""
     var outputUnitDirectory: String = ""
@@ -78,6 +81,10 @@ class PascalToolchainSettings : PersistentStateComponent<PascalToolchainState> {
     var fpcSourceDirectory: String
         get() = state.fpcSourceDirectory
         set(value) { state.fpcSourceDirectory = value.trim() }
+
+    var gdbExecutablePath: String
+        get() = state.gdbExecutablePath
+        set(value) { state.gdbExecutablePath = value.trim() }
 
     companion object {
         fun getInstance(project: Project): PascalToolchainSettings = project.service()

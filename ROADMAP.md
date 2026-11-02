@@ -1,15 +1,18 @@
 # Roadmap
 
-What a 2.0 would need, why, and what it would cost. Written 2026-07-28; last revised 2026-11-01 (1.28.1), with
-1.25.0 shipped.
+What a 2.0 would need, why, and what it would cost. Written 2026-07-28; last revised 2026-11-02, with
+1.37.0 shipped.
 
 `CHANGELOG.md` records what a user would notice in each release; `docs/HISTORY.md` records how the current
 state was reached and what remains unproven. This file is the only forward-looking document, and it is
 opinionated on purpose: a list of everything possible would help nobody choose.
 
-## Where 1.36.0 stands
+## Where 1.37.0 stands
 
-- 1074 tests green; Plugin Verifier reports `Compatible` against both `262.8665.337` (the compile target)
+- **The debugger exists** (1.37.0, ADR-0003): Linux x86_64 with GDB/MI — breakpoints, continue/pause/stop,
+  step over/into/out (into stays in the project's code), call stack, locals and arguments with strings as
+  text, the program's console with input. What it does not do yet is listed under "The debugger" below.
+- 1146 tests green; Plugin Verifier reports `Compatible` against both `262.8665.337` (the compile target)
   and `262.11879.100` (2026.2.4), with no deprecated, experimental or internal API.
 - Corpus: **62.4 % of Free Pascal's own 7 595 source files parse with zero error elements** (4 742 files),
   at **6.17 error elements per 1000 lines** (18 878 elements) over 3.06 M lines, zero exceptions, zero files
@@ -75,24 +78,34 @@ Since 1.10.3, in ten releases over two days of work (2026-07-28 and 2026-10-31/1
 The parser and the debugger are where they were; layer B gained the configuration dependency it was
 always meant to have.
 
-## The headline of a 2.0: the debugger
+## The debugger — in progress since 1.37.0; the 2.0.0 is when it is complete
 
-It is the one thing that separates *an editor that can compile* from *an IDE*. Today you can write,
-navigate, complete and run; you cannot stop on a line and look inside a variable. Milestone 12 of
-`CLAUDE.md` was deliberately left last because its preconditions — build, run, source mapping, toolchain
-configuration — are all satisfied now.
+It is the one thing that separates *an editor that can compile* from *an IDE*. Decided with the owner on
+2026-11-02: minimal first slice, then weekly slices, **1.37.0, 1.38.0, … and 2.0.0 when §19.3 of the
+specification is complete** (through watches, the evaluator and the pretty printers); and *step into* stays
+in the project's code — the RTL is skipped, as Lazarus does by default.
 
-Realistic scope for 2.0: **Linux x86_64 with GDB**, against DWARF produced by `fpc -g`. Breakpoints by
-file and line, continue, step over / into / out, call stack, locals, watches.
+**1.37.0 (done, ADR-0003):** Linux x86_64 with GDB/MI, a client of our own (`debugger/mi`, `debugger/gdb`);
+`-g -gw3 -O-` appended to the build; line breakpoints with GDB's relocation reported; continue, pause, stop;
+step over/into/out with the RTL stepped out of (`skip -rfu ^fpc_` plus a finish-out policy for frames whose
+file is not a project file on disk); call stack; locals and arguments (`$`-synthesised names hidden,
+`this`→`Self`); AnsiStrings as text; the program on a pseudo-terminal of its own (live output, `ReadLn`);
+no orphan process on Stop. Measured on GDB 18.1 and fpc 3.2.3 (`docs/HISTORY.md`).
 
-The risks are known and are not in the plumbing:
+**Next slices, in order:**
 
-- FPC's mangled names, which decide whether a frame is readable at all;
-- pretty printers for the types that are not scalars — `AnsiString`, dynamic arrays, records, objects —
-  without which the user reads pointers instead of values;
-- macOS/LLDB and Windows, which should follow in a minor release rather than hold this one up.
+1. **Structured values** — records, classes, arrays expanded into their fields through `-var-create` /
+   `-var-list-children` (GDB already dereferences an object to `TOBJECT`, `Name`, `Legs`); the Evaluate
+   dialog and watches on them; names in the source's casing from the PSI.
+2. **Breakpoint relocation of the marker** itself, conditions and hit counts (`-break-condition`), log
+   breakpoints; **Run to Cursor** (`-exec-until`).
+3. **Exceptions**: stop on `fpc_raiseexception` with the exception's class and message; then threads.
+4. The expression editor as a code fragment with completion against the frame's scope.
+5. macOS with LLDB, Windows with Lazarus' GDB — after Linux is solid.
 
-This is the largest item here. On its own it justifies the major version.
+What remains a risk, now measured rather than feared: properties and intrinsics are not in the DWARF
+(`List.Count`, `Length(S)` cannot be evaluated, ever, without a helper); a user `.gdbinit` is ignored
+(`-nx`), so a user who relies on one needs a setting for it.
 
 ## The correctness debt to settle in the same cycle
 
@@ -254,7 +267,7 @@ a line is not.
 
 ## Suggested order
 
-1. Debugger — Linux/GDB, breakpoints through locals.
+1. ~~Debugger — Linux/GDB, breakpoints through locals~~ — 1.37.0; the slices above continue it, one per release.
 2. ~~Conditional compilation in the indices~~ — done in 1.26.0–1.28.0; what is left of it is listed above.
 3. ~~Optimize Imports, live templates, Code Style page~~ — done in 1.10.0.
 4. Everything else, in a 2.1.

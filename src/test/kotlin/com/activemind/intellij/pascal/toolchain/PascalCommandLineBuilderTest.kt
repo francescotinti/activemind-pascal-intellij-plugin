@@ -110,6 +110,28 @@ class PascalCommandLineBuilderTest {
         assertFalse("a blank define would become a bare -d", args.any { it == "-d" || it.isBlank() })
     }
 
+    /**
+     * A debug build carries DWARF 3 and no optimisation, whatever the user's extra arguments say
+     * (1.37.0). fpc keeps the LAST of two conflicting flags, so the debug flags come after the extra
+     * arguments: a project set up with `-O2` still debugs with every local visible.
+     */
+    @Test
+    fun debugInfoAddsTheDebugFlagsAfterTheExtraArguments() {
+        val args = build { extraArguments = "-O2"; debugInfo = true }
+
+        for (flag in listOf("-g", "-gw3", "-O-")) {
+            assertTrue("$flag must be present: $args", args.contains(flag))
+            assertTrue("$flag must come after the user's -O2: $args", args.indexOf(flag) > args.indexOf("-O2"))
+        }
+        assertEquals("/project/src/main.pas", args.last())
+    }
+
+    @Test
+    fun aPlainBuildCarriesNoDebugFlags() {
+        val args = build { extraArguments = "-O2" }
+        assertFalse(args.toString(), args.any { it == "-g" || it == "-gw3" || it == "-O-" })
+    }
+
     /** NB: not "contains fpc" — `-Mobjfpc` legitimately does. The compiler PATH must be absent. */
     @Test
     fun theCompilerPathIsNotPartOfTheArguments() {

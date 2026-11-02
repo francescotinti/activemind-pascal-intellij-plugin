@@ -77,6 +77,23 @@ class PascalToolchainConfigurableTest : BasePlatformTestCase() {
         assertEquals("applying the same values again announces nothing", unchanged, defines.tracker.modificationCount)
     }
 
+    /** The debugger reads this path (1.37.0); a page that shows it but does not save it would debug with the wrong gdb. */
+    fun testApplyWritesTheGdbPathAndResetReadsItBack() {
+        val settings = PascalToolchainSettings.getInstance(project)
+        val configurable = PascalToolchainConfigurable(project)
+        try {
+            configurable.gdbPath = "  /opt/gdb/bin/gdb "
+            configurable.apply()
+            assertEquals("/opt/gdb/bin/gdb", settings.gdbExecutablePath)
+
+            settings.gdbExecutablePath = "/usr/bin/gdb"
+            configurable.reset()
+            assertEquals("/usr/bin/gdb", configurable.gdbPath)
+        } finally {
+            settings.gdbExecutablePath = ""
+        }
+    }
+
     fun testResetReadsTheStateBack() {
         val state = PascalToolchainSettings.getInstance(project).state
         state.defines = mutableListOf("A", "B")

@@ -7,7 +7,7 @@ compilation; the plugin provides the interactive IDE experience around it.
 - **Target IDE:** IntelliJ IDEA 2026.2.0.1 (build 262.8665.337), `since-build` 262
 - **Pascal toolchain:** Free Pascal 3.2.3 (minimum supported: 3.2.2)
 - **License:** Artistic License 2.0 (see `LICENSE`)
-- **Status:** 1.12.0, distributed as a ZIP for installation from disk (not yet on the Marketplace).
+- **Status:** 1.37.0, distributed as a ZIP for installation from disk (not yet on the Marketplace).
   See `CHANGELOG.md` for what it does and what it does not.
 
 ## What it does
@@ -112,8 +112,14 @@ change before it changes, never removing what you configured by hand, and never 
 files. A *Lazarus (lazbuild)* run configuration builds the project with `lazbuild`, with clickable
 diagnostics.
 
-Not yet: a debugger, and the heavier refactorings. `ROADMAP.md` says what a 2.0 would need and what it
-would cost.
+**Debugging.** On Linux, with GDB: the *Debug* button on a *Free Pascal* configuration builds with debug
+information and stops on your breakpoints. Step over, into and out of your own code (the RTL is skipped),
+read the call stack and the variables of every frame, evaluate an expression, type into the program's
+console. Set the GDB executable in the same settings page, or leave it empty for the one on PATH.
+
+Not yet: fields of records, classes and arrays expanded in the Variables view, conditional breakpoints,
+Run to Cursor, debugging on macOS and Windows. `ROADMAP.md` says what the next slices are and what a 2.0
+would need.
 
 ## Installing
 

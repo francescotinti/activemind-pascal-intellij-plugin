@@ -7,6 +7,27 @@ All notable, user-visible changes to the Object Pascal plugin. Format based on
 Engineering detail — decisions, verified facts and things deliberately left out — lives in
 `docs/HISTORY.md`. This file records only what a user of the plugin would notice.
 
+## [1.37.0] — 2026-11-02
+
+### Added
+- **The debugger, first slice — Linux x86_64 with GDB.** The *Debug* button on a *Free Pascal* run configuration
+  builds with debug information (`-g -gw3 -O-`, after your own extra arguments so they do not undo it), starts
+  the program under GDB and stops on your breakpoints. Line breakpoints in Pascal files, added or removed
+  while the program runs too; a breakpoint on a line without code is reported on the line GDB chose. Continue,
+  pause, stop; step over, into and out — *into* stays in your own code and skips the RTL. The call stack with
+  a click to every frame; the variables and arguments of each frame, with strings shown as text and objects
+  with their type. The program's own console: output as it is written, and what you type reaches `ReadLn`.
+  Stop ends GDB and the program together; a program that exits by itself reports its exit code.
+- **GDB executable** in *Settings | Tools | Free Pascal*: empty means the `gdb` on PATH; the page says
+  which one it found.
+- Evaluate and watches work for what GDB's Pascal expression parser understands: variables, fields, indexing,
+  arithmetic, case-insensitively.
+
+### Known limits (next slices)
+- Records, classes and arrays are shown as GDB prints them (`{X = 3, Y = 4}`); their fields do not expand
+  yet. No conditional breakpoints, no Run to Cursor, no stop on exception. Properties (`List.Count`) and
+  intrinsics (`Length(S)`) cannot be evaluated: they are not in the debug information. Linux only.
+
 ## [1.36.0] — 2026-11-02
 
 ### Added

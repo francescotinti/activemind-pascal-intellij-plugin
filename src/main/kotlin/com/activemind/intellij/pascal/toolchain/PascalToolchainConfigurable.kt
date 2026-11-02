@@ -35,6 +35,7 @@ class PascalToolchainConfigurable(private val project: Project) :
 
     private var executablePath: String = settings.fpcExecutablePath
     private var sourceDirectory: String = settings.fpcSourceDirectory
+    internal var gdbPath: String = settings.gdbExecutablePath
     private var mode: PascalMode = settings.mode
     internal var defines: String = settings.state.defines.joinToString(" ")
     internal var targetOs: String = settings.state.targetOs
@@ -71,6 +72,12 @@ class PascalToolchainConfigurable(private val project: Project) :
                     .withTitle(PascalBundle.message("settings.toolchain.sources")),
             ).bindText(::sourceDirectory).align(AlignX.FILL)
         }.comment(sourcesComment())
+        row(PascalBundle.message("settings.toolchain.gdb")) {
+            textFieldWithBrowseButton(
+                FileChooserDescriptorFactory.createSingleFileNoJarsDescriptor()
+                    .withTitle(PascalBundle.message("settings.toolchain.gdb")),
+            ).bindText(::gdbPath).align(AlignX.FILL)
+        }.comment(gdbComment())
 
         // The target and the defines decide which RTL directories are indexed and which `{$IFDEF}` branches
         // are live — in the editor and, from 1.28.0, in the indices. An empty target means the host, shown
@@ -131,6 +138,17 @@ class PascalToolchainConfigurable(private val project: Project) :
         return PascalBundle.message("settings.toolchain.sources.comment") + " " + state
     }
 
+    /** Same idea for gdb: an empty field says what "empty" will resolve to. Computed once, it reads PATH. */
+    private fun gdbComment(): String {
+        val detected = PascalExecutables.findOnPath("gdb")
+        val state = if (detected != null) {
+            PascalBundle.message("settings.toolchain.gdb.detected", detected.toString())
+        } else {
+            PascalBundle.message("settings.toolchain.gdb.missing")
+        }
+        return PascalBundle.message("settings.toolchain.gdb.comment", state)
+    }
+
     override fun apply() {
         super.apply()
         val state = settings.state
@@ -139,6 +157,7 @@ class PascalToolchainConfigurable(private val project: Project) :
             state.defines != parseDefines(defines)
         settings.fpcExecutablePath = executablePath
         settings.fpcSourceDirectory = sourceDirectory
+        settings.gdbExecutablePath = gdbPath
         settings.mode = mode
         state.targetOs = targetOs.trim()
         state.targetCpu = targetCpu.trim()
@@ -156,6 +175,7 @@ class PascalToolchainConfigurable(private val project: Project) :
     override fun reset() {
         executablePath = settings.fpcExecutablePath
         sourceDirectory = settings.fpcSourceDirectory
+        gdbPath = settings.gdbExecutablePath
         mode = settings.mode
         defines = settings.state.defines.joinToString(" ")
         targetOs = settings.state.targetOs
