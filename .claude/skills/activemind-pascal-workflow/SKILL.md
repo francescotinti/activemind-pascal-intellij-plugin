@@ -254,6 +254,7 @@ depend on the answer first.
 | A walk over `node.getChildren(null)` skips or misreads | whitespace and comment leaves are in that list | filter `PsiWhiteSpace`/`PsiComment`; wrappers (`expr`, `primaryExpr`) are collapsed by Grammar-Kit, so `(x)` holds the `POSTFIX_EXPR` itself |
 | Evaluate: "no component named X" / a call crashes the program | GDB has fields, not getter properties; fpc's hidden result parameter | `PascalDebugExpressions` rewrite; `unwind-on-signal on` (1.38.0) |
 | Debug console empty, no warning | the platform does not attach its console to the debug process handler (2026.2) | `PascalDebugConsole` in `createConsole()` (1.40.1); `PascalDebugConsoleTest` |
+| Evaluate/condition: "No symbol X in current context" for a routine `info functions` lists | the routine is in another compilation unit | C-mode file scope `'unit.pp'::X(args)` in an atomic batch, value substituted into the Pascal text (`GdbEvaluation`, 1.41.1) |
 | A conditional breakpoint stops although the condition is false | GDB cannot evaluate it in that frame (string compare, `Length`) | the plugin reports once and stops anyway; string conditions are decided plugin-side (1.41.0) |
 | Variables view empty in a program's main body | a program's variables are globals; `-stack-list-variables` lists locals only | `PascalGlobalsGroup` from the PSI (1.39.0) |
 | gdb stops answering on `-var-list-children` | an `array[0..MaxInt]` (134 M children) | elements by index, paged; never list an array (1.39.0) |

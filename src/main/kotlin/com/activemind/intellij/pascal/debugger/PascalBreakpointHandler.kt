@@ -3,6 +3,7 @@ package com.activemind.intellij.pascal.debugger
 import com.activemind.intellij.pascal.PascalBundle
 import com.activemind.intellij.pascal.debugger.gdb.GdbBreakpoint
 import com.activemind.intellij.pascal.debugger.gdb.GdbClient
+import com.activemind.intellij.pascal.debugger.gdb.GdbEvaluation
 import com.activemind.intellij.pascal.debugger.gdb.PascalDebugConditions
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.ReadAction
@@ -40,16 +41,24 @@ class PascalBreakpointHandler(
     /** What GDB and the plugin hold for one breakpoint. */
     class Registration(
         val number: Int,
-        /** A condition GDB could not take: decided here on each hit. */
+        /** A condition GDB could not take: decided here on each hit, after [conditionExternals] are evaluated. */
         val pluginCondition: String?,
+        val conditionExternals: List<GdbEvaluation.External>,
         /** "Evaluate and log": the rewritten expression, evaluated on each hit and passed to the platform. */
         val logExpression: String?,
+        val logExternals: List<GdbEvaluation.External>,
     ) {
         @Volatile
         var conditionErrorReported: Boolean = false
     }
 
-    private class Prepared(val gdbCondition: String?, val pluginCondition: String?, val logExpression: String?)
+    private class Prepared(
+        val gdbCondition: String?,
+        val pluginCondition: String?,
+        val conditionExternals: List<GdbEvaluation.External>,
+        val logExpression: String?,
+        val logExternals: List<GdbEvaluation.External>,
+    )
 
     private val registrations = ConcurrentHashMap<XLineBreakpoint<*>, Registration>()
     private val byNumber = ConcurrentHashMap<Int, Pair<XLineBreakpoint<XBreakpointProperties<*>>, Registration>>()
@@ -95,35 +104,35 @@ class PascalBreakpointHandler(
         val condition = breakpoint.conditionExpression?.expression?.trim()?.takeIf { it.isNotEmpty() }
         val logText = breakpoint.logExpressionObject?.expression?.trim()?.takeIf { it.isNotEmpty() }
 
-        val gdbCondition: String?
-        val pluginCondition: String?
-        if (condition == null) {
-            gdbCondition = null
-            pluginCondition = null
-        } else {
+        var gdbCondition: String? = null
+        var pluginCondition: String? = null
+        var conditionExternals: List<GdbEvaluation.External> = emptyList()
+        if (condition != null) {
             when (val rewritten = PascalDebugExpressions.rewrite(project, condition, anchor)) {
                 is PascalDebugExpressions.Result.Refused -> {
                     process.session.setBreakpointInvalid(breakpoint, PascalBundle.message("debug.breakpoint.conditionRefused", rewritten.reason))
                     return null
                 }
                 is PascalDebugExpressions.Result.Gdb ->
-                    if (PascalDebugConditions.needsPluginSide(rewritten.text)) {
-                        gdbCondition = null
+                    // GDB keeps the condition only when it can evaluate it alone: no string literal, no call
+                    // into another unit (both are the plugin's on each hit).
+                    if (PascalDebugConditions.needsPluginSide(rewritten.text) || rewritten.externalCalls.isNotEmpty()) {
                         pluginCondition = rewritten.text
+                        conditionExternals = rewritten.externals
                     } else {
                         gdbCondition = rewritten.text
-                        pluginCondition = null
                     }
             }
         }
+        var logExternals: List<GdbEvaluation.External> = emptyList()
         val logExpression = logText?.let { text ->
             when (val rewritten = PascalDebugExpressions.rewrite(project, text, anchor)) {
-                is PascalDebugExpressions.Result.Gdb -> rewritten.text
+                is PascalDebugExpressions.Result.Gdb -> { logExternals = rewritten.externals; rewritten.text }
                 // A refused log expression is not worth an invalid breakpoint: its first argument is logged.
                 is PascalDebugExpressions.Result.Refused -> rewritten.arguments.firstOrNull() ?: text
             }
         }
-        return Prepared(gdbCondition, pluginCondition, logExpression)
+        return Prepared(gdbCondition, pluginCondition, conditionExternals, logExpression, logExternals)
     }
 
     private fun insert(
@@ -170,7 +179,7 @@ class PascalBreakpointHandler(
                     done.complete(null)
                     return@thenAccept
                 }
-                val registration = Registration(info.number, prepared.pluginCondition, prepared.logExpression)
+                val registration = Registration(info.number, prepared.pluginCondition, prepared.conditionExternals, prepared.logExpression, prepared.logExternals)
                 registrations[breakpoint] = registration
                 byNumber[info.number] = breakpoint to registration
                 val requestedLine = breakpoint.line + 1

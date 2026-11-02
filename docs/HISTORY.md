@@ -4294,3 +4294,52 @@ log" con suspend none; Run to Cursor su una riga più avanti e in un'altra routi
 1187 test, 0 failures (RTL reale 7/7; `fpcIntegrationTest` 10/10 e i due test opt-in di piattaforma con fpc e gdb
 veri); `verifyPlugin` `Compatible` su `262.8665.337` e `262.11879.100`. Corpus non eseguito: grammatica invariata.
 
+## 1.41.1 — Le routine delle altre unit: `Stream.Position` in una condizione
+
+Owner, su 1.41.0: `Anagrafica.CAP = '52010'` funziona; `Stream.Position + 2 = Stream.Size` e anche
+`Stream.Position = 3` no. Riprodotto con `TMemoryStream`: `Position` è `TStream.GetPosition`, con logica
+(`Seek(0, soCurrent)`), e il riscrittore la trasformava in `GetPosition(Stream)`; gdb: "No symbol GetPosition
+in current context", mentre `info functions ^GetPosition$` la elenca (`../unix/classes.pp`). Una routine di
+un'altra compilation unit non si risolve per nome dal frame corrente in modalità Pascal. Quindi la
+1.38.0 funzionava solo per i getter con logica del programma principale (`LegCount(Dog)` nel test di
+integrazione): quelli di `UAnagrafica` sono tutti banali, e l'owner non se n'era accorto.
+
+### Misurato (`strm.pas`, `xu.pas`, `s15.txt`–`s18.txt`)
+
+`CLASSES.GETPOSITION`, `classes::…`, `"classes.pp"::…` no; in **modalità C** (`-gdb-set language c`)
+`'classes.pp'::GETPOSITION(Stream)` → 1, `'uthing.pas'::GetDoubled(T)` → 42, `'uthing.pas'::Twice(20)` → 40,
+`'streams.inc'::GETPOSITION(Stream)` → 1 ma **`'classesh.inc'::`** (l'include che *dichiara*) → "No symbol
+classesh.inc": vale il file della unit che dichiara, `PascalIncludes.declaringUnit`. Il case del simbolo conta
+in C (`GETDOUBLED` no, `GetDoubled` sì) e `set case-sensitive off` lo rende indifferente; `T.FCount` con il
+punto su un puntatore a oggetto funziona anche in C; `language auto` riporta il Pascal (`T.FCount + 1 = 22`
+→ `true`). Il nome mangled `'CLASSES$_$TSTREAM_$__$$_GETPOSITION$$INT64'(Stream)` funziona anch'esso in C, ma il
+file scope è più leggibile e non dipende dallo schema di mangling.
+
+### Disegno: due fasi
+
+La modalità C non può valutare il testo Pascal (`=` è `==`), quindi ogni chiamata esterna viene valutata da
+sola: il riscrittore (`PascalDebugExpressions`) la sostituisce con un segnaposto `__extN` e registra
+`'unit.pp'::Name(args)` (`Result.Gdb.externalCalls`); `GdbEvaluation.substitute` manda **un batch atomico**
+(`-gdb-set language c`, le chiamate, `-gdb-set language auto`: `GdbClient.sendBatch`, una voce di coda con più
+comandi, nessun altro comando in mezzo, gli errori non interrompono il batch così `language auto` arriva
+sempre), sostituisce i valori (esadecimali in decimale: il Pascal di gdb non legge `0x…`) e il testo Pascal
+va a `-data-evaluate-expression` come prima. Una condizione con chiamate esterne è del plugin a ogni hit
+(`needsPluginSide` oppure `externalCalls` non vuota); la routine dello stesso file resta `Name(args)`.
+`case-sensitive off` all'avvio.
+
+### Test
+
+`GdbEvaluationTest` (4: bracket atomico e sostituzione, nessun esterno → una sola valutazione, errore con
+ripristino della lingua, esadecimali), `GdbClientTest` (+2: un batch non è interfogliato — il comando inviato
+nel mezzo aspetta la parentesi —, un errore non ferma il batch), `PascalDebugExpressionsTest` (getter di
+un'altra unit → segnaposto con `'UAnagrafica.pas'::GetDoubled(Anagrafica)`; routine dello stesso file →
+`Twice(N)` piano; metodi scalari idem), `PascalGdbIntegrationTest` (+1: unit `uthing` più programma; il nome
+piano fallisce, il bracket valuta `(__ext0 = 42) and (__ext1 + 1 = __ext2)` con `GetDoubled`, `GetPosition`,
+`GetSize` → `true`; il Pascal è intatto dopo). Manuale (owner): la riga 153 di `pascal003.pas` con
+`Stream.Position = 3` e `Stream.Position + 2 = Stream.Size`; Evaluate di `Stream.Position`.
+
+### Gate
+
+1195 test, 0 failures (RTL reale 7/7; `fpcIntegrationTest` 11/11 e i due test opt-in di piattaforma con fpc e gdb
+veri); `verifyPlugin` `Compatible` su `262.8665.337` e `262.11879.100`. Corpus non eseguito: grammatica invariata.
+

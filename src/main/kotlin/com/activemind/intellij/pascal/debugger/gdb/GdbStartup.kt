@@ -43,6 +43,10 @@ object GdbStartup {
         // Summaries of arrays and strings are truncated by GDB with `...` past this many elements; the
         // children of an array are paged by the plugin regardless (1.39.0).
         add(Command("-gdb-set print elements 200", required = false))
+        // Symbol lookup without case: a routine of another unit is reached as `'unit.pp'::Name(obj)` in C
+        // language mode, where the case would otherwise have to match the DWARF's (upper for the RTL, as
+        // written for the user's units). Pascal mode never cared (1.41.1).
+        add(Command("-gdb-set case-sensitive off", required = false))
         add(Command("-gdb-set debuginfod enabled off", required = false))
         add(Command("""-interpreter-exec console "skip -rfu ^fpc_""""))
         add(Command("""-interpreter-exec console "skip -rfu ^FPC_""""))

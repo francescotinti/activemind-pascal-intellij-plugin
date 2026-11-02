@@ -202,6 +202,35 @@ class GdbClientTest {
         assertNull(result.errorMessage)
     }
 
+    /** A batch is written back to back: a command sent meanwhile waits for the whole bracket (1.41.1). */
+    @Test
+    fun aBatchIsNotInterleaved() {
+        gdb.on("-slow-a") // no replay yet: the batch stays in flight
+        gdb.on("-b", "^done")
+        gdb.on("-c", "^done")
+        gdb.on("-other", "^done")
+        val batch = client.sendBatch(listOf("-slow-a", "-b", "-c"))
+        waitUntil { gdb.commands.contains("-slow-a") }
+        val other = client.send("-other")
+        Thread.sleep(100)
+        assertEquals("the second command of the batch is not written before the first is answered", listOf("-slow-a"), gdb.commands.toList())
+        gdb.emit("1^done")
+        val outcomes = batch.await()
+        assertEquals(3, outcomes.size)
+        assertTrue(outcomes.all { it.error == null })
+        other.await()
+        assertEquals(listOf("-slow-a", "-b", "-c", "-other"), gdb.commands.toList())
+    }
+
+    @Test
+    fun aBatchGoesOnAfterAnError() {
+        gdb.on("-x", """^error,msg="nope"""")
+        gdb.on("-y", "^done")
+        val outcomes = client.sendBatch(listOf("-x", "-y")).await()
+        assertEquals("nope", outcomes[0].error)
+        assertEquals(MiResultClass.DONE, outcomes[1].result?.resultClass)
+    }
+
     @Test
     fun quotingMakesOneMiArgument() {
         assertEquals("\"/home/me/my project/demo.pas:3\"", GdbClient.quote("/home/me/my project/demo.pas:3"))

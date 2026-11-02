@@ -126,6 +126,10 @@ valid properties. The actual legacy ones are `targetOutputDir` (lexer) and `targ
   `DefaultDebugExecutor.EXECUTOR_ID`, `KillableProcessHandler`, `NopProcessHandler`, `PtyCommandLine(List)`
   with `withConsoleMode`. The platform guards a second `startNotify()` (`ExecutionManagerImpl` checks
   `isStartNotified` first), so the pty holder may be started by the plugin and attached by the platform.
+  1.41.1 (GDB 18.1, measured): a routine of another compilation unit is not found by name from the frame in
+  Pascal mode; in C language mode `'unit.pp'::Name(args)` finds it (the declaring unit's file, not an include's
+  — `'classesh.inc'::` fails while `'streams.inc'::` and `'classes.pp'::` work); `set case-sensitive off` makes
+  the symbol's case irrelevant; `.` on an object pointer works in C mode; `language auto` restores Pascal.
   1.40.1: `XDebugProcess.createConsole()` on 262 builds a `ConsoleView` and **nothing attaches it** to
   `getProcessHandler()` (bytecode of `XDebugSessionImpl.init`/`initSessionTab`: `addProcessListener` for
   termination only; `attachToProcess` callers in the debugger jars are the attach dialog alone) — the plugin

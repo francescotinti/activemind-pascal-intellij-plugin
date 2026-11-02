@@ -2,6 +2,7 @@ package com.activemind.intellij.pascal.debugger
 
 import com.activemind.intellij.pascal.PascalBundle
 import com.activemind.intellij.pascal.debugger.gdb.GdbClient
+import com.activemind.intellij.pascal.debugger.gdb.GdbEvaluation
 import com.activemind.intellij.pascal.debugger.gdb.PascalGdbValues
 import com.intellij.icons.AllIcons
 import com.intellij.openapi.application.ApplicationManager
@@ -43,11 +44,15 @@ class PascalDebugEvaluator(
                 PascalDebugExpressions.rewrite(process.session.project, text, PascalFrameContexts.anchorFor(process.session.project, expressionPosition ?: framePosition))
             }
             when (rewritten) {
-                // The node carries the rewritten expression, so an aggregate result expands like a variable.
-                is PascalDebugExpressions.Result.Gdb -> query(rewritten.text).whenComplete { value, error ->
-                    if (error != null) callback.errorOccurred(error.message ?: error.javaClass.simpleName)
-                    else callback.evaluated(PascalValue(process, threadId, frameLevel, text, expression = rewritten.text, type = null, rawValue = value, numChildren = null))
-                }
+                // The node carries the rewritten expression — with external calls already replaced by their
+                // values, so an aggregate result expands like a variable at this stop.
+                is PascalDebugExpressions.Result.Gdb ->
+                    GdbEvaluation.substitute(process.client, threadId, frameLevel, rewritten.text, rewritten.externals)
+                        .thenCompose { pascal -> query(pascal).thenApply { value -> pascal to value } }
+                        .whenComplete { resolved, error ->
+                            if (error != null) callback.errorOccurred(error.cause?.message ?: error.message ?: error.javaClass.simpleName)
+                            else callback.evaluated(PascalValue(process, threadId, frameLevel, text, expression = resolved.first, type = null, rawValue = resolved.second, numChildren = null))
+                        }
 
                 is PascalDebugExpressions.Result.Refused -> {
                     val argument = rewritten.arguments.firstOrNull()

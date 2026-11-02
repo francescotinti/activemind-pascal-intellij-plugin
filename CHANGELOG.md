@@ -7,6 +7,17 @@ All notable, user-visible changes to the Object Pascal plugin. Format based on
 Engineering detail — decisions, verified facts and things deliberately left out — lives in
 `docs/HISTORY.md`. This file records only what a user of the plugin would notice.
 
+## [1.41.1] — 2026-11-03
+
+### Fixed
+- **Getters and routines of other units work in conditions, Evaluate and watches.** `Stream.Position = 3` as a
+  condition, or `Stream.Position + 2 = Stream.Size`, never held: `Position` is read through `TStream.GetPosition`,
+  a routine of the `classes` unit, and GDB cannot resolve a routine of another compilation unit by name from the
+  current frame — although it lists it. The same was true of a getter with logic in any unit of yours (since
+  1.38.0 only the main program's worked). Such calls are now evaluated by file scope in GDB's C language mode,
+  in one atomic bracket, and their values substituted into the Pascal expression. A condition with such a call
+  is decided by the plugin on each hit.
+
 ## [1.41.0] — 2026-11-02
 
 ### Added

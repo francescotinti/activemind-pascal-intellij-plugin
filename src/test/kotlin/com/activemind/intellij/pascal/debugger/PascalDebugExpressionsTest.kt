@@ -94,6 +94,10 @@ class PascalDebugExpressionsTest : BasePlatformTestCase() {
         begin
           Result := '';
         end;
+        function Twice(V: Integer): Integer;
+        begin
+          Result := V * 2;
+        end;
         begin
           Anagrafica := TAnagrafica.Create;
           N := 1; // anchor
@@ -133,9 +137,22 @@ class PascalDebugExpressionsTest : BasePlatformTestCase() {
         assertEquals("Anagrafica.FCount", gdb("Anagrafica.Count"))
     }
 
-    fun testAGetterWithLogicAndAScalarResultIsCalledAsAFunction() {
-        assertEquals("GetDoubled(Anagrafica)", gdb("Anagrafica.Doubled"))
-        assertEquals("GetDoubled(Anagrafica) + 1", gdb("Anagrafica.Doubled + 1"))
+    /**
+     * The getter lives in another unit: GDB cannot resolve `GetDoubled` from the program's frame, so the call
+     * becomes a placeholder evaluated in C mode as `'UAnagrafica.pas'::GetDoubled(Anagrafica)` (1.41.1).
+     */
+    fun testAGetterWithLogicInAnotherUnitIsAnExternalCall() {
+        val result = PascalDebugExpressions.rewrite(project, "Anagrafica.Doubled + 1", anchor) as Result.Gdb
+        assertEquals("__ext0 + 1", result.text)
+        assertEquals(listOf(PascalDebugExpressions.ExternalCall("__ext0", "'UAnagrafica.pas'::GetDoubled(Anagrafica)")), result.externalCalls)
+        assertEquals("Score(Anagrafica)", (PascalDebugExpressions.rewrite(project, "Anagrafica.Score", anchor) as Result.Gdb).externalCalls.single().cText.substringAfter("::"))
+    }
+
+    /** A routine of the program's own file is resolved by GDB from the frame: no placeholder. */
+    fun testARoutineInTheSameFileIsCalledPlainly() {
+        val result = PascalDebugExpressions.rewrite(project, "Twice(N)", anchor) as Result.Gdb
+        assertEquals("Twice(N)", result.text)
+        assertTrue(result.externalCalls.isEmpty())
     }
 
     fun testAGetterWithLogicAndAManagedResultIsRefused() {
@@ -156,8 +173,11 @@ class PascalDebugExpressionsTest : BasePlatformTestCase() {
     }
 
     fun testAMethodCallWithAScalarResultIsRewrittenWithTheObjectFirst() {
-        assertEquals("Score(Anagrafica)", gdb("Anagrafica.Score()"))
-        assertEquals("Score(Anagrafica)", gdb("Anagrafica.Score"))
+        for (text in listOf("Anagrafica.Score()", "Anagrafica.Score")) {
+            val result = PascalDebugExpressions.rewrite(project, text, anchor) as Result.Gdb
+            assertEquals("__ext0", result.text)
+            assertEquals("'UAnagrafica.pas'::Score(Anagrafica)", result.externalCalls.single().cText)
+        }
     }
 
     fun testAMethodReturningAStringIsRefused() {

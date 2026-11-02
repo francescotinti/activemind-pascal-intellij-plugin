@@ -14,6 +14,8 @@ import com.activemind.intellij.pascal.psi.PascalRoutineDecl
 import com.activemind.intellij.pascal.psi.PascalTypeDecl
 import com.activemind.intellij.pascal.psi.PascalTypes
 import com.activemind.intellij.pascal.refactoring.PascalRoutinePairs
+import com.activemind.intellij.pascal.debugger.gdb.GdbEvaluation
+import com.activemind.intellij.pascal.resolve.PascalIncludes
 import com.activemind.intellij.pascal.resolve.PascalMemberResolution
 import com.activemind.intellij.pascal.resolve.PascalMethodOwners
 import com.activemind.intellij.pascal.resolve.PascalScopes
@@ -52,9 +54,20 @@ import com.intellij.psi.util.PsiTreeUtil
  */
 object PascalDebugExpressions {
 
+    /**
+     * A call GDB cannot resolve by name from the frame's compilation unit (1.41.1): a routine of another
+     * unit, the RTL's included. It is reached in C language mode as `'unit.pp'::Name(args)` — the unit that
+     * *declares* it, never an include's name — and its value takes [placeholder]'s place in [Gdb.text]
+     * before the Pascal evaluation (`GdbEvaluation`).
+     */
+    data class ExternalCall(val placeholder: String, val cText: String)
+
     sealed interface Result {
-        /** Send this to GDB. */
-        data class Gdb(val text: String) : Result
+        /** Send this to GDB — after the [externalCalls] have been evaluated and substituted. */
+        data class Gdb(val text: String, val externalCalls: List<ExternalCall> = emptyList()) : Result {
+            val externals: List<GdbEvaluation.External>
+                get() = externalCalls.map { GdbEvaluation.External(it.placeholder, it.cText) }
+        }
 
         /** Do not send: [reason] for the user; [arguments] are evaluable substitutes, already rewritten. */
         data class Refused(val reason: String, val arguments: List<String>) : Result
@@ -70,7 +83,8 @@ object PascalDebugExpressions {
         if (text.isEmpty()) return Result.Gdb(text)
         val parsed = parse(project, text) ?: return Result.Gdb(text)
         return try {
-            Result.Gdb(Rewriter(anchor).render(parsed))
+            val rewriter = Rewriter(anchor)
+            Result.Gdb(rewriter.render(parsed), rewriter.externalCalls)
         } catch (refusal: Refusal) {
             Result.Refused(refusal.reason, refusal.arguments)
         }
@@ -90,6 +104,23 @@ object PascalDebugExpressions {
     }
 
     private class Rewriter(private val anchor: PsiElement?) {
+
+        val externalCalls = mutableListOf<ExternalCall>()
+
+        /**
+         * The GDB text of a call to [routine]: plain when it lives in the frame's own file (GDB resolves it
+         * by name), a placeholder standing for `'unit.pp'::Name(args)` otherwise.
+         */
+        private fun call(routine: PascalRoutineDecl, name: String, arguments: List<String>): String {
+            val plain = "$name(${arguments.joinToString(", ")})"
+            val anchorFile = anchor?.containingFile ?: return plain
+            val declaringFile = routine.containingFile ?: return plain
+            if (declaringFile == anchorFile) return plain
+            val unit = PascalIncludes.declaringUnit(declaringFile) ?: declaringFile
+            val placeholder = "__ext${externalCalls.size}"
+            externalCalls += ExternalCall(placeholder, "'${unit.name}'::$plain")
+            return placeholder
+        }
 
         fun render(node: PsiElement): String {
             if (node is PascalPostfixExpr) return renderChain(node)
@@ -142,7 +173,7 @@ object PascalDebugExpressions {
                                 // first parameter is the object.
                                 val arguments = argumentList?.let(::renderArguments).orEmpty()
                                 unsafeResultOf(member, name)?.let { throw Refusal(it, arguments) }
-                                out.replace(0, out.length, "$name(${out}${arguments.joinToString("") { ", $it" }})")
+                                out.replace(0, out.length, call(member, name, listOf(out.toString()) + arguments))
                                 type = PascalTypeInference.typeOfDeclaration(member).meaningful()
                                 declaration = member
                                 if (argumentList != null) i++
@@ -163,10 +194,11 @@ object PascalDebugExpressions {
                         if (routine != null) {
                             unsafeResultOf(routine, out.toString())?.let { throw Refusal(it, arguments) }
                             type = PascalTypeInference.typeOfDeclaration(routine).meaningful()
+                            out.replace(0, out.length, call(routine, out.toString(), arguments))
                         } else {
                             type = null
+                            out.append('(').append(arguments.joinToString(", ")).append(')')
                         }
-                        out.append('(').append(arguments.joinToString(", ")).append(')')
                         declaration = null
                         i++
                     }
@@ -218,7 +250,7 @@ object PascalDebugExpressions {
                             emptyList(),
                         )
                     }
-                    "${target.name ?: accessor}($receiver)"
+                    call(target, target.name ?: accessor, listOf(receiver))
                 }
                 else -> "$receiver.$accessor" // `read FField` on a field the PSI could not find: GDB may still
             }

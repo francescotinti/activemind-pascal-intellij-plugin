@@ -78,7 +78,19 @@ class GdbClient(
     private val exitRequested = AtomicBoolean()
     private val terminated = AtomicBoolean()
 
-    private class Pending(val token: Int, val command: String, val future: CompletableFuture<MiRecord.Result>)
+    /** The outcome of one command of a batch: the record, or GDB's error message. */
+    data class Outcome(val result: MiRecord.Result?, val error: String?)
+
+    /**
+     * One queue entry: a batch of commands written one after the other with nothing of anyone else in
+     * between — what a `-gdb-set language c` … `-gdb-set language auto` bracket needs. A plain [send] is a
+     * batch of one.
+     */
+    private class Pending(val commands: List<String>, val future: CompletableFuture<List<Outcome>>) {
+        var index = 0
+        var token = 0
+        val outcomes = ArrayList<Outcome>(commands.size)
+    }
 
     /** Attaches to the handler and starts it. Call once. */
     fun start() {
@@ -99,9 +111,23 @@ class GdbClient(
      * Writes `token-command` when its turn comes. Completes with the `^done`/`^running`/`^connected`/`^exit`
      * record, or exceptionally with a [GdbException] carrying GDB's message on `^error`.
      */
-    fun send(command: String): CompletableFuture<MiRecord.Result> {
-        val future = CompletableFuture<MiRecord.Result>()
-        val pending = Pending(tokens.incrementAndGet(), command, future)
+    fun send(command: String): CompletableFuture<MiRecord.Result> =
+        sendBatch(listOf(command)).thenApply { outcomes ->
+            val outcome = outcomes.single()
+            outcome.result ?: throw GdbException(outcome.error ?: "gdb error")
+        }
+
+    /**
+     * Writes [commands] consecutively, with no other command interleaved, and answers every outcome —
+     * an error does not stop the batch, so a `language auto` at the end is always sent (1.41.1).
+     */
+    fun sendBatch(commands: List<String>): CompletableFuture<List<Outcome>> {
+        val future = CompletableFuture<List<Outcome>>()
+        if (commands.isEmpty()) {
+            future.complete(emptyList())
+            return future
+        }
+        val pending = Pending(commands, future)
         executor.execute {
             if (terminated.get()) {
                 future.completeExceptionally(GdbException("gdb exited"))
@@ -150,11 +176,17 @@ class GdbClient(
         if (inFlight != null) return
         val next = queue.poll() ?: return
         inFlight = next
+        writeCurrent(next)
+    }
+
+    /** Writes the batch's current command; a write failure ends the batch with that error. */
+    private fun writeCurrent(pending: Pending) {
+        pending.token = tokens.incrementAndGet()
         try {
-            write("${next.token}${next.command}")
+            write("${pending.token}${pending.commands[pending.index]}")
         } catch (e: IOException) {
             inFlight = null
-            next.future.completeExceptionally(GdbException("cannot write to gdb: ${e.message}"))
+            pending.future.completeExceptionally(GdbException("cannot write to gdb: ${e.message}"))
             pump()
         }
     }
@@ -206,12 +238,17 @@ class GdbClient(
     private fun onResult(record: MiRecord.Result) {
         val current = inFlight ?: return
         if (record.token != null && record.token != current.token) return
-        inFlight = null
-        if (record.resultClass == MiResultClass.ERROR) {
-            current.future.completeExceptionally(GdbException(record.errorMessage ?: "gdb error"))
-        } else {
-            current.future.complete(record)
+        current.outcomes.add(
+            if (record.resultClass == MiResultClass.ERROR) Outcome(null, record.errorMessage ?: "gdb error")
+            else Outcome(record, null),
+        )
+        current.index++
+        if (current.index < current.commands.size) {
+            writeCurrent(current)
+            return
         }
+        inFlight = null
+        current.future.complete(current.outcomes)
         pump()
     }
 

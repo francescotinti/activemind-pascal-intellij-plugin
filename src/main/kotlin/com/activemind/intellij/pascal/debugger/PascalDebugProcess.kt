@@ -2,6 +2,7 @@ package com.activemind.intellij.pascal.debugger
 
 import com.activemind.intellij.pascal.PascalBundle
 import com.activemind.intellij.pascal.debugger.gdb.GdbClient
+import com.activemind.intellij.pascal.debugger.gdb.GdbEvaluation
 import com.activemind.intellij.pascal.debugger.gdb.PascalDebugConditions
 import com.activemind.intellij.pascal.debugger.gdb.PascalGdbValues
 import com.activemind.intellij.pascal.debugger.gdb.GdbFrame
@@ -202,7 +203,15 @@ class PascalDebugProcess(
         threadId: String,
     ): CompletableFuture<Boolean> {
         val condition = registration.pluginCondition ?: return CompletableFuture.completedFuture(true)
-        return PascalDebugConditions.evaluate(condition) { expression -> evaluateInTopFrame(threadId, expression) }
+        return GdbEvaluation.substitute(client, threadId, 0, condition, registration.conditionExternals)
+            .handle { substituted, error -> substituted to error }
+            .thenCompose { (substituted, error) ->
+                if (error != null) {
+                    CompletableFuture.completedFuture(PascalDebugConditions.Verdict(false, error.cause?.message ?: error.message))
+                } else {
+                    PascalDebugConditions.evaluate(substituted) { expression -> evaluateInTopFrame(threadId, expression) }
+                }
+            }
             .thenApply { verdict ->
                 if (verdict.error != null) {
                     if (!registration.conditionErrorReported) {
@@ -222,7 +231,7 @@ class PascalDebugProcess(
     /** "Evaluate and log": the value the platform prints with the breakpoint's message, or the error text. */
     private fun logValue(registration: PascalBreakpointHandler.Registration, threadId: String): CompletableFuture<String?> {
         val expression = registration.logExpression ?: return CompletableFuture.completedFuture(null)
-        return evaluateInTopFrame(threadId, expression).handle { value, error ->
+        return GdbEvaluation.evaluate(client, threadId, 0, expression, registration.logExternals).handle { value, error ->
             if (error != null) error.cause?.message ?: error.message
             else PascalGdbValues.cleanString(value) ?: value
         }

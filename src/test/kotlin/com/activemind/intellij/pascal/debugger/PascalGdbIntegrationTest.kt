@@ -2,6 +2,7 @@ package com.activemind.intellij.pascal.debugger
 
 import com.activemind.intellij.pascal.debugger.gdb.GdbBreakpoint
 import com.activemind.intellij.pascal.debugger.gdb.GdbClient
+import com.activemind.intellij.pascal.debugger.gdb.GdbEvaluation
 import com.activemind.intellij.pascal.debugger.gdb.GdbFrame
 import com.activemind.intellij.pascal.debugger.gdb.GdbStartup
 import com.activemind.intellij.pascal.debugger.gdb.GdbStopEvent
@@ -258,6 +259,61 @@ class PascalGdbIntegrationTest {
         session.send("-exec-continue")
         assertEquals(GdbStopReason.Exited(0), session.nextStop().reason)
         waitUntil("the program's output reaches the listener") { session.output.any { it.contains("Rex has 4 legs total=60") } }
+    }
+
+    /** A getter of another unit, and TStream's Position (in `classes`), reached in C mode by file scope (1.41.1). */
+    @Test
+    fun callsIntoOtherUnitsGoThroughTheCModeBracket() {
+        val (fpc, gdbPath) = requireToolchain()
+        Files.writeString(
+            directory.resolve("uthing.pas"),
+            """
+            unit uthing;
+            {${'$'}mode objfpc}{${'$'}H+}
+            interface
+            type
+              TThing = class
+                FCount: Integer;
+                function GetDoubled: Integer;
+                property Doubled: Integer read GetDoubled;
+              end;
+            implementation
+            function TThing.GetDoubled: Integer; begin Result := FCount * 2; end;
+            end.
+            """.trimIndent(),
+        )
+        val program = """
+            program xu;
+            {${'$'}mode objfpc}{${'$'}H+}
+            uses Classes, uthing;
+            var T: TThing; Stream: TMemoryStream;
+            begin
+              T := TThing.Create; T.FCount := 21;
+              Stream := TMemoryStream.Create; Stream.WriteByte(1); Stream.WriteByte(2); Stream.Position := 1;
+              WriteLn(T.Doubled, Stream.Position);
+            end.
+        """.trimIndent()
+        val session = Session(gdbPath, compile(fpc, "xu.pas", program))
+        val line = program.lines().indexOfFirst { it.contains("WriteLn(T.Doubled") } + 1
+        session.send("-break-insert -f " + GdbClient.quote("${session.executable.parent.resolve("xu.pas")}:$line"))
+        session.send("-exec-run")
+        assertTrue(session.nextStop().reason is GdbStopReason.BreakpointHit)
+
+        // Plain name: GDB does not see another unit's routine from this frame.
+        try {
+            session.send("-data-evaluate-expression --thread 1 --frame 0 " + GdbClient.quote("GetDoubled(T)"))
+            fail("GDB must not resolve a routine of another unit by name")
+        } catch (e: java.util.concurrent.ExecutionException) {
+            assertTrue(e.cause?.message.orEmpty(), e.cause?.message.orEmpty().contains("No symbol"))
+        }
+        val externals = listOf(
+            GdbEvaluation.External("__ext0", "'uthing.pas'::GetDoubled(T)"),
+            GdbEvaluation.External("__ext1", "'classes.pp'::GetPosition(Stream)"),
+            GdbEvaluation.External("__ext2", "'classes.pp'::GetSize(Stream)"),
+        )
+        assertEquals("true", GdbEvaluation.evaluate(session.client, "1", 0, "(__ext0 = 42) and (__ext1 + 1 = __ext2)", externals).get(15, TimeUnit.SECONDS))
+        // Pascal mode is back afterwards.
+        assertEquals("true", session.send("-data-evaluate-expression --thread 1 --frame 0 " + GdbClient.quote("T.FCount = 21")).results.string("value"))
     }
 
     @Test

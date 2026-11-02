@@ -331,6 +331,15 @@ puntatore pendente).
 
 ## 28.24 Debug: una condizione sul breakpoint ferma lo stesso, o il breakpoint diventa invalido
 
+Una condizione o un'espressione con una **proprietà con getter o una routine di un'altra unit**
+(`Stream.Position = 3`, `T.Doubled`, `Twice(N)`): gdb non risolve per nome una routine di un'altra
+compilation unit dal frame corrente ("No symbol … in current context", anche se `info functions` la elenca).
+Dalla 1.41.1 il plugin la valuta per scope di file in modalità C (`'classes.pp'::GetPosition(Stream)`, nome
+della unit che la *dichiara*, mai di un include — `'classesh.inc'::` fallisce) in un batch atomico fra
+`language c` e `language auto`, e sostituisce il valore nel testo Pascal; una condizione così è decisa dal
+plugin a ogni hit. Se compare ancora "No symbol", la routine è in un file che la PSI non vede come unit
+(`PascalIncludes.declaringUnit`), o `case-sensitive off` non è attivo (gdb molto vecchio).
+
 Dalla 1.41.0 la condizione va a gdb (`-break-condition`) quando non contiene stringhe; con un letterale
 stringa (`Nome = 'Rossi'`) è il plugin a deciderla a ogni hit, perché gdb non sa confrontare le stringhe di
 fpc — una condizione così è più lenta di una numerica, ma funziona. "Condition not evaluable: …" come motivo
