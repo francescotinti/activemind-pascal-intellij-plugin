@@ -4223,3 +4223,26 @@ ascolta non logga niente.
 1179 test, 0 failures (RTL reale 7/7; `fpcIntegrationTest` 10/10 e i due test opt-in di piattaforma con fpc e gdb
 veri); `verifyPlugin` `Compatible` su `262.8665.337` e `262.11879.100`. Corpus non eseguito: grammatica invariata.
 
+## 1.40.2 — L'avviso di gdb come prima riga della console
+
+Owner, su 1.40.1: funziona anche `ReadLn`, ma la Console apre con
+`&"warning: GDB: Failed to set controlling terminal: Operazione non permessa\n"`. La forma MI dice da dove
+viene: non dal canale MI (il parser l'avrebbe classificata log stream) ma dal **terminale del programma** —
+il figlio che gdb biforca per avviare il programma prova `TIOCSCTTY` sulla pty, fallisce con EPERM perché la pty
+è già terminale di controllo della sessione dell'holder (pty4j fa `setsid` + `TIOCSCTTY` nel figlio), e scrive
+l'avviso sullo stdout già rediretto, cioè sul master che la console legge.
+
+Riprodotto in python con un holder reso controllante a mano (`ctty.py`): avviso presente; con `exec setsid
+sleep …` sparisce — ma `setsid` si biforca e `sh` esce, e il process handler dell'holder vedrebbe la fine del
+processo, cioè la fine della sessione. La via senza processi in più: `PtyCommandLine.withConsoleMode(true)`,
+con cui l'holder non prende la pty come terminale di controllo e gdb la prende. Verificato per mutazione nel
+test del launcher: con la modalità spenta l'asserzione sull'avviso è rossa con il testo esatto dell'owner, con
+quella accesa è verde, l'output scorre e — aggiunto al test — un `ReadLn` riceve ciò che si scrive
+sull'input dell'handler (`Got typed by the console`). Il rischio 4 del piano 1.37.0 ("eco doppia →
+`withConsoleMode(false)`") si è rovesciato: la console della piattaforma mostra da sé ciò che si digita.
+
+### Gate
+
+1179 test, 0 failures (RTL reale 7/7; `fpcIntegrationTest` 10/10 e i due test opt-in di piattaforma con fpc e gdb
+veri); `verifyPlugin` `Compatible` su `262.8665.337` e `262.11879.100`. Corpus non eseguito: grammatica invariata.
+

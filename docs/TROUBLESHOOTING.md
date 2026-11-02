@@ -337,6 +337,11 @@ crea e basta; gli unici `attachToProcess` nei jar del debugger sono nel dialogo 
 l'holder della pty emetteva e nessuno ascoltava. Dalla 1.40.1 `PascalDebugProcess.createConsole` attacca la
 console (`PascalDebugConsole`); `PascalDebugConsoleTest` lo pinna. Se ricompare: il test, poi il bytecode.
 
+La prima riga è `&"warning: GDB: Failed to set controlling terminal …"`: la pty era il terminale di controllo
+dell'holder e il figlio di gdb, non potendo prenderla, lo scrive sul terminale del programma in formato MI.
+Dalla 1.40.2 l'holder apre la pty in modalità console (`PtyCommandLine.withConsoleMode(true)`) e gdb la prende;
+il test del launcher fallisce se l'avviso ricompare.
+
 Compare l'avviso "No pseudo-terminal available": l'holder della pty (`/bin/sh -c 'tty; exec sleep …'` sotto
 `PtyCommandLine`) non è partito o non ha stampato un device. Senza pty il programma condivide le pipe di
 gdb: lo stdout è bufferizzato a blocchi e lo stdin è il canale MI. Controllare che `/dev/ptmx` esista e che

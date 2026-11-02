@@ -7,6 +7,14 @@ All notable, user-visible changes to the Object Pascal plugin. Format based on
 Engineering detail — decisions, verified facts and things deliberately left out — lives in
 `docs/HISTORY.md`. This file records only what a user of the plugin would notice.
 
+## [1.40.2] — 2026-11-02
+
+### Fixed
+- The debug console no longer opens with `&"warning: GDB: Failed to set controlling terminal …"`. GDB's child
+  printed it on the program's terminal because the pseudo-terminal was already another process's controlling
+  terminal; the holder now opens it in console mode and leaves it to the program. Output and `ReadLn` input
+  are unchanged.
+
 ## [1.40.1] — 2026-11-02
 
 ### Fixed

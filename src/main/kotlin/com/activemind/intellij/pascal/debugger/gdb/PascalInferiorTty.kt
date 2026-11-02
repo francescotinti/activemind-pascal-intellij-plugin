@@ -43,8 +43,12 @@ class PascalInferiorTty private constructor(
          */
         fun open(workingDirectory: Path): PascalInferiorTty? {
             if (System.getProperty("os.name").orEmpty().startsWith("Windows")) return null
+            // Console mode: the holder does not take the pty as its controlling terminal, so GDB's child can —
+            // otherwise it fails with EPERM and prints "warning: GDB: Failed to set controlling terminal" on
+            // the program's terminal, which was the console's first line (1.40.2). Output and ReadLn input
+            // are unaffected (PascalDebugLauncherTest).
             val commandLine = PtyCommandLine(listOf("/bin/sh", "-c", HOLDER_SCRIPT))
-                .withConsoleMode(false)
+                .withConsoleMode(true)
                 .withWorkingDirectory(workingDirectory)
             val handler = runCatching {
                 KillableProcessHandler(commandLine).also { it.setShouldKillProcessSoftly(false) }

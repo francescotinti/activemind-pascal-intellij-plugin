@@ -30,7 +30,7 @@ class PascalDebugLauncherTest : BasePlatformTestCase() {
         val directory = Files.createTempDirectory("pascal-launcher")
         try {
             val main = directory.resolve("hello.pas")
-            Files.writeString(main, "program hello;\nbegin\n  WriteLn('Hello from the program');\n  WriteLn('Second line');\nend.\n")
+            Files.writeString(main, "program hello;\nvar S: string;\nbegin\n  WriteLn('Hello from the program');\n  ReadLn(S);\n  WriteLn('Got ', S);\n  WriteLn('Second line');\nend.\n")
             val request = PascalBuildRequest(compiler = fpc, mainSource = main).apply { workingDirectory = directory; debugInfo = true }
             val output = ExecUtil.execAndGetOutput(PascalCommandLineBuilder.commandLineFor(request), 120_000)
             assertEquals(output.stdout + output.stderr, 0, output.exitCode)
@@ -58,9 +58,18 @@ class PascalDebugLauncherTest : BasePlatformTestCase() {
                     override fun onLogStream(text: String) = Unit
                 })
                 launch.client.send("-exec-run").get(15, TimeUnit.SECONDS)
+                // What the console sends reaches ReadLn through the holder's input (the pty master).
+                waitForText(console, "Hello from the program")
+                assertTrue("the first line never arrived: '$console'", console.contains("Hello from the program"))
+                launch.consoleHandler.processInput!!.let { it.write("typed by the console\n".toByteArray()); it.flush() }
                 assertTrue("the program did not exit", exited.await(20, TimeUnit.SECONDS))
+                waitForText(console, "Got typed by the console")
+                assertTrue("ReadLn did not receive the console's input: '$console'", console.contains("Got typed by the console"))
                 assertTrue("the console handler never saw the program's lines; got '$console'", seen.await(5, TimeUnit.SECONDS))
                 assertTrue(console.contains("Hello from the program"))
+                // GDB's child warns on the program's terminal when it cannot make the pty its controlling
+                // terminal, and that warning used to be the console's first line (1.40.2).
+                assertFalse("the console must not open with GDB's warning: '$console'", console.contains("controlling terminal"))
             } finally {
                 launch.client.exit().get(15, TimeUnit.SECONDS)
                 launch.tty?.close()
@@ -68,5 +77,10 @@ class PascalDebugLauncherTest : BasePlatformTestCase() {
         } finally {
             directory.toFile().deleteRecursively()
         }
+    }
+
+    private fun waitForText(console: StringBuilder, text: String) {
+        val deadline = System.currentTimeMillis() + 5_000
+        while (System.currentTimeMillis() < deadline && !synchronized(console) { console.contains(text) }) Thread.sleep(50)
     }
 }
