@@ -4167,3 +4167,30 @@ involucro di involucro, che `get()` spacchetta di un livello solo). Tre giri ver
 1175 test, 0 failures (RTL reale 7/7; `fpcIntegrationTest` 10/10 con fpc e gdb veri); `verifyPlugin`
 `Compatible` su `262.8665.337` e `262.11879.100`. Corpus non eseguito: grammatica invariata.
 
+## 1.40.0 — Set Value sugli scalari, e il marker del breakpoint sulla riga vera
+
+Misurato prima (`agg.pas`, `s10.txt`): `-var-assign var1 30` scrive e risponde `value="30"`, su campi
+(`Dog.Legs`), elementi (`Numbers[1]`), enum (`clRed`), espressioni (`1+1`); `-gdb-set var P.Y=44` risponde
+`^done` e **non fa nulla** (sintassi C in modalità Pascal), mentre `-data-evaluate-expression "P.Y := 45"`
+assegna; una stringa (`'bye'`) fallisce sul quoting MI e comunque un'AnsiString ha il reference counting
+dietro: le stringhe, i record, gli array e gli oggetti non offrono *Set Value*. Quindi `GdbValues.assign`
+(create, `-var-assign`, delete, con il `CompletionException` dello stadio rilanciato come nella 1.39.1) e
+`PascalValue.getModifier()` solo per la forma SCALAR, con il valore corrente come testo iniziale; dopo
+l'assegnazione il nodo aggiorna il proprio `info` e `valueModified()` fa ridisegnare.
+
+Il marker: la piattaforma non ha un "set line" (`XLineBreakpoint` espone `getLine` soltanto), e
+`findBreakpointAtLine` è deprecato; `addLineBreakpoint(type, url, line, properties)`, `removeBreakpoint` e
+`getBreakpoints(Class)` sono puliti. Lo spostamento è rimozione più aggiunta sotto `WriteAction.run` in
+`invokeLater`, con `isEnabled` e `suspendPolicy` copiati; la piattaforma de-registra il vecchio (`-break-delete`)
+e registra il nuovo, che gdb verifica sulla riga chiesta: una mossa sola. Se sulla riga c'è già un breakpoint
+del plugin, il vecchio viene solo rimosso. La chiave `debug.breakpoint.moved` non serve più.
+
+Test: `GdbValuesTest` (+2: assegnazione con i tre comandi nell'ordine; rifiuto con delete), integrazione
+(`P.X := 30`, `Numbers[1] := 99`, `P` riletto). Lo spostamento del marker è codice di piattaforma su EDT:
+manuale (owner), con un breakpoint su una riga di `var` e uno su una riga vuota prima del `begin`.
+
+### Gate
+
+1177 test, 0 failures (RTL reale 7/7; `fpcIntegrationTest` 10/10 con fpc e gdb veri); `verifyPlugin`
+`Compatible` su `262.8665.337` e `262.11879.100`. Corpus non eseguito: grammatica invariata.
+

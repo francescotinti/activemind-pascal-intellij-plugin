@@ -140,6 +140,27 @@ class GdbValuesTest {
     }
 
     @Test
+    fun assignWritesInPlaceAndAnswersTheNewValue() {
+        gdb.on("""-var-create .* "P.X"""", """^done,name="var1",numchild="0",value="3",type="LONGINT",has_more="0"""")
+        gdb.on("""-var-assign var1 30""", """^done,value="30"""")
+        assertEquals("30", values.assign("1", 0, "P.X", " 30 ").await())
+        assertEquals(listOf("-var-create --thread 1 --frame 0 - * \"P.X\"", "-var-assign var1 30", "-var-delete var1"), gdb.commands)
+    }
+
+    @Test
+    fun aRefusedAssignmentFailsAndStillDeletes() {
+        gdb.on("""-var-create .* "P.X"""", """^done,name="var1",numchild="0",value="3",type="LONGINT",has_more="0"""")
+        gdb.on("""-var-assign var1 abc""", """^error,msg="No symbol \"abc\" in current context."""")
+        try {
+            values.assign("1", 0, "P.X", "abc").await()
+            org.junit.Assert.fail("expected a failure")
+        } catch (e: java.util.concurrent.ExecutionException) {
+            assertEquals("No symbol \"abc\" in current context.", e.cause?.message)
+        }
+        assertTrue(gdb.commands.contains("-var-delete var1"))
+    }
+
+    @Test
     fun aFailedCreateFailsTheQuestion() {
         gdb.on("""-var-create .* "Nope"""", """^error,msg="-var-create: unable to create variable object"""")
         try {

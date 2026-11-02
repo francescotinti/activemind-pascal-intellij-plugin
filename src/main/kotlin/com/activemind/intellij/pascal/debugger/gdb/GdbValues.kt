@@ -83,6 +83,23 @@ class GdbValues(private val client: GdbClient) {
         return chain
     }
 
+    /**
+     * `-var-assign` on [expression]: the new value as GDB prints it after the assignment (1.40.0). [newValue]
+     * is GDB expression text (`30`, `clRed`, `1+1`); strings are refused by the caller — an AnsiString has
+     * reference counting behind it that an assignment from GDB would not honour.
+     */
+    fun assign(threadId: String, frameLevel: Int, expression: String, newValue: String): CompletableFuture<String> =
+        create(threadId, frameLevel, expression).thenCompose { (name, _) ->
+            client.send("-var-assign $name ${newValue.trim()}")
+                .handle { result, error -> result to error }
+                .thenCompose { (result, error) ->
+                    delete(name).thenApply {
+                        if (error != null) throw (error as? CompletionException ?: CompletionException(error))
+                        result.results.string("value") ?: ""
+                    }
+                }
+        }
+
     /** Every valid index of the array [info] describes. */
     fun indicesOf(info: GdbValueInfo): IntRange {
         info.type?.let { ARRAY_BOUNDS.matchEntire(it) }?.let { match ->

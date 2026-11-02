@@ -3,11 +3,14 @@ package com.activemind.intellij.pascal.debugger
 import com.activemind.intellij.pascal.PascalBundle
 import com.activemind.intellij.pascal.debugger.gdb.GdbBreakpoint
 import com.activemind.intellij.pascal.debugger.gdb.GdbClient
-import com.intellij.icons.AllIcons
+import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.application.WriteAction
 import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.xdebugger.breakpoints.XBreakpointHandler
 import com.intellij.xdebugger.breakpoints.XBreakpointProperties
+import com.intellij.xdebugger.XDebuggerManager
 import com.intellij.xdebugger.breakpoints.XLineBreakpoint
+import com.intellij.xdebugger.breakpoints.XLineBreakpointType
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -16,8 +19,7 @@ import java.util.concurrent.ConcurrentHashMap
  * The platform registers every enabled breakpoint before the program starts and again whenever one is
  * added or re-enabled, and unregisters on removal or disabling; both work while the program runs, because
  * `-break-insert` and `-break-delete` are accepted in `mi-async` mode. GDB answers with the line it really
- * placed the breakpoint on; when that differs from the requested line the marker's tooltip says so (moving
- * the marker itself is a later slice). A `pending` answer means GDB found no code for that file and line:
+ * placed the breakpoint on; when that differs from the requested line the marker is moved there (1.40.0). A `pending` answer means GDB found no code for that file and line:
  * one retry by basename covers a DWARF path spelled differently from the editor's, then it is invalid.
  */
 class PascalBreakpointHandler(
@@ -65,13 +67,36 @@ class PascalBreakpointHandler(
             byNumber[info.number] = breakpoint
             val requestedLine = breakpoint.line + 1
             if (info.line != null && info.line != requestedLine) {
-                process.session.updateBreakpointPresentation(
-                    breakpoint,
-                    AllIcons.Debugger.Db_verified_breakpoint,
-                    PascalBundle.message("debug.breakpoint.moved", info.line),
-                )
+                relocate(breakpoint, info.line - 1)
             } else {
                 process.session.setBreakpointVerified(breakpoint)
+            }
+        }
+    }
+
+    /**
+     * Moves the marker to the line GDB placed the breakpoint on (1.40.0): a breakpoint on a line without code
+     * — a declaration, a blank line before `begin` — lands on the next line with code, and the user should see
+     * it there, not read it in a tooltip. The platform has no "set line": the breakpoint is removed and one is
+     * added at the real line with the same state, under a write action on the EDT. The platform then
+     * unregisters the old one (its GDB breakpoint is deleted) and registers the new one, which GDB verifies on
+     * the line it asked for — so the move happens once. A breakpoint already on that line absorbs the move.
+     */
+    private fun relocate(breakpoint: XLineBreakpoint<XBreakpointProperties<*>>, newLine: Int) {
+        val project = process.session.project
+        ApplicationManager.getApplication().invokeLater {
+            WriteAction.run<RuntimeException> {
+                val manager = XDebuggerManager.getInstance(project).breakpointManager
+                val alreadyThere = manager.getBreakpoints(PascalLineBreakpointType::class.java)
+                    .any { it !== breakpoint && it.fileUrl == breakpoint.fileUrl && it.line == newLine }
+                if (!alreadyThere) {
+                    @Suppress("UNCHECKED_CAST")
+                    val type = breakpoint.type as XLineBreakpointType<XBreakpointProperties<*>>
+                    val moved = manager.addLineBreakpoint(type, breakpoint.fileUrl, newLine, breakpoint.properties)
+                    moved.isEnabled = breakpoint.isEnabled
+                    moved.suspendPolicy = breakpoint.suspendPolicy
+                }
+                manager.removeBreakpoint(breakpoint)
             }
         }
     }

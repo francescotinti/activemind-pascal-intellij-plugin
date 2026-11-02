@@ -1,13 +1,13 @@
 # Roadmap
 
 What a 2.0 would need, why, and what it would cost. Written 2026-07-28; last revised 2026-11-02, with
-1.39.1 shipped.
+1.40.0 shipped.
 
 `CHANGELOG.md` records what a user would notice in each release; `docs/HISTORY.md` records how the current
 state was reached and what remains unproven. This file is the only forward-looking document, and it is
 opinionated on purpose: a list of everything possible would help nobody choose.
 
-## Where 1.39.0 stands
+## Where 1.40.0 stands
 
 - **The debugger exists** (1.37.0, ADR-0003): Linux x86_64 with GDB/MI — breakpoints, continue/pause/stop,
   step over/into/out (into stays in the project's code), call stack, locals and arguments with strings as
@@ -15,7 +15,8 @@ opinionated on purpose: a list of everything possible would help nobody choose.
   read from fields or trivial getters, getters and methods with scalar results called, dangerous calls
   refused with the argument's value shown. Since 1.39.0 records, objects (ancestors flattened) and arrays
   (paged) expand into their fields; a Globals group shows a program's or unit's variables, which GDB never lists
-  as locals; locals carry the source's names. What it does not do yet is listed under "The debugger" below.
+  as locals; locals carry the source's names; since 1.40.0 scalars can be changed in place and a breakpoint
+  moves to the line GDB stops on. What it does not do yet is listed under "The debugger" below.
 - 1174 tests green; Plugin Verifier reports `Compatible` against both `262.8665.337` (the compile target)
   and `262.11879.100` (2026.2.4), with no deprecated, experimental or internal API.
 - Corpus: **62.4 % of Free Pascal's own 7 595 source files parse with zero error elements** (4 742 files),
@@ -108,12 +109,16 @@ arrays by index in pages of a hundred, never listed (a `TStringItemList` is `arr
 answering on it); the Globals group from the PSI — a program's main body had an empty Variables view, since its
 variables are globals; locals named as the source names them.
 
+**1.40.0 (done):** Set Value on scalars through `-var-assign` (the only assignment GDB's Pascal mode honours:
+`-gdb-set var X=5` silently does nothing, `X := 5` evaluated works); strings and aggregates refused; the breakpoint
+marker relocated to GDB's line by remove-and-add in a write action (the platform has no "set line").
+
 **Next slices, in order:**
 
-1. **Changing values** (`XValueModifier` → `-var-assign` / `-gdb-set var`), and indexed properties or getters
-   with logic returning strings — through a helper routine compiled into the program, or not at all.
-2. **Breakpoint relocation of the marker** itself, conditions and hit counts (`-break-condition`), log
-   breakpoints; **Run to Cursor** (`-exec-until`).
+1. Indexed properties or getters with logic returning strings — through a helper routine compiled into the
+   program, or not at all.
+2. Conditions and hit counts on breakpoints (`-break-condition`, `-break-after`), log breakpoints; **Run to
+   Cursor** (`-exec-until`).
 3. **Exceptions**: stop on `fpc_raiseexception` with the exception's class and message; then threads.
 4. The expression editor as a code fragment with completion against the frame's scope.
 5. macOS with LLDB, Windows with Lazarus' GDB — after Linux is solid.

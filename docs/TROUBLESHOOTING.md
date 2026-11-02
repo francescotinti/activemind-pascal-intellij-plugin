@@ -290,11 +290,12 @@ qualcosa), un eseguibile compilato senza `-g` perché *Build before run* è spen
 errore viene ignorato, ma un gdb più vecchio di 10 può rifiutare `mi-async`. Riprodurre a mano:
 `gdb --interpreter=mi -nx -q ./programma`, poi i comandi di `GdbStartup.commands` uno per riga.
 
-## 28.19 Debug: il tooltip del breakpoint dice "Set at line N, the nearest line with code"
+## 28.19 Debug: il breakpoint si sposta da solo di qualche riga
 
 Non è un errore: la riga scelta non ha codice (una dichiarazione, un `type`, una riga vuota prima del
-`begin`) e gdb ha spostato il breakpoint alla prima riga con codice. Il marker resta dove è stato messo
-nella 1.37.0; lo spostamento del marker è una fetta successiva. Un breakpoint "No code at this line" invece
+`begin`) e gdb ha messo il breakpoint alla prima riga con codice; dalla 1.40.0 il marker la segue (rimozione e
+aggiunta sotto write action, con stato e suspend policy conservati; se lì c'è già un breakpoint, quello
+assorbe lo spostamento). Un breakpoint "No code at this line" invece
 non ha trovato nulla nemmeno per nome di file: il file non è nel programma compilato (una unit non usata,
 un `.inc` mai incluso) o il binario è stato compilato senza `-g`.
 

@@ -7,6 +7,18 @@ All notable, user-visible changes to the Object Pascal plugin. Format based on
 Engineering detail — decisions, verified facts and things deliberately left out — lives in
 `docs/HISTORY.md`. This file records only what a user of the plugin would notice.
 
+## [1.40.0] — 2026-11-02
+
+### Added
+- **Set Value…** on a scalar in the Variables view, in Evaluate and in watches: integers, floats, booleans,
+  chars, enums and pointers are written in place (`30`, `clRed`, an expression such as `N + 1`). Strings,
+  records, arrays and objects do not offer it: an AnsiString is reference counted and a write from the
+  debugger would not honour it.
+- **A breakpoint moves to the line it really stops on.** Put on a line without code — a declaration, the
+  blank line before `begin` — it used to stay there with a tooltip naming the real line; now the marker
+  moves to that line, keeping its enabled state and suspend policy. A breakpoint already on that line
+  absorbs it.
+
 ## [1.39.1] — 2026-11-02
 
 ### Fixed

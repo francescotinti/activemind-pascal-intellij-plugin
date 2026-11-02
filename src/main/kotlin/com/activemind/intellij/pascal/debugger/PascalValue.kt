@@ -10,7 +10,9 @@ import com.activemind.intellij.pascal.debugger.gdb.PascalGdbValues.Shape
 import com.intellij.icons.AllIcons
 import com.intellij.xdebugger.frame.XCompositeNode
 import com.intellij.xdebugger.frame.XNamedValue
+import com.intellij.xdebugger.XExpression
 import com.intellij.xdebugger.frame.XValueChildrenList
+import com.intellij.xdebugger.frame.XValueModifier
 import com.intellij.xdebugger.frame.XValueNode
 import com.intellij.xdebugger.frame.XValuePlace
 import com.intellij.xdebugger.frame.presentation.XNumericValuePresentation
@@ -96,6 +98,36 @@ class PascalValue(
         Shape.ARRAY -> AllIcons.Debugger.Db_array
         Shape.RECORD -> AllIcons.Nodes.Record
         else -> icon
+    }
+
+    /**
+     * Set Value… on a scalar (1.40.0): integers, floats, booleans, chars, enums, pointers — what `-var-assign`
+     * writes in place. Strings, records, arrays and objects are not offered: an AnsiString is reference
+     * counted and a record would need every field, neither of which GDB can do safely for an fpc program.
+     */
+    override fun getModifier(): XValueModifier? {
+        val described = info ?: return null
+        val shapeNow = shape ?: PascalGdbValues.shapeOf(described)
+        if (shapeNow != Shape.SCALAR) return null
+        return object : XValueModifier() {
+            override fun getInitialValueEditorText(): String? = described.value
+
+            override fun setValue(expression: XExpression, callback: XModificationCallback) {
+                val text = expression.expression.trim()
+                if (text.isEmpty()) {
+                    callback.errorOccurred("")
+                    return
+                }
+                values.assign(threadId, frameLevel, this@PascalValue.expression, text).whenComplete { newValue, error ->
+                    if (error != null) {
+                        callback.errorOccurred(error.cause?.message ?: error.message ?: "")
+                    } else {
+                        info = GdbValueInfo(newValue, described.type, 0)
+                        callback.valueModified()
+                    }
+                }
+            }
+        }
     }
 
     override fun computeChildren(node: XCompositeNode) {

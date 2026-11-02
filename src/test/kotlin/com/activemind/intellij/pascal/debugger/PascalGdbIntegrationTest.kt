@@ -219,6 +219,10 @@ class PascalGdbIntegrationTest {
         assertEquals(PascalGdbValues.Shape.ARRAY, PascalGdbValues.shapeOf(numbers))
         assertEquals(0..2, values.indicesOf(numbers))
         assertEquals(listOf("10", "20", "30"), values.elements("1", 0, "Numbers", numbers, 0, GdbValues.PAGE).get(15, TimeUnit.SECONDS).map { it.value })
+        // Set Value (1.40.0): -var-assign writes in place, on a field and on an element.
+        assertEquals("30", values.assign("1", 0, "P.X", "30").get(15, TimeUnit.SECONDS))
+        assertEquals("99", values.assign("1", 0, "Numbers[1]", "99").get(15, TimeUnit.SECONDS))
+        assertEquals("{X = 30, Y = 4}", session.send("-data-evaluate-expression --thread 1 --frame 0 P").results.string("value"))
         // A ShortString is `{...}` to a variable object and text when evaluated (the 1.39.1 regression).
         val short = values.describe("1", 0, "Short").get(15, TimeUnit.SECONDS)
         assertEquals(PascalGdbValues.Shape.STRING, PascalGdbValues.shapeOf(short))
