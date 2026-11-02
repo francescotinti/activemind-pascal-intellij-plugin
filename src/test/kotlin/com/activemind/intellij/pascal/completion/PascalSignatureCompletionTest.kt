@@ -207,4 +207,21 @@ class PascalSignatureCompletionTest : BasePlatformTestCase() {
         myFixture.finishLookup(com.intellij.codeInsight.lookup.Lookup.NORMAL_SELECT_CHAR)
         assertTrue(myFixture.editor.document.text, myFixture.editor.document.text.contains("T.DescribeAll\n"))
     }
+
+    /**
+     * Choosing a method with parameters leaves the caret inside the parentheses, where Parameter Info is asked to
+     * open (1.35.0). The request itself is a platform call with an alarm and a hint window, not observable in a
+     * light test without `@TestOnly`/`@Internal` API; what is pinned is that the handler has an answer at the
+     * caret the insertion left — the popup would show `Describe(Verbose: Boolean)`.
+     */
+    fun testParameterInfoHasAnAnswerWhereTheInsertionLeavesTheCaret() {
+        val element = lookupFor("Describe")
+        myFixture.lookup.currentItem = element
+        myFixture.finishLookup(com.intellij.codeInsight.lookup.Lookup.NORMAL_SELECT_CHAR)
+        val handler = PascalParameterInfoHandler()
+        val context = com.intellij.testFramework.utils.parameterInfo.MockCreateParameterInfoContext(myFixture.editor, myFixture.file)
+        assertNotNull("an argument list at the caret", handler.findElementForParameterInfo(context))
+        val shown = context.itemsToShow.orEmpty().mapNotNull { (it as? com.activemind.intellij.pascal.psi.PascalRoutineDecl)?.name }
+        assertEquals(listOf("Describe"), shown)
+    }
 }

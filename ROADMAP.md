@@ -7,9 +7,9 @@ What a 2.0 would need, why, and what it would cost. Written 2026-07-28; last rev
 state was reached and what remains unproven. This file is the only forward-looking document, and it is
 opinionated on purpose: a list of everything possible would help nobody choose.
 
-## Where 1.34.0 stands
+## Where 1.35.0 stands
 
-- 1062 tests green; Plugin Verifier reports `Compatible` against both `262.8665.337` (the compile target)
+- 1068 tests green; Plugin Verifier reports `Compatible` against both `262.8665.337` (the compile target)
   and `262.11879.100` (2026.2.4), with no deprecated, experimental or internal API.
 - Corpus: **52.8 % of Free Pascal's own 7 595 source files parse with zero error elements** (4 012 files),
   at **9.73 error elements per 1000 lines** (29 743 elements) over 3.06 M lines, zero exceptions, zero files
@@ -167,14 +167,16 @@ reference, which knows unit qualifiers only):
   remaining cost is that *classifying* a heritage clause still needs resolution, because a type's
   kind is not in its stub.
 
-## Asked for on 2026-11-01 — done in 1.31.0–1.34.0
+## Asked for on 2026-11-01 — done in 1.31.0–1.35.0
 
 Three yeses from the owner while testing 1.30.0, shipped the same day: dead conditional branches are trivia
 for the parser (1.31.0, ADR-0002); the implicit `System`/`ObjPas` units and `TObject` as the ancestor of
 every class (1.32.0); Quick Documentation on the compiler builtins (1.33.0 — `Ctrl+B` on `WriteLn` cannot
 go anywhere, `Ctrl+Q` says why). Then, testing 1.33.0: the member popup on the dot, with parameters, types,
-icons and the documentation card beside it (1.34.0). Left out there, by API status: a documentation card for
-a *builtin* inside the popup (`LookupElementDocumentationTargetProvider` is experimental).
+icons and the documentation card beside it (1.34.0); then Parameter Info opening by itself after a method is
+chosen, and the expected type ranking the candidates inside the parentheses (1.35.0). Left out there, by API
+status: a documentation card for a *builtin* inside the popup (`LookupElementDocumentationTargetProvider` is
+experimental).
 
 ## Cheap and immediately visible — done in 1.10.0
 

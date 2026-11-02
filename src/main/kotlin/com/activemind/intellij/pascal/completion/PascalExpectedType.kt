@@ -16,14 +16,47 @@ import com.intellij.psi.util.PsiTreeUtil
  * filter: guessing wrong must cost the user a worse ordering, never a missing candidate — which is why
  * this returns null freely rather than reaching for a plausible answer.
  *
- * Recognised today: the right-hand side of an assignment, and the initialiser of a variable declaration.
- * A parameter position needs overload resolution against a partially typed argument list, which is a
- * different problem and is deliberately not attempted here.
+ * Recognised: the right-hand side of an assignment, the initialiser of a variable declaration and, since
+ * 1.35.0, an argument position — `Show(<caret>)` expects the type of `Show`'s first parameter. No overload
+ * resolution is attempted against the half-typed argument list: every candidate is asked for its parameter at
+ * that position, and the answer counts only when they all agree.
  */
 object PascalExpectedType {
 
     fun at(position: PsiElement): PascalType? =
-        fromAssignment(position) ?: fromVariableInitialiser(position)
+        fromAssignment(position) ?: fromVariableInitialiser(position) ?: fromArgument(position)
+
+    /**
+     * `Call(<caret>)`, `Call(1, <caret>)`, `Obj.Method(<caret>)` — the type of the parameter at the caret's position
+     * (1.35.0). Positions count names, not groups: `A, B: Integer` is two positions of `Integer`, as the caller
+     * counts them. The candidates are the same `PascalParameterInfoHandler` shows, qualified calls included; the
+     * answer counts only when every candidate agrees on the type — overloads that disagree give null, and the
+     * list keeps its ordinary order.
+     */
+    private fun fromArgument(position: PsiElement): PascalType? {
+        val argumentList = PsiTreeUtil.getParentOfType(position, com.activemind.intellij.pascal.psi.PascalArgumentList::class.java)
+            ?: return null
+        val index = com.intellij.lang.parameterInfo.ParameterInfoUtils.getCurrentParameterIndex(
+            argumentList.node,
+            position.textOffset,
+            PascalTypes.COMMA,
+        )
+        if (index < 0) return null
+        val candidates = PascalParameterInfoHandler().candidateRoutines(argumentList)
+        val types = candidates.mapNotNull { routine -> parameterTypeAt(routine, index) }
+        if (types.isEmpty()) return null
+        return if (types.map { it.presentableName }.toSet().size == 1) types.first().meaningful() else null
+    }
+
+    private fun parameterTypeAt(routine: com.activemind.intellij.pascal.psi.PascalRoutineDecl, index: Int): PascalType? {
+        var position = 0
+        for (parameter in routine.routineHeading?.parameterList?.parameterList.orEmpty()) {
+            val names = parameter.identifierList?.node?.getChildren(null)?.count { it.elementType == PascalTypes.IDENTIFIER } ?: 1
+            if (index < position + names) return parameter.typeRef?.let(PascalTypeInference::typeOfTypeRef)
+            position += names
+        }
+        return null
+    }
 
     /** `Target := <caret>` — the expected type is the target's. */
     private fun fromAssignment(position: PsiElement): PascalType? {

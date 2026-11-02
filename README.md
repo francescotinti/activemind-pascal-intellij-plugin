@@ -51,7 +51,8 @@ opens when you type `(`. Postfix completion wraps a statement expression in the 
 after it — `Done.if` + Tab gives `if Done then`, and `.ifn`, `.nil`, `.notnil`, `.for`, `.while` and
 `.with` do the same, with `.for` reading the type to choose between counting to `N - 1` and running
 `Low` to `High`. The member popup opens on the dot, each item with its parameters, its type and its icon, and
-the documentation card beside the popup shows the selected declaration. Also Quick Documentation — on
+the documentation card beside the popup shows the selected declaration; choosing a method opens Parameter Info
+inside its parentheses, where the variables of the expected type are ranked first. Also Quick Documentation — on
 declarations and on the compiler's own builtins, where `Ctrl+B` has nowhere to go — sixteen live templates, Optimize Imports, a formatter that
 honours the Code Style page, folding, brace matching that pairs `end` with the block that actually
 opened it, and a Structure View that shows a type's kind, a field's type, a method's directives and the

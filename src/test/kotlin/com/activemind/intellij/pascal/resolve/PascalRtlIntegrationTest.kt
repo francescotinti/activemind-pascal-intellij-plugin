@@ -255,5 +255,14 @@ class PascalRtlIntegrationTest : BasePlatformTestCase() {
         assertEquals("Int64", com.intellij.codeInsight.lookup.LookupElementPresentation().also(position::renderElement).typeText)
         val free = items["Free"] ?: error("Free not offered")
         assertEquals("objpash.inc", free.psiElement?.containingFile?.name)
+
+        // Choosing the method: `()` with the caret inside, and Parameter Info has the real signature there (1.35.0).
+        myFixture.lookup.currentItem = writeDWord
+        myFixture.finishLookup(com.intellij.codeInsight.lookup.Lookup.NORMAL_SELECT_CHAR)
+        assertTrue(myFixture.editor.document.text, myFixture.editor.document.text.contains("Stream.WriteDWord()"))
+        val context = com.intellij.testFramework.utils.parameterInfo.MockCreateParameterInfoContext(myFixture.editor, myFixture.file)
+        assertNotNull(com.activemind.intellij.pascal.completion.PascalParameterInfoHandler().findElementForParameterInfo(context))
+        val signatures = context.itemsToShow.orEmpty().mapNotNull { (it as? com.activemind.intellij.pascal.psi.PascalRoutineDecl)?.routineHeading?.text?.replace(Regex("\\s+"), " ") }
+        assertTrue("WriteDWord's heading from classesh.inc, got $signatures", signatures.any { it.contains("WriteDWord") && it.contains("Cardinal") })
     }
 }

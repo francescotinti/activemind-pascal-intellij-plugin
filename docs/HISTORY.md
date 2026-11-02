@@ -3792,3 +3792,36 @@ solo gli scope lookup. Per i builtin nel popup servirebbe `LookupElementDocument
 1062 test, 0 failures (RTL reale 7/7: il popup su un vero `TStream` offre `WriteDWord` con i parametri e
 `psiElement` in `classesh.inc`, `Position` di tipo `Int64`, `Free` da `objpash.inc`); `verifyPlugin`
 `Compatible` su entrambe le build. Non eseguito: `corpusTest` (nessuna modifica al parser).
+
+## 1.35.0 — Dopo il metodo scelto, i parametri attesi
+
+Provando la 1.34.0: scelto `WriteDWord` dal popup, l'owner si aspettava che "il completamento proseguisse
+ricordando il tipo di ogni variabile attesa", come in Java. Sono due cose, e mancavano entrambe a metà.
+
+**Parameter Info non si apriva dopo l'inserimento.** Il typed handler lo chiede quando l'utente *digita* `(`;
+l'insert handler di `lookupFor` scriveva `()` e spostava il caret dentro senza chiedere niente — nessun
+carattere digitato, nessun handler. Una riga, la stessa che fa Java nel suo insert handler:
+`AutoPopupController.autoPopupParameterInfo(editor, declaration)` (pubblica, già usata dal typed handler), solo
+nel ramo che scrive le parentesi. Il popup resta soggetto all'impostazione *Show parameter name hints*. Non è
+osservabile in un test light: la richiesta passa da un alarm e da una finestra di hint, e l'unico modo di
+attenderla (`waitForDelayedActions`) è `@TestOnly` e `@Internal`. Il test pinna ciò che il plugin calcola —
+che `PascalParameterInfoHandler` ha una risposta esattamente nel punto in cui l'inserimento lascia il caret,
+`T.Describe(|)`, e sulla RTL vera `procedure WriteDWord(d : Cardinal)` — e la richiesta si verifica a mano.
+
+**Il tipo atteso in posizione di argomento.** `PascalExpectedType` conosceva l'assegnamento e l'inizializzatore
+e dichiarava di non tentare la posizione di argomento "perché richiede la risoluzione degli overload su una
+lista a metà". Non la richiede: si chiede a **ogni** candidato (gli stessi del Parameter Info, chiamate
+qualificate comprese — `candidateRoutines` resa `internal`) il tipo del parametro alla posizione del caret
+(`ParameterInfoUtils.getCurrentParameterIndex`, virgole a profondità zero; `A, B: Integer` conta due posizioni,
+come conta il chiamante) e si risponde solo se tutti concordano. Overload che dissentono → null, ordine
+ordinario: classificare per rumore è peggio che non classificare, e il ranking non è mai un filtro (§13.1
+livello 5). Cinque test, due dei quali guardie (erano verdi anche prima: l'ordine alfabetico coincideva).
+
+Un inciampo di strumento, annotato perché costa un giro: uno script di patch con più `assert` scrive i file
+che precedono l'asserzione fallita e non quelli che la seguono; il test "rosso" che resta rosso dopo
+l'implementazione può voler dire che l'implementazione non è mai arrivata sul disco. Prima `grep`, poi ragionare.
+
+### Gate
+
+1068 test, 0 failures (RTL reale 7/7); `verifyPlugin` `Compatible` su entrambe le build. Non eseguito:
+`corpusTest` (parser invariato).

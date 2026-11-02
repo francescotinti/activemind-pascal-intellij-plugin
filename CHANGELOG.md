@@ -7,6 +7,17 @@ All notable, user-visible changes to the Object Pascal plugin. Format based on
 Engineering detail — decisions, verified facts and things deliberately left out — lives in
 `docs/HISTORY.md`. This file records only what a user of the plugin would notice.
 
+## [1.35.0] — 2026-11-02
+
+### Added
+- **Parameter Info opens by itself after choosing a method.** Picking `WriteDWord` from the popup writes
+  `Stream.WriteDWord()` with the caret inside and shows `d: Cardinal` at once — the parameter the caret is in,
+  highlighted, following the caret from argument to argument — as typing `(` already did.
+- **Inside the parentheses, the expected type ranks first.** In `Show(<caret>)` the variables of the first
+  parameter's type come first, in `Show(1, <caret>)` those of the second; on a method call the same. Ranking
+  only, never filtering: everything stays offered, and when two overloads disagree on the type at that position
+  the list keeps its ordinary order.
+
 ## [1.34.0] — 2026-11-01
 
 ### Added

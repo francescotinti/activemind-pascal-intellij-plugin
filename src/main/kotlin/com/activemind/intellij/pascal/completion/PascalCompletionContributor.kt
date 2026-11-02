@@ -235,6 +235,10 @@ private class PascalCompletionProvider : CompletionProvider<CompletionParameters
                 if (declaration is PascalRoutineDecl && declaration.takesArguments()) {
                     ctx.document.insertString(ctx.tailOffset, "()")
                     ctx.editor.caretModel.moveToOffset(ctx.tailOffset - 1)
+                    // The caret now sits where the arguments go: ask for Parameter Info, as typing `(` would
+                    // (1.35.0). Nothing was typed, so no typed handler will — Java's insert handler does the same.
+                    com.intellij.codeInsight.AutoPopupController.getInstance(ctx.project)
+                        .autoPopupParameterInfo(ctx.editor, declaration)
                 }
             }
 

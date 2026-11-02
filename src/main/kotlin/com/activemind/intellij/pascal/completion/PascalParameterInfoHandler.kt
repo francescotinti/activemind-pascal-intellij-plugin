@@ -77,7 +77,7 @@ class PascalParameterInfoHandler : ParameterInfoHandler<PascalArgumentList, Pasc
      * Routines the call might target. All same-named candidates are shown, so an overload set is
      * presented rather than one arbitrarily chosen signature (CLAUDE.md §12.6).
      */
-    private fun candidateRoutines(argumentList: PascalArgumentList): List<PascalRoutineDecl> {
+    internal fun candidateRoutines(argumentList: PascalArgumentList): List<PascalRoutineDecl> {
         val callee = calleeLeafOf(argumentList) ?: return emptyList()
         // The SAME collector the references use, so Parameter Info and Ctrl+Click can never
         // disagree about what the call might target. No arity filtering here on purpose: while

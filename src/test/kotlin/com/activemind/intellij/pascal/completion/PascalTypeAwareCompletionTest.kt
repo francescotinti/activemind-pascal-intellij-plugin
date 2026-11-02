@@ -116,4 +116,86 @@ class PascalTypeAwareCompletionTest : BasePlatformTestCase() {
             offered.containsAll(listOf("Unrelated", "Another")),
         )
     }
+
+    // ---- argument positions (1.35.0): the parameter's type is the expected one, ranking only
+
+    private val show = """
+        program P;
+        procedure Show(Value: Integer; const Caption: string);
+        begin
+        end;
+        var
+          Total: Integer;
+          Name: string;
+        begin
+          %s
+        end.
+        """.trimIndent()
+
+    fun testTheFirstArgumentExpectsTheFirstParametersType() {
+        val offered = items(show.format("Show(<caret>);"))
+        assertTrue("both offered, got $offered", offered.containsAll(listOf("Total", "Name")))
+        assertTrue("Total (Integer) before Name (string), got $offered", offered.indexOf("Total") < offered.indexOf("Name"))
+    }
+
+    fun testTheSecondArgumentExpectsTheSecondParametersType() {
+        val offered = items(show.format("Show(1, <caret>);"))
+        assertTrue("both offered, got $offered", offered.containsAll(listOf("Total", "Name")))
+        assertTrue("Name (string) before Total (Integer), got $offered", offered.indexOf("Name") < offered.indexOf("Total"))
+    }
+
+    fun testAQualifiedCallExpectsTheMethodsParameterType() {
+        val offered = items(
+            """
+            program P;
+            type
+              TThing = class
+                function Describe(Verbose: Boolean): AnsiString;
+              end;
+            var
+              T: TThing;
+              Count: Integer;
+              Flag: Boolean;
+            begin
+              T.Describe(<caret>);
+            end.
+            """.trimIndent(),
+        )
+        assertTrue("both offered, got $offered", offered.containsAll(listOf("Flag", "Count")))
+        assertTrue("Flag (Boolean) before Count (Integer), got $offered", offered.indexOf("Flag") < offered.indexOf("Count"))
+    }
+
+    fun testOverloadsThatDisagreeChangeNothing() {
+        val offered = items(
+            """
+            program P;
+            procedure Add(A: Integer); begin end;
+            procedure Add(S: string); begin end;
+            var
+              Name: string;
+              Total: Integer;
+            begin
+              Add(<caret>);
+            end.
+            """.trimIndent(),
+        )
+        assertTrue("both offered, got $offered", offered.containsAll(listOf("Name", "Total")))
+        assertTrue("declaration order kept when the overloads disagree, got $offered", offered.indexOf("Name") < offered.indexOf("Total"))
+    }
+
+    fun testAParameterGroupCountsOnePositionPerName() {
+        val offered = items(
+            """
+            program P;
+            procedure Pair(A, B: Integer; const S: string); begin end;
+            var
+              Name: string;
+              Total: Integer;
+            begin
+              Pair(1, <caret>);
+            end.
+            """.trimIndent(),
+        )
+        assertTrue("Total (Integer, second position of `A, B: Integer`) before Name, got $offered", offered.indexOf("Total") < offered.indexOf("Name"))
+    }
 }
