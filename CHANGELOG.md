@@ -7,6 +7,25 @@ All notable, user-visible changes to the Object Pascal plugin. Format based on
 Engineering detail — decisions, verified facts and things deliberately left out — lives in
 `docs/HISTORY.md`. This file records only what a user of the plugin would notice.
 
+## [1.44.0] — 2026-11-03
+
+### Added
+- **RTL containers shown as their contents.** A `TStringList` (or a `TStrings` holding one), a `TList`, a
+  `TObjectList`, a `TFPList` and a `TFPObjectList` read `TStringList (3 items)` in the Variables view and expand
+  into their items: the strings of a string list, the pointers of a list, the objects of an object list with
+  their real class and fields. The raw fields are still there, in a *Fields* group under the items. Items
+  come a hundred at a time, like arrays.
+- **`TDateTime`, `TDate` and `TTime` read as dates and times** (`2026-11-03 10:30:15`), **`Currency` as a
+  decimal** (`12.3456`), instead of a count of days and an integer scaled by ten thousand.
+
+### Changed
+- The VMT pointer fpc puts first in every object (`_vptr$TOBJECT`) is no longer listed among the fields.
+
+### Known limits
+- A list is recognised by its declared class, or by its run-time class for a `TStrings`; a `TList` variable
+  holding a `TObjectList` shows pointers. Generic `TFPGList<T>`, `TDictionary` and `TCollection` are not yet
+  read.
+
 ## [1.43.0] — 2026-11-03
 
 ### Added

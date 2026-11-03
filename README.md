@@ -117,15 +117,16 @@ information and stops on your breakpoints — on a condition written in Pascal, 
 breakpoint, or where an exception is raised (the *Pascal Exceptions* entry, on by default), with its class
 and message. Step over, into and out of your own code (the RTL is skipped), Run to Cursor, read the call stack
 and the locals, arguments and globals of every frame (records, classes and arrays expand into their fields,
-arrays a hundred elements at a time; scalars can be changed in place), evaluate expressions and watches with
+arrays a hundred elements at a time, a `TStringList` or an object list as its items, dates and currencies as
+such; scalars can be changed in place), evaluate expressions and watches with
 properties and getters, type into the program's console. Evaluate, watches and a breakpoint's Condition and
 Log fields complete and navigate in the scope of the frame or of the breakpoint's line. Set the GDB
 executable in the same settings page, or leave it empty for the one on PATH.
 
 Not yet: threads, exception filters by class, debugging on macOS and Windows, hit counts on breakpoints,
 member completion after `Self.`, `Length`/`Count`/`Position` in Evaluate (they are not in the debug
-information), and RTL containers such as `TStringList` shown as their items (the next slice). `ROADMAP.md`
-says what the next slices are and what a 2.0 would need.
+information), and generic or dictionary containers (`TFPGList<T>`, `TDictionary`) shown as their items — the
+RTL's `TStringList` and object lists are. `ROADMAP.md` says what the next slices are and what a 2.0 would need.
 
 ## Installing
 

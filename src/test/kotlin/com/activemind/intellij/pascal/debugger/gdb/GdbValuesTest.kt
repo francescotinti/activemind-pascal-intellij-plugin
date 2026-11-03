@@ -79,11 +79,12 @@ class GdbValuesTest {
         gdb.on("""-var-list-children --all-values var7.TBase""", """^done,numchild="2",children=[child={name="var7.TBase.TObject",exp="TObject",numchild="1",value="{...}",type="TObject"},child={name="var7.TBase.BaseId",exp="BaseId",numchild="0",value="1",type="LONGINT"}],has_more="0"""")
         gdb.on("""-var-list-children --all-values var7.TBase.TObject""", """^done,numchild="1",children=[child={name="var7.TBase.TObject._vptr${'$'}TOBJECT",exp="_vptr${'$'}TOBJECT",numchild="0",value="0x4a8d30",type="POINTER"}],has_more="0"""")
         val fields = values.fields("1", 0, "Dog").await()
-        assertEquals(listOf("_vptr\$TOBJECT", "BaseId", "Name", "Legs", "Pos", "Tags"), fields.map { it.label })
-        assertEquals("Dog.BaseId", fields[1].expression)
-        assertEquals("Dog.Pos", fields[4].expression)
-        assertEquals(2, fields[4].numChildren)
-        assertEquals(GdbChild("Tags", "Dog.Tags", "[2]", "array [0..1] of ANSISTRING", 2), fields[5])
+        assertEquals(listOf("BaseId", "Name", "Legs", "Pos", "Tags"), fields.map { it.label })
+        // The VMT pointer fpc puts first is not listed (1.44.0): the user's fields start at index 0.
+        assertEquals("Dog.BaseId", fields[0].expression)
+        assertEquals("Dog.Pos", fields[3].expression)
+        assertEquals(2, fields[3].numChildren)
+        assertEquals(GdbChild("Tags", "Dog.Tags", "[2]", "array [0..1] of ANSISTRING", 2), fields[4])
         assertTrue(gdb.commands.last() == "-var-delete var7")
     }
 
@@ -169,5 +170,13 @@ class GdbValuesTest {
         } catch (e: java.util.concurrent.ExecutionException) {
             assertEquals("-var-create: unable to create variable object", e.cause?.message)
         }
+    }
+
+    @Test
+    fun theVmtPointerFieldIsNotAField() {
+        gdb.on(""".*-var-create .*"Dog"""", """^done,name="var1",numchild="2",value="0x1",type="TDOG",has_more="0"""")
+        gdb.on("""-var-list-children --all-values var1""", """^done,numchild="2",children=[child={name="var1._vptr${'$'}TOBJECT",exp="_vptr${'$'}TOBJECT",numchild="0",value="0x467100",type="^POINTER"},child={name="var1.Legs",exp="Legs",numchild="0",value="4",type="LONGINT"}],has_more="0"""")
+        val fields = GdbValues(client).fields("1", 0, "Dog").await()
+        assertEquals(listOf("Legs"), fields.map { it.label })
     }
 }

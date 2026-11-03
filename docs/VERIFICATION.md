@@ -137,6 +137,12 @@ valid properties. The actual legacy ones are `targetOutputDir` (lexer) and `targ
   hit, `Pos <> 3` and `(N > 1) and (Pos = 4)` never hold — while the same condition registered under manual
   `language pascal` compares; `set language pascal` after the registration does not repair it. Hence
   `GdbStartup` pins `-gdb-set language pascal` (required) before the program is loaded.
+  1.44.0 (GDB 18.1 / fpc 3.2.3, measured, no new platform API): `TStringList` keeps `FCOUNT` and `FLIST^[i]`
+  (a `TSTRINGITEM` record printed with `FSTRING` and `FOBJECT`; `.FSTRING` after an index does not parse in GDB's
+  Pascal mode), `TList`/`TObjectList`/`TFPObjectList` wrap a `TFPList` in `FLIST`; an object-list element is a
+  `POINTER` whose class is in the VMT and `^TThing(ptr)` is then an ordinary object; the DWARF keeps `TDATETIME`,
+  `TDATE`, `TTIME` and `CURRENCY` as type names. `XCompositeNode.tooManyChildren(int, Runnable)` and
+  `XValueChildrenList.addBottomGroup` as in 1.39.0.
   1.43.0 (`javap -v -p` on `262.8665.337`): `XDebuggerEditorsProviderBase` — `createDocument(Project, XExpression,
   XSourcePosition, EvaluationMode)`, `createExpressionCodeFragment(Project, String, PsiElement, boolean)`,
   `getContextElement(VirtualFile, int, Project)` — clean, but the default `getContextElement` calls

@@ -1,13 +1,13 @@
 # Roadmap
 
 What a 2.0 would need, why, and what it would cost. Written 2026-07-28; last revised 2026-11-03, with
-1.43.0 shipped.
+1.44.0 shipped.
 
 `CHANGELOG.md` records what a user would notice in each release; `docs/HISTORY.md` records how the current
 state was reached and what remains unproven. This file is the only forward-looking document, and it is
 opinionated on purpose: a list of everything possible would help nobody choose.
 
-## Where 1.43.0 stands
+## Where 1.44.0 stands
 
 - **The debugger exists** (1.37.0, ADR-0003): Linux x86_64 with GDB/MI — breakpoints, continue/pause/stop,
   step over/into/out (into stays in the project's code), call stack, locals and arguments with strings as
@@ -20,9 +20,10 @@ opinionated on purpose: a list of everything possible would help nobody choose.
   by the plugin), log instead of stopping, can be temporary, and Run to Cursor works; since 1.41.3 GDB's language
   is pinned to Pascal, so a numeric condition compares instead of assigning; since 1.42.0 the program stops where
   an exception is raised, with its class and message; since 1.43.0 Evaluate, watches and conditions are code
-  fragments completed and resolved in the frame's scope. What it does not do yet is listed under "The debugger" below.
-- 1211 tests green (12 opt-in platform tests skipped without their environment), `fpcIntegrationTest` 12/12
-  against real fpc and gdb (7 compiler, 5 debugger); Plugin Verifier reports `Compatible` against both `262.8665.337` (the compile target)
+  fragments completed and resolved in the frame's scope; since 1.44.0 the RTL's lists show their items and dates
+  and currencies read as such. What it does not do yet is listed under "The debugger" below.
+- 1224 tests green (13 opt-in platform tests skipped without their environment), `fpcIntegrationTest` 13/13
+  against real fpc and gdb (7 compiler, 6 debugger); Plugin Verifier reports `Compatible` against both `262.8665.337` (the compile target)
   and `262.11879.100` (2026.2.4), with no deprecated, experimental or internal API.
 - Corpus: **62.4 % of Free Pascal's own 7 595 source files parse with zero error elements** (4 742 files),
   at **6.17 error elements per 1000 lines** (18 878 elements) over 3.06 M lines, zero exceptions, zero files
@@ -130,10 +131,16 @@ the host in the resolver (`PascalExpressionFragments`, `resolve/PascalFragmentHo
 navigation in that scope; the Evaluate dialog's "Code fragment" mode hidden, since GDB evaluates expressions,
 not statements.
 
+**1.44.0 (done):** the RTL's containers as their contents — count and element paths measured per class
+(`PascalRtlContainers`), elements read a page at a time with the expression that reaches each (`GdbContainers`),
+an object list's elements cast to their run-time class from the VMT (`GdbObjects`), the raw fields in a *Fields*
+group; `TDateTime` and `Currency` formatted; the VMT pointer hidden.
+
 **Next slices, in order:**
 
-1. RTL containers presented as their contents (1.44.0): `TStringList`, `TList`, `TObjectList`, `TFPList`,
-   `TFPObjectList` expanded as their items rather than their private fields; `TDateTime` and `Currency` readable.
+1. ~~RTL containers presented as their contents~~ — 1.44.0 (`TStringList`, `TStrings` by its run-time class,
+   `TList`, `TObjectList`, `TFPList`, `TFPObjectList`; `TDateTime`/`TDate`/`TTime`, `Currency`). Still open:
+   `TFPGList<T>`, `TDictionary`, `TCollection`; a `TList` holding a `TObjectList`.
 2. Helper routines for what is not in the DWARF — `Length`, `List.Count`, `Stream.Position`, indexed
    properties and getters with logic returning strings — compiled into the program, or not at all.
 3. `Self.` member completion, in the editor and in the expression fields.

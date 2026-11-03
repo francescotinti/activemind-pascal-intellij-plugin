@@ -53,33 +53,15 @@ object GdbExceptions {
             }
 
     private fun className(client: GdbClient, threadId: String, address: String): CompletableFuture<String?> =
-        evaluate(client, threadId, "^POINTER(^POINTER($address)^+$CLASS_NAME_OFFSET)^")
-            .thenCompose { pointer ->
-                val namePointer = pointer.substringBefore(' ')
-                client.send("-data-read-memory-bytes $namePointer 256").thenApply { result ->
-                    result.results.list("memory")?.tuples()?.firstOrNull()?.string("contents")?.let(::classNameFrom)
-                }
-            }
-            .handle { name, _ -> name }
+        GdbObjects.className(client, threadId, 0, address)
 
     private fun message(client: GdbClient, threadId: String, address: String): CompletableFuture<String?> =
         evaluate(client, threadId, "^EXCEPTION($address)^.FMESSAGE")
             .handle { value, _ -> value?.let { PascalGdbValues.cleanString(it.trim()) } }
 
-    /** A ShortString's bytes as `-data-read-memory-bytes` prints them: the length, then that many characters. */
-    fun classNameFrom(hex: String): String? {
-        if (hex.length < 2) return null
-        val length = hex.substring(0, 2).toIntOrNull(16) ?: return null
-        if (length == 0 || hex.length < 2 + 2 * length) return null
-        val bytes = ByteArray(length) { i -> hex.substring(2 + 2 * i, 4 + 2 * i).toInt(16).toByte() }
-        val name = String(bytes, Charsets.ISO_8859_1)
-        return name.takeIf { it.all { c -> c.isLetterOrDigit() || c == '_' || c == '.' || c == '$' } }
-    }
+    /** Kept for the callers of 1.42.0; the reader lives in [GdbObjects]. */
+    fun classNameFrom(hex: String): String? = GdbObjects.classNameFrom(hex)
 
     private fun evaluate(client: GdbClient, threadId: String, expression: String): CompletableFuture<String> =
-        client.send("-data-evaluate-expression --thread $threadId --frame 0 ${GdbClient.quote(expression)}")
-            .thenApply { it.results.string("value") ?: throw GdbException("no value for $expression") }
-
-    /** `vClassName` in fpc's VMT on a 64-bit target: after `vInstanceSize`, `vInstanceSize2` and `vParent`. */
-    private const val CLASS_NAME_OFFSET = 24
+        GdbObjects.evaluate(client, threadId, 0, expression)
 }

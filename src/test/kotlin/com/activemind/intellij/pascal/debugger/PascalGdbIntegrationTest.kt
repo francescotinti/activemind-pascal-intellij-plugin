@@ -2,6 +2,9 @@ package com.activemind.intellij.pascal.debugger
 
 import com.activemind.intellij.pascal.debugger.gdb.GdbBreakpoint
 import com.activemind.intellij.pascal.debugger.gdb.GdbClient
+import com.activemind.intellij.pascal.debugger.gdb.PascalRtlContainers
+import com.activemind.intellij.pascal.debugger.gdb.GdbValueInfo
+import com.activemind.intellij.pascal.debugger.gdb.GdbContainers
 import com.activemind.intellij.pascal.debugger.gdb.GdbEvaluation
 import com.activemind.intellij.pascal.debugger.gdb.GdbFrame
 import com.activemind.intellij.pascal.debugger.gdb.GdbExceptions
@@ -437,6 +440,70 @@ class PascalGdbIntegrationTest {
 
         session.send("-exec-continue")
         assertEquals(GdbStopReason.Exited(217), session.nextStop().reason)
+    }
+
+    private val containers = """
+        program containers;
+        {${'$'}mode objfpc}{${'$'}H+}
+        uses SysUtils, Classes, Contnrs;
+        type TThing = class Name: string; constructor Create(const N: string); end;
+        constructor TThing.Create(const N: string); begin Name := N; end;
+        var
+          SL: TStringList; S: TStrings; OL: TObjectList; FL: TFPList; Empty: TStringList;
+          D: TDateTime; C: Currency; I: Integer;
+        begin
+          SL := TStringList.Create; SL.Add('alpha'); SL.Add('beta'); SL.AddObject('gamma', TObject(Pointer(42)));
+          S := SL;
+          OL := TObjectList.Create(True); OL.Add(TThing.Create('uno')); OL.Add(TThing.Create('due'));
+          FL := TFPList.Create; FL.Add(Pointer(7));
+          Empty := TStringList.Create;
+          D := EncodeDate(2026, 11, 3) + EncodeTime(10, 30, 15, 0);
+          C := 12.3456;
+          I := 1; // stop
+          WriteLn(SL.Count, S.Count, OL.Count, FL.Count, Empty.Count, D, C, I);
+        end.
+    """.trimIndent()
+
+    /** RTL containers as their contents, dates and currencies readable (1.44.0). */
+    @Test
+    fun rtlContainersAreReadAsTheirItems() {
+        val (fpc, gdbPath) = requireToolchain()
+        val session = Session(gdbPath, compile(fpc, "containers.pas", containers))
+        val stopLine = containers.lines().indexOfFirst { it.contains("// stop") } + 1
+        session.send("-break-insert -f " + GdbClient.quote("${session.executable.parent.resolve("containers.pas")}:$stopLine"))
+        session.send("-exec-run")
+        session.nextStop()
+        val gdbContainers = GdbContainers(session.client)
+        val values = GdbValues(session.client)
+
+        val list = gdbContainers.find("1", 0, "SL", values.describe("1", 0, "SL").get(15, TimeUnit.SECONDS).type).get(15, TimeUnit.SECONDS)!!
+        assertEquals(3, list.count)
+        val items = gdbContainers.elements("1", 0, list, 0, 100).get(15, TimeUnit.SECONDS)
+        assertEquals(listOf("alpha", "beta", "gamma"), items.map { PascalRtlContainers.stringItemText(it.value!!) })
+        assertEquals("the item with an object expands", 2, items[2].numChildren)
+        assertEquals(PascalGdbValues.Kind.Str("beta"), PascalGdbValues.summary(PascalGdbValues.Shape.RECORD, GdbValueInfo(items[1].value, items[1].type, items[1].numChildren), null))
+
+        // Declared TStrings, a TStringList at run time: found through the VMT.
+        val viaBase = gdbContainers.find("1", 0, "S", "TSTRINGS").get(15, TimeUnit.SECONDS)!!
+        assertEquals("TSTRINGLIST", viaBase.container.className)
+        assertEquals(3, viaBase.count)
+
+        val objects = gdbContainers.find("1", 0, "OL", "TOBJECTLIST").get(15, TimeUnit.SECONDS)!!
+        val things = gdbContainers.elements("1", 0, objects, 0, 100).get(15, TimeUnit.SECONDS)
+        assertEquals(2, things.size)
+        assertTrue(things[0].expression, things[0].expression.startsWith("^TThing("))
+        val fields = values.fields("1", 0, things[1].expression).get(15, TimeUnit.SECONDS)
+        assertEquals("the element's own class, ancestors flattened, no VMT pointer", listOf("Name"), fields.map { it.label })
+        assertEquals("due", PascalGdbValues.cleanString(fields[0].value!!))
+
+        val pointers = gdbContainers.find("1", 0, "FL", "TFPLIST").get(15, TimeUnit.SECONDS)!!
+        assertEquals(listOf("0x7"), gdbContainers.elements("1", 0, pointers, 0, 100).get(15, TimeUnit.SECONDS).map { it.value })
+        assertEquals(0, gdbContainers.find("1", 0, "Empty", "TSTRINGLIST").get(15, TimeUnit.SECONDS)!!.count)
+
+        val date = values.describe("1", 0, "D").get(15, TimeUnit.SECONDS)
+        assertEquals(PascalGdbValues.Kind.Plain("2026-11-03 10:30:15", "TDATETIME"), PascalGdbValues.classify(date.type, date.value!!))
+        val currency = values.describe("1", 0, "C").get(15, TimeUnit.SECONDS)
+        assertEquals(PascalGdbValues.Kind.Number("12.3456"), PascalGdbValues.classify(currency.type, currency.value!!))
     }
 
     private fun waitUntil(what: String, condition: () -> Boolean) {

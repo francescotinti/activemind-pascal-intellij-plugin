@@ -398,3 +398,14 @@ impostarlo su *Suspend: none* per averne solo il log; un filtro per classe non c
 della RTL sopra il `raise` non sono elencati, è voluto; il frame mostrato è il primo che è un file del progetto su
 disco (`PascalStepPolicy`), altrimenti il frame 1. Il nome della classe viene dalla VMT e il messaggio da
 `^EXCEPTION(addr)^.FMESSAGE`: un oggetto che non discende da `Exception` ha il nome e nessun messaggio.
+
+## 28.27 Debug: una lista mostra i campi invece degli elementi, o una data è un numero
+
+Dalla 1.44.0 `TStringList`, `TList`, `TObjectList`, `TFPList`, `TFPObjectList` (e una `TStrings` che a run time è
+una `TStringList`) si presentano come "TSTRINGLIST (3 items)" ed espandono gli elementi; i campi grezzi stanno nel
+gruppo *Fields*. Se vedi ancora i campi: il tipo dichiarato non è fra questi (una `TList` che contiene una
+`TObjectList` mostra puntatori; `TFPGList<T>`, `TDictionary`, `TCollection` non sono letti), oppure il conteggio
+non è leggibile (lista non ancora creata: `nil` è mostrato come tale). Una data che resta un numero ha un tipo
+che non si chiama `TDateTime`/`TDate`/`TTime` nel DWARF (un alias dell'utente, un `Double`): è il nome del tipo a
+decidere, letto da `-var-create`. Un elemento di una object list che si mostra come puntatore ha una VMT
+illeggibile (oggetto liberato) o un nome di classe non identificatore.

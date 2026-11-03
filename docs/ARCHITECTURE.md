@@ -142,7 +142,9 @@ real gdb, a `FakeGdb` in tests); `GdbStartup` is the ordered list of what gdb is
 shared with the integration test; `GdbModels` are the typed MI answers (breakpoints, frames, stop reasons);
 `GdbExecutable` resolves gdb from the settings field or the PATH; `GdbEvaluation` (1.41.1) evaluates a routine
 of another unit by file scope in GDB's C mode (`'classes.pp'::GetPosition(Stream)`), in one atomic batch that
-returns to `language pascal` (1.41.3); `GdbObjects` reads an object's class name from its VMT; `PascalGdbValues` turns `0x491088 'Rex\000'` into `Rex` and hides the
+returns to `language pascal` (1.41.3); `GdbObjects` reads an object's class name from its VMT; `PascalRtlContainers` and `GdbContainers` (1.44.0) know
+where a `TStringList` or an object list keeps its count and its elements and read them a page at a time;
+`PascalGdbValues` turns `0x491088 'Rex\000'` into `Rex` and hides the
 compiler's `$highVALUES`; `PascalStepPolicy` decides that a stop in a file that is not a project file on
 disk is stepped out of; `PascalInferiorTty` gives the program a pseudo-terminal of its own through a
 holder process under `PtyCommandLine`, so output is live and `ReadLn` works. The root `debugger/` package

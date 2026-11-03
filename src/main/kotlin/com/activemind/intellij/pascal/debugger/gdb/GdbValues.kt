@@ -128,6 +128,8 @@ class GdbValues(private val client: GdbClient) {
             for (child in children) {
                 val childName = child.string("name") ?: continue
                 val exp = child.string("exp") ?: continue
+                // The VMT pointer fpc puts first in every object is not a field the user wrote (1.44.0).
+                if (exp.startsWith("_vptr")) continue
                 val info = infoOf(child)
                 chain = if (isAncestor(exp, info)) {
                     chain.thenCompose { collected -> listFlattened(childName, expression).thenApply { collected + it } }

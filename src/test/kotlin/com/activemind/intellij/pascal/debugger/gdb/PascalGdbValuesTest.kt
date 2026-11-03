@@ -141,4 +141,30 @@ class PascalGdbValuesTest {
         assertEquals(listOf("SUM", "I"), PascalGdbValues.visibleVariables(variables, "Sum").map { it.name })
         assertEquals(listOf("SUM", "I"), PascalGdbValues.visibleVariables(variables, "\$main").map { it.name })
     }
+
+    @Test
+    fun aDateTimeIsADateAndATimeSinceTheDelphiEpoch() {
+        assertEquals(Kind.Plain("2026-11-03 10:30:15", "TDATETIME"), PascalGdbValues.classify("TDATETIME", "46329.437673611108"))
+        assertEquals(Kind.Plain("2000-01-02", "TDATE"), PascalGdbValues.classify("TDATE", "36527"))
+        assertEquals(Kind.Plain("10:30:15", "TTIME"), PascalGdbValues.classify("TTIME", "0.437673611108"))
+        assertEquals("1899-12-30 00:00:00", PascalGdbValues.formatDateTime(0.0, date = true, time = true))
+        assertEquals("1899-12-29 12:00:00", PascalGdbValues.formatDateTime(-1.5, date = true, time = true))
+        assertEquals("a Double that is no date stays a number", Kind.Number("1.5"), PascalGdbValues.classify("DOUBLE", "1.5"))
+    }
+
+    @Test
+    fun aCurrencyIsScaledByTenThousand() {
+        assertEquals(Kind.Number("12.3456"), PascalGdbValues.classify("CURRENCY", "123456"))
+        assertEquals(Kind.Number("5"), PascalGdbValues.classify("CURRENCY", "50000"))
+        assertEquals(Kind.Number("-0.0005"), PascalGdbValues.classify("CURRENCY", "-5"))
+        assertEquals(Kind.Number("0"), PascalGdbValues.classify("CURRENCY", "0"))
+    }
+
+    @Test
+    fun aStringItemRecordIsSummarisedAsItsText() {
+        val item = GdbValueInfo("{...}", "TSTRINGITEM", 2)
+        assertEquals(PascalGdbValues.Shape.RECORD, PascalGdbValues.shapeOf(item))
+        assertEquals(Kind.Str("alpha"), PascalGdbValues.summary(PascalGdbValues.Shape.RECORD, item, "{FSTRING = 0x496018 'alpha\\000', FOBJECT = 0x0}"))
+        assertEquals("any other record is printed as it is", Kind.Plain("{X = 1}", "TPOINT"), PascalGdbValues.summary(PascalGdbValues.Shape.RECORD, GdbValueInfo("{...}", "TPOINT", 1), "{X = 1}"))
+    }
 }

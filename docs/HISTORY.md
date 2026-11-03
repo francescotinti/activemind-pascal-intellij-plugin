@@ -4554,3 +4554,54 @@ offerto nel file reale). Non testabile qui: il dialogo Evaluate e il campo Condi
 1211 test, 0 failures (RTL reale 7/7; `fpcIntegrationTest` 12/12 con fpc e gdb veri, `--rerun`); `verifyPlugin`
 `Compatible` su `262.8665.337` e `262.11879.100`, nessuna riga "usages of"; `buildPlugin`. Corpus non eseguito:
 grammatica invariata.
+
+## 1.44.0 — I contenitori della RTL come contenuto
+
+Seconda delle tre proposte del 2026-11-03, scelta dall'owner dopo la 1.43.0. Una `TStringList` si vedeva come
+`FLIST`, `FCOUNT`, `FCAPACITY` e gli eventi; una `TDateTime` come `46329.4376`, una `Currency` come `123456`.
+
+### Misure (GDB 18.1 / fpc 3.2.3, `cont.pas`, `cont2.pas`, `c1`–`c3`)
+
+- `TSTRINGLIST`: `FCOUNT` e `FLIST: PSTRINGITEMLIST`; `SL^.FLIST^[0]` stampa il record
+  `{FSTRING = 0x496018 'alpha\000', FOBJECT = 0x0}`, ma `SL^.FLIST^[0].FSTRING` e `(SL^.FLIST^[0]).FSTRING` sono
+  "Type TSTRINGITEMLIST is not a structure or union type" (il `.` dopo l'indice non si lega nel parser Pascal di
+  gdb): il testo si estrae dal record stampato, e un `-var-create` sull'elemento espande `FSTRING`/`FOBJECT`.
+- `TLIST` e `TOBJECTLIST` incapsulano un `TFPLIST` in `FLIST` (`L^.FCOUNT` è "no component"): conteggio
+  `FLIST^.FCOUNT`, elementi `FLIST^.FLIST^[i]`; `TFPLIST` li ha diretti; `TFPOBJECTLIST` incapsula pure.
+- Un elemento di una object list è un `POINTER`; la classe dinamica è nella VMT (lettore della 1.42.0, ora
+  `GdbObjects`), e `^TTHING(ptr)` è poi un oggetto come gli altri: `-var-create` dà `type="^TThing"`, due figli,
+  `TOBJECT` antenato appiattito e `Name`. `^POINTER(^POINTER(ptr)^+24)^` → `0x4ad140` → `06 54 54 68 69 6e 67`.
+- Una variabile dichiarata `TStrings` ha tipo statico `TSTRINGS` (nessun `FLIST`): la classe dalla VMT e i campi
+  via `^TSTRINGLIST(S)^.FCOUNT`. Una lista `nil` è `0x0` con `numchild=17`: già `NIL_OBJECT`.
+- `TDATETIME`, `TDATE`, `TTIME` e `CURRENCY` conservano il nome nel DWARF (`-var-create … type="TDATETIME"`):
+  `46329.437673611108` = 2026-11-03 10:30:15 dall'epoca 1899-12-30; `123456` = 12.3456.
+- `-stack-list-variables` nel programma principale resta `[]`: i globali li porta il gruppo della 1.39.0.
+
+### Forma
+
+`PascalRtlContainers` (layer D, puro): le cinque classi con i percorsi di conteggio ed elemento, la base
+(`SL^` oppure `^TSTRINGLIST(S)^`), l'estrazione del testo di un `TSTRINGITEM`. `GdbContainers` (layer D):
+`find` (classe statica, o dinamica dalla VMT per `TStrings`, poi il conteggio: null se illeggibile) ed
+`elements` a pagine, ogni elemento con l'espressione che lo raggiunge da solo — per gli oggetti
+`^Classe(ptr)` descritto una volta, per un `nil` resta `nil`, per una classe illeggibile il puntatore.
+`PascalValue`: un oggetto chiede a `find` dopo la descrizione; se è un contenitore il sommario è
+"TSTRINGLIST (3 items)", i figli sono gli elementi (pagine di cento, `tooManyChildren`) e i campi grezzi stanno
+in un gruppo *Fields* (`PascalFieldsGroup`) sotto la prima pagina. `PascalGdbValues`: un record il cui testo è
+già arrivato è `RECORD` senza ri-valutazione (`needsEvaluation` solo per `{...}` o valore assente), un
+`TSTRINGITEM` si riassume nel suo testo, `TDATETIME`/`TDATE`/`TTIME` e `CURRENCY` si formattano in `classify`.
+`GdbValues.listFlattened` nasconde `_vptr$…`. Il nodo mostra un oggetto o un record già stampato senza un
+secondo `-var-create` (`computePresentation`: si descrive solo ciò che `needsEvaluation`).
+
+### Test
+
+`PascalRtlContainersTest` (3), `GdbContainersTest` (5, FakeGdb con le risposte vere), `PascalGdbValuesTest` (+3:
+date, valute, item), `GdbValuesTest` (+1: `_vptr` nascosto; indici dell'antenato spostati);
+`PascalGdbIntegrationTest.rtlContainersAreReadAsTheirItems` con gdb vero (TStringList, TStrings dinamica,
+TObjectList con la classe dell'elemento e i suoi campi senza VMT, TFPList, lista vuota, TDateTime, Currency).
+Il gruppo *Fields* e la paginazione vivono in `PascalValue`: `runIde`, l'owner.
+
+### Gate
+
+1224 test, 0 failures (RTL reale 7/7; `fpcIntegrationTest` 13/13 con fpc e gdb veri, `--rerun`); `verifyPlugin`
+`Compatible` su `262.8665.337` e `262.11879.100`, nessuna riga "usages of"; `buildPlugin`. Corpus non eseguito:
+grammatica invariata.

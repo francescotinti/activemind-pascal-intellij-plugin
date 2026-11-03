@@ -3,6 +3,7 @@ package com.activemind.intellij.pascal.debugger
 import com.activemind.intellij.pascal.PascalBundle
 import com.activemind.intellij.pascal.debugger.gdb.GdbChild
 import com.activemind.intellij.pascal.debugger.gdb.GdbClient
+import com.activemind.intellij.pascal.debugger.gdb.GdbContainers
 import com.activemind.intellij.pascal.debugger.gdb.GdbValueInfo
 import com.activemind.intellij.pascal.debugger.gdb.GdbValues
 import com.activemind.intellij.pascal.debugger.gdb.PascalGdbValues
@@ -53,20 +54,26 @@ class PascalValue(
     @Volatile
     private var shape: Shape? = null
 
+    /** An RTL container behind this object (1.44.0): its items are the children, its fields a group. */
+    @Volatile
+    private var container: GdbContainers.Found? = null
+
     override fun computePresentation(node: XValueNode, place: XValuePlace) {
-        val known = info
-        if (known != null && PascalGdbValues.isSettledLeaf(known)) {
-            show(node, PascalGdbValues.shapeOf(known), known, null)
-            return
-        }
-        values.describe(threadId, frameLevel, expression).thenCompose { described ->
-            info = described
-            val described2 = described
+        // What arrived with the listing is enough unless the shape needs GDB's printed text (1.44.0: a
+        // record whose text is already there, or an object, is shown without another `-var-create`).
+        val known = info?.takeIf { !PascalGdbValues.needsEvaluation(PascalGdbValues.shapeOf(it), it) }
+        val described: CompletableFuture<GdbValueInfo> =
+            if (known != null) CompletableFuture.completedFuture(known) else values.describe(threadId, frameLevel, expression)
+        described.thenCompose { described2 ->
+            info = described2
             val shapeNow = PascalGdbValues.shapeOf(described2)
-            if (PascalGdbValues.needsEvaluation(shapeNow, described2)) {
-                summaryOf().thenApply { summary -> Triple(described2, shapeNow, summary) }
-            } else {
-                CompletableFuture.completedFuture(Triple(described2, shapeNow, null))
+            when {
+                shapeNow == Shape.OBJECT -> GdbContainers(process.client).find(threadId, frameLevel, expression, described2.type)
+                    .handle { found, _ -> found }
+                    .thenApply { found -> container = found; Triple(described2, shapeNow, found?.let { containerSummary(described2, it) }) }
+                PascalGdbValues.needsEvaluation(shapeNow, described2) ->
+                    summaryOf().thenApply { summary -> Triple(described2, shapeNow, summary) }
+                else -> CompletableFuture.completedFuture(Triple(described2, shapeNow, null))
             }
         }.whenComplete { result, error ->
             if (error != null) {
@@ -78,13 +85,17 @@ class PascalValue(
         }
     }
 
+    private fun containerSummary(described: GdbValueInfo, found: GdbContainers.Found): String =
+        PascalBundle.message("debug.container.summary", described.type ?: found.container.className, found.count)
+
     private fun summaryOf(): CompletableFuture<String?> =
         process.client.send("-data-evaluate-expression --thread $threadId --frame $frameLevel ${GdbClient.quote(expression)}")
             .handle { result, _ -> result?.results?.string("value") }
 
     private fun show(node: XValueNode, shapeNow: Shape, described: GdbValueInfo, summary: String?) {
         shape = shapeNow
-        val kind = PascalGdbValues.summary(shapeNow, described, summary)
+        val kind = if (shapeNow == Shape.OBJECT && summary != null) PascalGdbValues.Kind.Plain(summary, described.type)
+            else PascalGdbValues.summary(shapeNow, described, summary)
         val presentation: XValuePresentation = when (kind) {
             is PascalGdbValues.Kind.Str -> XStringValuePresentation(kind.text)
             is PascalGdbValues.Kind.Number -> XNumericValuePresentation(kind.text)
@@ -133,17 +144,45 @@ class PascalValue(
     override fun computeChildren(node: XCompositeNode) {
         val described = info
         val shapeNow = shape ?: described?.let(PascalGdbValues::shapeOf)
+        val found = container
         when {
             described == null || shapeNow == null -> node.addChildren(XValueChildrenList.EMPTY, true)
+            found != null -> addItems(node, found, from = 0)
             shapeNow == Shape.ARRAY -> addElements(node, described, from = 0)
-            PascalGdbValues.expands(shapeNow) -> values.fields(threadId, frameLevel, expression).whenComplete { fields, error ->
-                if (error != null) node.setErrorMessage(error.cause?.message ?: error.message ?: "") else {
-                    val children = XValueChildrenList()
-                    fields.forEach { children.add(child(it, AllIcons.Nodes.Field)) }
-                    node.addChildren(children, true)
-                }
-            }
+            PascalGdbValues.expands(shapeNow) -> computeFields(node)
             else -> node.addChildren(XValueChildrenList.EMPTY, true)
+        }
+    }
+
+    /** The fields as GDB lists them, ancestors flattened: an object's children, or a container's "Fields" group. */
+    internal fun computeFields(node: XCompositeNode) {
+        values.fields(threadId, frameLevel, expression).whenComplete { fields, error ->
+            if (error != null) node.setErrorMessage(error.cause?.message ?: error.message ?: "") else {
+                val children = XValueChildrenList()
+                fields.forEach { children.add(child(it, AllIcons.Nodes.Field)) }
+                node.addChildren(children, true)
+            }
+        }
+    }
+
+    /** A container's items, a page at a time, with its raw fields as a group under the first page (1.44.0). */
+    private fun addItems(node: XCompositeNode, found: GdbContainers.Found, from: Int) {
+        GdbContainers(process.client).elements(threadId, frameLevel, found, from, GdbValues.PAGE).whenComplete { items, error ->
+            if (error != null) {
+                node.setErrorMessage(error.cause?.message ?: error.message ?: "")
+                return@whenComplete
+            }
+            val children = XValueChildrenList()
+            items.forEach { children.add(child(it, AllIcons.Nodes.Variable)) }
+            if (from == 0) children.addBottomGroup(PascalFieldsGroup(this))
+            val shown = from + items.size
+            val remaining = found.count - shown
+            if (remaining > 0) {
+                node.addChildren(children, false)
+                node.tooManyChildren(remaining) { addItems(node, found, shown) }
+            } else {
+                node.addChildren(children, true)
+            }
         }
     }
 

@@ -152,8 +152,8 @@ the gdb tests need fpc anyway and have the same stock-JVM constraint, so one tas
 FPC_EXECUTABLE=/usr/bin/fpc GDB_EXECUTABLE=/usr/bin/gdb ./gradlew fpcIntegrationTest --rerun
 ```
 
-With both variables set the task runs 12 tests: `PascalFpcIntegrationTest` (7, needs `FPC_EXECUTABLE`) and
-`PascalGdbIntegrationTest` (5, needs both; skipped by `assumeTrue` otherwise). `--rerun` forces a real
+With both variables set the task runs 13 tests: `PascalFpcIntegrationTest` (7, needs `FPC_EXECUTABLE`) and
+`PascalGdbIntegrationTest` (6, needs both; skipped by `assumeTrue` otherwise). `--rerun` forces a real
 execution: without it Gradle can report the earlier result in seconds.
 
 `PascalGdbIntegrationTest` compiles its fixtures with `-g -gw3 -O-`, drives `GdbClient` through the

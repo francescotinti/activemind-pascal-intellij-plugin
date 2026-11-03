@@ -70,7 +70,8 @@ object PascalGdbValues {
             type.uppercase() in STRING_TYPES || CHAR_ARRAY_TYPE.matches(type) -> Shape.STRING
             POINTER_VALUE.matches(value) && info.numChildren > 0 -> if (value == "0x0") Shape.NIL_OBJECT else Shape.OBJECT
             ARRAY_TYPE.matches(type) || (COUNT_VALUE.matches(value) && info.numChildren > 0) -> Shape.ARRAY
-            value == "{...}" -> Shape.RECORD
+            // `{...}` from a variable object, or the printed record itself (a container's item, 1.44.0).
+            value == "{...}" || value.startsWith("{") -> Shape.RECORD
             value.startsWith("[") && info.numChildren == 0 -> Shape.SET
             info.numChildren > 0 -> Shape.RECORD
             else -> Shape.SCALAR
@@ -81,7 +82,12 @@ object PascalGdbValues {
     fun summary(shape: Shape, info: GdbValueInfo, evaluated: String?): Kind = when (shape) {
         Shape.NIL_OBJECT -> Kind.Plain("nil", info.type)
         Shape.OBJECT -> Kind.Plain("${info.type ?: "object"} @ ${info.value}", info.type)
-        Shape.RECORD, Shape.ARRAY -> Kind.Plain(evaluated ?: info.value ?: "", info.type)
+        // An item of a TStringList is its text (1.44.0); the record is still there to expand when an object is attached.
+        Shape.RECORD -> if (info.type.equals(PascalRtlContainers.STRING_ITEM_TYPE, ignoreCase = true)) {
+            (evaluated ?: info.value)?.let(PascalRtlContainers::stringItemText)?.let { Kind.Str(it) }
+                ?: Kind.Plain(evaluated ?: info.value ?: "", info.type)
+        } else Kind.Plain(evaluated ?: info.value ?: "", info.type)
+        Shape.ARRAY -> Kind.Plain(evaluated ?: info.value ?: "", info.type)
         // A ShortString is `{...}` to a variable object and `'text'` to -data-evaluate-expression: the
         // evaluated text wins whenever the variable object's value is not a string literal (1.39.1).
         Shape.STRING -> Kind.Str(
@@ -96,7 +102,8 @@ object PascalGdbValues {
 
     /** Whether showing [info] needs `-data-evaluate-expression` besides what `-var-create` said. */
     fun needsEvaluation(shape: Shape, info: GdbValueInfo): Boolean = when (shape) {
-        Shape.RECORD, Shape.ARRAY -> true
+        Shape.RECORD -> info.value == null || info.value == "{...}"
+        Shape.ARRAY -> true
         Shape.STRING -> cleanString(info.value.orEmpty()) == null
         else -> false
     }
@@ -113,7 +120,42 @@ object PascalGdbValues {
         if (isStringType || ADDRESSED_STRING.matches(raw)) {
             cleanString(raw)?.let { return Kind.Str(it) }
         }
+        // The DWARF keeps the declared type's name (1.44.0): a TDateTime is a Double counting days from
+        // 1899-12-30 (the Delphi epoch, fpc's too), a Currency an Int64 scaled by 10 000.
+        when (type?.uppercase()) {
+            "TDATETIME" -> raw.toDoubleOrNull()?.let { return Kind.Plain(formatDateTime(it, date = true, time = true), type) }
+            "TDATE" -> raw.toDoubleOrNull()?.let { return Kind.Plain(formatDateTime(it, date = true, time = false), type) }
+            "TTIME" -> raw.toDoubleOrNull()?.let { return Kind.Plain(formatDateTime(it, date = false, time = true), type) }
+            "CURRENCY" -> raw.toLongOrNull()?.let { return Kind.Number(formatCurrency(it)) }
+        }
         if (NUMBER.matches(raw)) return Kind.Number(raw)
         return Kind.Plain(raw, type)
+    }
+
+    private val EPOCH: java.time.LocalDateTime = java.time.LocalDateTime.of(1899, 12, 30, 0, 0)
+
+    /** `46329.4376736` → `2026-11-03 10:30:15`; the fraction is the time of day, taken as positive for dates before the epoch. */
+    fun formatDateTime(value: Double, date: Boolean, time: Boolean): String {
+        if (value.isNaN() || value.isInfinite() || kotlin.math.abs(value) > 3_000_000) return value.toString()
+        val days = if (value < 0) kotlin.math.ceil(value).toLong() else kotlin.math.floor(value).toLong()
+        val fraction = kotlin.math.abs(value - days)
+        val millis = Math.round(fraction * 86_400_000.0)
+        val at = EPOCH.plusDays(days).plusNanos(millis * 1_000_000)
+        val datePart = "%04d-%02d-%02d".format(at.year, at.monthValue, at.dayOfMonth)
+        val timePart = "%02d:%02d:%02d".format(at.hour, at.minute, at.second) + if (at.nano / 1_000_000 != 0) ".%03d".format(at.nano / 1_000_000) else ""
+        return when {
+            date && time -> "$datePart $timePart"
+            date -> datePart
+            else -> timePart
+        }
+    }
+
+    /** `123456` → `12.3456`, `50000` → `5`, `-5` → `-0.0005`. */
+    fun formatCurrency(scaled: Long): String {
+        val sign = if (scaled < 0) "-" else ""
+        val magnitude = kotlin.math.abs(scaled)
+        val whole = magnitude / 10_000
+        val fraction = (magnitude % 10_000).toString().padStart(4, '0').trimEnd('0')
+        return sign + whole + if (fraction.isEmpty()) "" else ".$fraction"
     }
 }
