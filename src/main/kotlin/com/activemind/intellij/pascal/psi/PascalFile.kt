@@ -3,17 +3,44 @@ package com.activemind.intellij.pascal.psi
 import com.activemind.intellij.pascal.lang.PascalFileType
 import com.activemind.intellij.pascal.lang.PascalLanguage
 import com.intellij.extapi.psi.PsiFileBase
+import com.intellij.openapi.util.Key
 import com.intellij.psi.FileViewProvider
+import com.intellij.psi.PsiElement
+import com.intellij.psi.SmartPsiElementPointer
 
 /**
  * Root PSI element of an Object Pascal file.
  *
  * Deliberately does no project scanning and caches nothing derivable from the PSI
  * (CLAUDE.md §9.6).
+ *
+ * A file may be a **debugger fragment** (1.43.0): the text of an Evaluate, watch or condition field, parsed
+ * on its own (`fragmentFile` in the grammar) and resolved as if written at [fragmentContext], a leaf of the
+ * real file at the frame's line. The context travels as *copyable* user data so the copy completion makes
+ * of the file keeps it; nothing in the resolver reads [getContext] — the hop to the host is explicit
+ * (`PascalFragmentHosts`, `PascalScopes.visibleDeclarations`), because the walk climbs parents and stops here.
  */
 class PascalFile(viewProvider: FileViewProvider) : PsiFileBase(viewProvider, PascalLanguage) {
 
     override fun getFileType() = PascalFileType
 
-    override fun toString(): String = "Object Pascal File"
+    /** A debugger fragment: parsed as one expression (`PascalFileElementType`), completed with expression words only. */
+    val isDebuggerFragment: Boolean
+        get() = getCopyableUserData(DEBUGGER_FRAGMENT) == true
+
+    /** The element of the real file a debugger fragment is resolved from; null for an ordinary file or without a position. */
+    val fragmentContext: PsiElement?
+        get() = getCopyableUserData(FRAGMENT_CONTEXT)?.element
+
+    override fun getContext(): PsiElement? = fragmentContext ?: super.getContext()
+
+    override fun toString(): String = if (isDebuggerFragment) "Object Pascal Fragment" else "Object Pascal File"
+
+    companion object {
+        /** Set by `PascalExpressionFragments.create` before the tree is built; copied to the completion copy. */
+        val DEBUGGER_FRAGMENT: Key<Boolean> = Key.create("pascal.fragment")
+
+        /** Set by `PascalExpressionFragments.create`; a smart pointer survives edits of the host and goes null with its line. */
+        val FRAGMENT_CONTEXT: Key<SmartPsiElementPointer<PsiElement>> = Key.create("pascal.fragment.context")
+    }
 }

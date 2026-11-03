@@ -4480,3 +4480,77 @@ espone), `fpc_reraise`, i run-time error (`fpc_handleerror`), i thread.
 
 1205 test, 0 failures (RTL reale 7/7; `fpcIntegrationTest` 12/12 con fpc e gdb veri, `--rerun`); `verifyPlugin`
 `Compatible` su `262.8665.337` e `262.11879.100`; `buildPlugin`. Corpus non eseguito: grammatica invariata.
+
+## 1.43.0 — Il campo delle espressioni come frammento di codice
+
+Fetta 4 del debugger (scelta dall'owner il 2026-11-03 fra le tre proposte). Il campo di Evaluate, dei watch e
+delle condizioni era un `Document` nudo (`EditorFactory.createDocument`): colorato, senza PSI, quindi senza
+completamento né risoluzione. Le segnalazioni delle ultime settimane nascevano quasi tutte lì.
+
+### Forma
+
+- **Nessuna sottoclasse, nessun `PsiCodeFragment`, nessuna modifica alla grammatica.** Il frammento è un normale
+  `PascalFile` creato con `PsiFileFactory.createFileFromText("fragment.pas", PascalLanguage, text, eventSystemEnabled
+  = true, markAsCopy = false)` (`PascalExpressionFragments`), marcato con due *copyable user data*: `DEBUGGER_FRAGMENT`
+  (sempre) e `FRAGMENT_CONTEXT`, uno `SmartPsiElementPointer` alla foglia del file reale alla riga del frame. Copyable
+  perché il completamento lavora su una copia del file (`PsiFileImpl.clone` copia i copyable data). `eventSystemEnabled
+  = true` è obbligatorio: con `false` il file non ha virtual file, `PsiDocumentManager.getDocument` è null e
+  `XDebuggerEditorsProviderBase.createDocument` fa `AssertionError`; con `true` il file light è registrato nel
+  `LightFileViewProviderCache` del `FileManager`, il document rimanda alla stessa istanza e un commit lo ri-analizza in
+  place — `PascalDebuggerEditorsProviderTest` lo pinna (inserisce testo, committa, `assertSame`). `PsiCodeFragmentImpl`
+  non esiste nei jar della piattaforma e `SingleRootFileViewProvider` è `@Internal`: non c'era altra via pubblica, e
+  non serviva.
+- **La radice del parse.** L'esplorazione aveva dato per scontato che un'espressione nuda si analizzasse come
+  `statement` dentro `fragmentFile`; il primo probe ha mostrato `N + 1` come token sciolti sotto `<statement> expected`
+  (`assignmentOrCall` vuole un'assegnazione o una chiamata). `PascalFileElementType.doParseContents` prende quindi,
+  per un frammento, la regola pubblica `PascalParser.expr` come radice, replicando i passi di `parseLight`
+  (`adapt_builder_` con `EXTENDS_SETS_`, sezione radice `_COLLAPSE_`), e chiude il resto in un solo error element
+  ("Unexpected text after the expression"). Niente `extraRoot`, niente bump di `stubVersion`: il file light non è un
+  `VirtualFileWithId` e non viene mai indicizzato.
+- **Il salto all'host.** Nessun codice del plugin consulta `getContext()`: resolve e completamento salgono con `parent`
+  e si fermano al `PsiFile`, e leggono `containingFile` per `uses`, helper e cache. Il frammento salta quindi
+  esplicitamente al suo contesto in cinque punti, con due estensioni identità per i file normali
+  (`PascalFragmentHosts.hostElement/hostFile`): `PascalScopes.visibleDeclarations` (arrivato al `PsiFile` di un
+  frammento continua dal contesto, una volta sola, e da lì in poi i controlli di visibilità — `membersVisibleIn`,
+  `membersInjectedBy` — ricevono il contesto come access site), `PascalImportedSymbols.resolveAll` e
+  `importedDeclarations` (la `uses` e la cache restano sull'host), `PascalHelpers` (due punti),
+  `PascalMembers.accessibleMembersOf`, `PascalMethodOwners.enclosingMethodOf`. Non toccati, per ragione:
+  `resolveTypeByName` (il suo contesto è il riferimento all'antenato), gli usi di `containingFile` lato dichiarazione,
+  `PascalIncludes` (parent null del file light già gestito). Mutation check: senza il salto 4 test su 5 di
+  `PascalExpressionFragmentResolveTest` sono rossi.
+- **Una sola regola per l'ancora**: `PascalFrameContexts.anchorAt(psiFile, document, line)`, l'ultima foglia non
+  bianca della riga, usata da `anchorFor` (valutatore e handler dei breakpoint) e da
+  `PascalDebuggerEditorsProvider.getContextElement` (il default della base class passa per
+  `XDebuggerUtil.findContextElement`, deprecato).
+- **Cosa non si offre nel frammento:** il completamento di libreria (il suo insert handler scrive `uses X;` nel file
+  completato — il campo Evaluate — e saltare all'host modificherebbe il sorgente dell'utente da un dialogo del
+  debugger), il quick fix "add unit to uses" per lo stesso motivo, i postfix template (`.if` su un'espressione), le
+  parole chiave di dichiarazione e di istruzione: solo `and or not xor div mod shl shr in is as nil true false
+  inherited`. `PascalDebugEvaluator.isCodeFragmentEvaluationSupported() = false` nasconde il modo *Code fragment*:
+  GDB non esegue istruzioni.
+
+### Due cose viste strada facendo
+
+- La regola di visibilità dell'editor: dopo `Other.` dentro un metodo di `TAnagrafica` l'editor offre solo i membri
+  pubblici — `accessibleMembersOf` apre i privati solo *dentro il corpo della classe*, dove non c'è codice. Il primo
+  test del frammento pretendeva `FCount`: era un'aspettativa mia, non la regola del plugin; il frammento segue l'editor
+  (test riscritto). fpc permette l'accesso ai privati in tutta la unit: una faccia per la roadmap, non di questa fetta.
+- Nel blocco principale di un programma il completamento offre come nomi semplici i **membri** delle classi delle unit
+  in `uses` (`FCount`, `Describe`): preesistente (`importedDeclarations` enumera anche i membri), misurato in un file
+  normale. Annotato in ROADMAP.
+
+### Test
+
+`PascalDebuggerEditorsProviderTest` (3: file type; document senza posizione = frammento senza contesto; con posizione:
+contesto = foglia della riga, `LightVirtualFile`, `isPhysical`, stessa istanza dopo edit+commit);
+`PascalExpressionFragmentResolveTest` (5: locali e globali del programma; `uses` dell'host e membri del ricevitore;
+dentro un metodo `Self` implicito e la regola dell'editor dopo `Other.`; senza contesto nessun nome; end-to-end con
+`configureFromExistingVirtualFile` sul file light — funziona — `completeBasic()` su `Anagrafica.` e sul frammento
+vuoto, parole chiave di dichiarazione assenti, `Extra1` di una unit non importata non offerto nel frammento ma
+offerto nel file reale). Non testabile qui: il dialogo Evaluate e il campo Condition nell'IDE (`runIde`, l'owner).
+
+### Gate
+
+1211 test, 0 failures (RTL reale 7/7; `fpcIntegrationTest` 12/12 con fpc e gdb veri, `--rerun`); `verifyPlugin`
+`Compatible` su `262.8665.337` e `262.11879.100`, nessuna riga "usages of"; `buildPlugin`. Corpus non eseguito:
+grammatica invariata.

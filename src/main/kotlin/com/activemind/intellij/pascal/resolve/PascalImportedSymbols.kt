@@ -54,7 +54,7 @@ object PascalImportedSymbols {
      * filtering, which is what used to drag a full PSI walk onto the resolution path.
      */
     fun resolveAll(context: PsiElement, name: String): List<PascalNamedElement> {
-        val file = context.containingFile as? PascalFile ?: return emptyList()
+        val file = context.hostFile() as? PascalFile ?: return emptyList()
         val key = name.toPascalKey()
 
         if (DumbService.isDumb(file.project)) return resolveByWalking(context, key)
@@ -90,7 +90,8 @@ object PascalImportedSymbols {
      * re-derived when the file being edited changes.
      */
     fun importedDeclarations(context: PsiElement): Sequence<PascalNamedElement> {
-        val file = context.containingFile as? PascalFile ?: return emptySequence()
+        // A debugger fragment imports what its host file imports, and the cache stays on the host (1.43.0).
+        val file = context.hostFile() as? PascalFile ?: return emptySequence()
         return CachedValuesManager.getCachedValue(file) {
             CachedValueProvider.Result.create(
                 usedUnitFiles(file).flatMap(::publicDeclarationsCached),

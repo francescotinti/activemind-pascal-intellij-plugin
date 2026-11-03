@@ -7,6 +7,22 @@ All notable, user-visible changes to the Object Pascal plugin. Format based on
 Engineering detail — decisions, verified facts and things deliberately left out — lives in
 `docs/HISTORY.md`. This file records only what a user of the plugin would notice.
 
+## [1.43.0] — 2026-11-03
+
+### Added
+- **Completion and navigation in the debugger's expression fields.** Evaluate, watches, and a breakpoint's
+  *Condition* and *Log* fields are now code resolved in the scope of the frame or of the breakpoint's line:
+  typing `Anagrafica.` offers the fields, properties and methods of `TAnagrafica`; the routine's locals and
+  parameters, the file's globals and everything its `uses` brings in complete and resolve (Ctrl+click reaches the
+  declaration); a name that does not exist is underlined. Only expression words are offered as keywords.
+
+### Changed
+- The Evaluate dialog no longer offers the *Code fragment* mode: GDB evaluates expressions, not statements.
+
+### Known limits
+- `Self.` has no member completion yet, in the editor as in the debugger. An unresolved name in the field is
+  underlined but has no "add unit to uses" fix, which would edit the field instead of the program.
+
 ## [1.42.0] — 2026-11-03
 
 ### Added

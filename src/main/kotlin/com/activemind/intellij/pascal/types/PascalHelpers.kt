@@ -2,6 +2,7 @@ package com.activemind.intellij.pascal.types
 
 import com.activemind.intellij.pascal.psi.PascalClassType
 import com.activemind.intellij.pascal.psi.PascalFile
+import com.activemind.intellij.pascal.resolve.hostFile
 import com.activemind.intellij.pascal.psi.PascalHelperSuffix
 import com.activemind.intellij.pascal.psi.PascalRecordType
 import com.activemind.intellij.pascal.psi.PascalTypeHelperType
@@ -96,7 +97,7 @@ object PascalHelpers {
      * Returns null when the index cannot serve the query, so the caller falls back to the PSI walk.
      */
     private fun indexedHelperBodies(targetKey: String, context: PsiElement): List<PsiElement>? {
-        val file = context.containingFile as? PascalFile ?: return null
+        val file = context.hostFile() as? PascalFile ?: return null
         val project = file.project
         if (com.intellij.openapi.project.DumbService.isDumb(project)) return null
 
@@ -124,7 +125,7 @@ object PascalHelpers {
     }
 
     private fun candidatesVisibleFrom(context: PsiElement): List<Candidate> {
-        val file = context.containingFile as? PascalFile ?: return emptyList()
+        val file = context.hostFile() as? PascalFile ?: return emptyList()
         return CachedValuesManager.getCachedValue(file) {
             CachedValueProvider.Result.create(
                 collectCandidates(file),

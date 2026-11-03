@@ -2,7 +2,7 @@
 
 ## Active Mind Object Pascal — plugin linguistico nativo per IntelliJ IDEA
 
-**Stato:** 1.42.0 · milestone 0–10 consegnate · debugger Linux/GDB (milestone 12 in corso: breakpoint, step, stack, locali e globali, valori strutturati modificabili, Evaluate via PSI, condizioni, Run to Cursor e stop sulle eccezioni) · 1205 test verdi  
+**Stato:** 1.43.0 · milestone 0–10 consegnate · debugger Linux/GDB (milestone 12 in corso: breakpoint, step, stack, locali e globali, valori strutturati modificabili, Evaluate via PSI, condizioni, Run to Cursor, stop sulle eccezioni, campo delle espressioni con completamento) · 1211 test verdi  
 **Target di compilazione:** IntelliJ IDEA 2026.2.0.1, build `262.8665.337`, `since-build 262`  
 **Verificato su:** `262.8665.337` **e** `262.11879.100` (2026.2.4, la build in uso) — entrambe
 `Compatible`  

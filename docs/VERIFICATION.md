@@ -137,6 +137,17 @@ valid properties. The actual legacy ones are `targetOutputDir` (lexer) and `targ
   hit, `Pos <> 3` and `(N > 1) and (Pos = 4)` never hold — while the same condition registered under manual
   `language pascal` compares; `set language pascal` after the registration does not repair it. Hence
   `GdbStartup` pins `-gdb-set language pascal` (required) before the program is loaded.
+  1.43.0 (`javap -v -p` on `262.8665.337`): `XDebuggerEditorsProviderBase` — `createDocument(Project, XExpression,
+  XSourcePosition, EvaluationMode)`, `createExpressionCodeFragment(Project, String, PsiElement, boolean)`,
+  `getContextElement(VirtualFile, int, Project)` — clean, but the default `getContextElement` calls
+  `XDebuggerUtil.findContextElement`, which carries `Deprecated: true`, so it is overridden; `XDebuggerEditorsProvider.
+  createDocument(Project, String, …)` deprecated, `getSupportedLanguagesAsync` internal, `isEvaluateExpressionFieldEnabled`
+  experimental — none used. `PsiFileFactory.createFileFromText(String, Language, CharSequence, boolean, boolean)` clean
+  (the two-argument overload is deprecated); `LightVirtualFile`, `SmartPointerManager.createSmartPsiElementPointer`,
+  `XDebuggerEvaluator.isCodeFragmentEvaluationSupported` (default true) clean. `SingleRootFileViewProvider` is
+  `@ApiStatus.Internal` and `PsiCodeFragmentImpl` is in no platform jar: a fragment is a `PascalFile` with user data.
+  `GeneratedParserUtilBase.adapt_builder_`/`enter_section_`/`exit_section_` and `PascalParser.expr` are the generated
+  parser's own public entry steps.
   1.42.0 (`javap -v -p` on `262.8665.337`): `XBreakpointType(String, String)`, `createDefaultBreakpoint(XBreakpointCreator)`,
   `getDisplayText(B)`, `getEnabledIcon()`/`getDisabledIcon()`, `XBreakpointHandler(Class)`, `XBreakpointManager.
   getDefaultBreakpoints(XBreakpointType)`, `XDebugSession.reportMessage(String, MessageType)`, `AllIcons.Debugger.

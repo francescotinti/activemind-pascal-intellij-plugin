@@ -51,7 +51,10 @@ class PascalUnresolvedReferenceInspection : LocalInspectionTool() {
 
                 // Offer the units that actually declare this name. The list comes from the stub indices,
                 // so suggesting an import costs a keyed lookup rather than a project scan (§12.5).
+                // No "add unit to uses" in a debugger fragment (1.43.0): the problem stays, the fix would write
+                // a `uses` into the Evaluate field.
                 val fixes = (element.containingFile as? com.activemind.intellij.pascal.psi.PascalFile)
+                    ?.takeIf { !it.isDebuggerFragment }
                     ?.let { file -> PascalUnitProvider.unitsDeclaring(name, file) }
                     .orEmpty()
                     .map { PascalAddUnitToUsesFix(it) }

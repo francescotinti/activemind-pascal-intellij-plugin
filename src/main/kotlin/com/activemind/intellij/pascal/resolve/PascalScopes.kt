@@ -3,6 +3,7 @@ package com.activemind.intellij.pascal.resolve
 import com.activemind.intellij.pascal.psi.PascalConstDecl
 import com.activemind.intellij.pascal.psi.PascalEnumMember
 import com.activemind.intellij.pascal.psi.PascalFieldDecl
+import com.activemind.intellij.pascal.psi.PascalFile
 import com.activemind.intellij.pascal.psi.PascalNamedElement
 import com.activemind.intellij.pascal.psi.PascalParameter
 import com.activemind.intellij.pascal.psi.PascalPropertyDecl
@@ -32,28 +33,42 @@ object PascalScopes {
     /** All declarations visible from [origin], innermost first. */
     fun visibleDeclarations(origin: PsiElement): Sequence<PascalNamedElement> = sequence {
         var scope: PsiElement? = origin
+        // The access site the visibility checks below are made for: the origin, or — past a debugger
+        // fragment's end — the context element of the real file (1.43.0).
+        var current = origin
+        var hopped = false
         while (scope != null) {
-            yieldAll(declarationsDirectlyIn(scope, stopAt = origin))
+            yieldAll(declarationsDirectlyIn(scope, stopAt = current))
 
             // `with Expr do ...` injects the members of Expr's type into the scope. Enclosing
             // `with` statements are handled because this runs at every level of the walk.
             if (scope is PascalWithStatement) {
-                yieldAll(membersInjectedBy(scope, origin))
+                yieldAll(membersInjectedBy(scope, current))
             }
 
             // A method body sees the members of its class — the implicit `Self` — after its own
             // parameters and locals (yielded just above) and before anything further out. Without this
             // `FCount := 1` inside `procedure TFoo.Bar;` resolved to nothing (1.21.0).
             if (scope is PascalRoutineDecl) {
-                yieldAll(PascalMethodOwners.membersVisibleIn(scope, origin))
+                yieldAll(PascalMethodOwners.membersVisibleIn(scope, current))
             }
 
             // The file is the outermost Pascal scope. Climbing past it reaches the PsiDirectory, whose
             // children are the sibling FILES — and `declarationsDirectlyIn` asks each child for its
             // element type, which loads its AST. Resolving one unresolved name therefore parsed every
             // Pascal file in the directory. Anything beyond the file comes from `uses`, through the
-            // indices, not from the tree.
-            if (scope is PsiFile) break
+            // indices, not from the tree. One exception: a debugger fragment continues at its context
+            // element in the real file, once (1.43.0) — nothing reads `getContext()`, so the hop is here.
+            if (scope is PsiFile) {
+                val host = (scope as? PascalFile)?.fragmentContext
+                if (host != null && !hopped) {
+                    hopped = true
+                    current = host
+                    scope = host
+                    continue
+                }
+                break
+            }
             scope = scope.parent
         }
     }

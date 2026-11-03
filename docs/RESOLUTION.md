@@ -176,6 +176,19 @@ is right, degrading to broken navigation during every re-index is not.
 Note that `FileTypeIndex` is *not* in this category — it answers in dumb mode, because file-type data
 comes from the VFS rather than from parsed content. That was measured, after a plan asserted otherwise.
 
+## Debugger fragments (1.43.0)
+
+The text of Evaluate, a watch or a breakpoint condition is a `PascalFile` of its own, parsed with the `expr` rule as
+its root and marked with two copyable user data: `DEBUGGER_FRAGMENT` and `FRAGMENT_CONTEXT`, a smart pointer to the
+leaf of the real file at the frame's line (`PascalExpressionFragments`). Nothing here reads `getContext()`: the walk
+climbs parents and stops at the file, so the fragment **hops to its host explicitly**, once, in `PascalScopes.
+visibleDeclarations` — from there on the context is the access site for every visibility check — and wherever a
+question is asked of the origin's file (`PascalImportedSymbols`, `PascalHelpers`, `PascalMembers.accessibleMembersOf`,
+`PascalMethodOwners.enclosingMethodOf`) through `hostElement()`/`hostFile()` (`PascalFragmentHosts`), which are the
+identity for an ordinary file. A fragment without a context resolves nothing but builtins. The library completion, the
+"add unit to uses" fix and the postfix templates stand down in a fragment: each would write into the field, or into
+the user's source.
+
 ## What resolution does not do
 
 - No defines of the *includer* inside an include fragment: a fragment is evaluated on its own, leniently,

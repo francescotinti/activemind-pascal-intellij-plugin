@@ -14,6 +14,7 @@ import com.activemind.intellij.pascal.stubs.PascalDeclarationStub
 import com.activemind.intellij.pascal.util.toPascalKey
 import com.activemind.intellij.pascal.directives.PascalInactiveRanges
 import com.intellij.psi.StubBasedPsiElement
+import com.activemind.intellij.pascal.resolve.hostElement
 import com.intellij.psi.PsiElement
 import com.intellij.psi.util.PsiTreeUtil
 
@@ -63,8 +64,10 @@ object PascalMembers {
      */
     fun accessibleMembersOf(type: PascalType, accessSite: PsiElement): List<PascalNamedElement> {
         val declaringBody = (type.erased() as? PascalType.Named)?.body
+        // From a debugger fragment the access site is its context in the real file (1.43.0): stopped inside
+        // a method, the private fields are visible — GDB reads them regardless.
         val insideDeclaringType = declaringBody != null &&
-            PsiTreeUtil.isAncestor(declaringBody, accessSite, false)
+            PsiTreeUtil.isAncestor(declaringBody, accessSite.hostElement(), false)
 
         if (insideDeclaringType) return membersOf(type, accessSite)
 

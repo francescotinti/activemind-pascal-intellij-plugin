@@ -42,7 +42,7 @@ object PascalMethodOwners {
 
     /** The innermost method that [element] sits in: a routine with an owner, or null outside any. */
     fun enclosingMethodOf(element: PsiElement): PascalRoutineDecl? {
-        var routine = PsiTreeUtil.getParentOfType(element, PascalRoutineDecl::class.java, false)
+        var routine = PsiTreeUtil.getParentOfType(element.hostElement(), PascalRoutineDecl::class.java, false)
         while (routine != null) {
             if (ownerTypeOf(routine) != null) return routine
             routine = PsiTreeUtil.getParentOfType(routine, PascalRoutineDecl::class.java, true)

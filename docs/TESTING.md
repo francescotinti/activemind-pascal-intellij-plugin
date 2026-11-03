@@ -91,6 +91,17 @@ must run off the EDT: the test class overrides `runInDispatchThread() = false` a
 `tester.runWithAutoPopupEnabled(testRunnable)` from `runTestRunnable`; `configureByText` goes through
 `EdtTestUtil.runInEdtAndWait`. `tester.lookup` is null when nothing opened (`PascalDotAutoPopupTest`).
 
+### Testing a debugger fragment (1.43.0)
+
+A fragment is a light `PascalFile` (`PascalExpressionFragments.create(project, text, context)`); its context is a leaf
+of a fixture file (`file.findElementAt(text.indexOf("// anchor"))`). Resolution is asserted on the fragment's own
+references (`fragment.findReferenceAt(offset)?.resolve()`, target file and text) and on `PascalScopes.completionCandidates
+(leaf)`; the end-to-end popup through `myFixture.configureFromExistingVirtualFile(fragment.virtualFile!!)` — a
+`LightVirtualFile` opens in the fixture's editor — then `caretModel.moveToOffset`, `completeBasic()` and
+`lookupElementStrings` (null when a single candidate was inserted). The editors provider is tested through
+`createDocument(project, expression, position, mode)` and `PsiDocumentManager.getPsiFile(document)`; a committed edit
+must leave the same instance with its context. The Evaluate dialog itself is `runIde`.
+
 ### The light project is shared — reset what you configure
 
 `BasePlatformTestCase` reuses one light project across the tests of a class **and across classes**. A

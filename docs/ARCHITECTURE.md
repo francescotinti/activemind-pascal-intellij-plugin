@@ -154,7 +154,9 @@ file's globals (`PascalGlobalsGroup`), which `-stack-list-variables` never lists
 (layer D, 1.41.0) decides the breakpoint conditions GDB cannot — the ones comparing fpc strings — on the
 text GDB prints, delegating every other fragment whole. `GdbExceptions` (layer D, 1.42.0) describes the exception the
 program stopped on in `fpc_raiseexception` — class from the VMT, message from `^EXCEPTION(addr)^.FMESSAGE` — for
-`PascalExceptionBreakpointType` and its handler, the one breakpoint without a line. Nothing in `mi` or `gdb` imports `com.intellij.xdebugger`
+`PascalExceptionBreakpointType` and its handler, the one breakpoint without a line. `PascalExpressionFragments` (1.43.0)
+builds the code fragment behind Evaluate, watches and conditions — a `PascalFile` parsed from the `expr` rule, resolved
+through an explicit hop to its context (`docs/RESOLUTION.md`, "Debugger fragments"). Nothing in `mi` or `gdb` imports `com.intellij.xdebugger`
 or PSI, which is what makes them testable on a stock JVM.
 
 ## Layer E — IDE features

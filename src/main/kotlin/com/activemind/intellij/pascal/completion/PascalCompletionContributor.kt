@@ -209,6 +209,8 @@ private class PascalCompletionProvider : CompletionProvider<CompletionParameters
      * Offering everything everywhere is worse than offering less.
      */
     private fun keywordsFor(position: PsiElement): List<String> {
+        // A debugger fragment is an expression: operators and literals, never `program` or `begin` (1.43.0).
+        if ((position.containingFile as? com.activemind.intellij.pascal.psi.PascalFile)?.isDebuggerFragment == true) return EXPRESSION_KEYWORDS
         val insideBlock = position.parents().any { it.node?.elementType == PascalTypes.BLOCK }
         return if (insideBlock) STATEMENT_KEYWORDS else DECLARATION_KEYWORDS
     }
@@ -285,6 +287,10 @@ private class PascalCompletionProvider : CompletionProvider<CompletionParameters
         routineHeading?.parameterList?.parameterList?.isNotEmpty() == true
 
     private companion object {
+        /** What can appear inside an expression: the keywords a debugger fragment offers (1.43.0). */
+        val EXPRESSION_KEYWORDS = listOf(
+            "and", "or", "not", "xor", "div", "mod", "shl", "shr", "in", "is", "as", "nil", "true", "false", "inherited",
+        )
         val STATEMENT_KEYWORDS = listOf(
             "begin", "end", "if", "then", "else", "case", "of", "for", "to", "downto",
             "while", "do", "repeat", "until", "with", "try", "except", "finally",

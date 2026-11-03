@@ -9,6 +9,7 @@ import com.activemind.intellij.pascal.resolve.PascalDeclaredNames
 import com.intellij.openapi.project.Project
 import com.intellij.psi.PsiDocumentManager
 import com.intellij.psi.PsiElement
+import com.intellij.openapi.editor.Document
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiManager
 import com.intellij.psi.util.PsiTreeUtil
@@ -41,10 +42,18 @@ object PascalFrameContexts {
         val file = position?.file ?: return null
         val psiFile = PsiManager.getInstance(project).findFile(file) ?: return null
         val document = PsiDocumentManager.getInstance(project).getDocument(psiFile) ?: return null
-        if (position.line < 0 || position.line >= document.lineCount) return null
-        val lineStart = document.getLineStartOffset(position.line)
-        var offset = document.getLineEndOffset(position.line)
-        // The last non-blank character of the line, so the leaf sits inside the statement, not after it.
+        return anchorAt(psiFile, document, position.line)
+    }
+
+    /**
+     * The one rule for "the scope of a line" (1.43.0): the leaf at the last non-blank character, so it sits
+     * inside the statement, not after it. The evaluator, the breakpoint handler and the expression editor's
+     * code fragment all resolve from this leaf, and therefore agree.
+     */
+    fun anchorAt(psiFile: PsiFile, document: Document, line: Int): PsiElement? {
+        if (line < 0 || line >= document.lineCount) return null
+        val lineStart = document.getLineStartOffset(line)
+        var offset = document.getLineEndOffset(line)
         while (offset > lineStart && document.charsSequence[offset - 1].isWhitespace()) offset--
         return psiFile.findElementAt((offset - 1).coerceAtLeast(lineStart))
     }

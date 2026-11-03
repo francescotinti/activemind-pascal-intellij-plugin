@@ -37,6 +37,8 @@ internal class PascalPostfixExpressionSelector(
 
     override fun getNonFilteredExpressions(context: PsiElement, document: Document, offset: Int): List<PsiElement> {
         val file = context.containingFile ?: return emptyList()
+        // A bare expression in a debugger fragment parses as a statement; `.if` and friends make no sense there (1.43.0).
+        if ((file as? com.activemind.intellij.pascal.psi.PascalFile)?.isDebuggerFragment == true) return emptyList()
         val leaf = file.findElementAt(maxOf(offset - 1, 0)) ?: return emptyList()
         val type = leaf.node?.elementType
         if (type != null && (PascalTokenSets.COMMENTS.contains(type) || type == PascalTypes.STRING_LITERAL)) {

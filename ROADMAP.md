@@ -1,13 +1,13 @@
 # Roadmap
 
 What a 2.0 would need, why, and what it would cost. Written 2026-07-28; last revised 2026-11-03, with
-1.42.0 shipped.
+1.43.0 shipped.
 
 `CHANGELOG.md` records what a user would notice in each release; `docs/HISTORY.md` records how the current
 state was reached and what remains unproven. This file is the only forward-looking document, and it is
 opinionated on purpose: a list of everything possible would help nobody choose.
 
-## Where 1.42.0 stands
+## Where 1.43.0 stands
 
 - **The debugger exists** (1.37.0, ADR-0003): Linux x86_64 with GDB/MI — breakpoints, continue/pause/stop,
   step over/into/out (into stays in the project's code), call stack, locals and arguments with strings as
@@ -19,8 +19,9 @@ opinionated on purpose: a list of everything possible would help nobody choose.
   moves to the line GDB stops on; since 1.41.0 breakpoints take a Pascal condition (string comparisons decided
   by the plugin), log instead of stopping, can be temporary, and Run to Cursor works; since 1.41.3 GDB's language
   is pinned to Pascal, so a numeric condition compares instead of assigning; since 1.42.0 the program stops where
-  an exception is raised, with its class and message. What it does not do yet is listed under "The debugger" below.
-- 1205 tests green; Plugin Verifier reports `Compatible` against both `262.8665.337` (the compile target)
+  an exception is raised, with its class and message; since 1.43.0 Evaluate, watches and conditions are code
+  fragments completed and resolved in the frame's scope. What it does not do yet is listed under "The debugger" below.
+- 1211 tests green; Plugin Verifier reports `Compatible` against both `262.8665.337` (the compile target)
   and `262.11879.100` (2026.2.4), with no deprecated, experimental or internal API.
 - Corpus: **62.4 % of Free Pascal's own 7 595 source files parse with zero error elements** (4 742 files),
   at **6.17 error elements per 1000 lines** (18 878 elements) over 3.06 M lines, zero exceptions, zero files
@@ -130,8 +131,15 @@ class from the VMT and the message from `^EXCEPTION(addr)^.FMESSAGE`, the raise 
    continue, not `-exec-until`). Hit counts wait for a field in the platform's UI.
 3. ~~**Exceptions**: stop on `fpc_raiseexception` with the exception's class and message~~ — 1.42.0; still open:
    a filter by class, "uncaught only" (fpc exposes no handler table), run-time errors (`fpc_handleerror`); then threads.
-4. The expression editor as a code fragment with completion against the frame's scope.
+4. ~~The expression editor as a code fragment with completion against the frame's scope~~ — 1.43.0 (a `PascalFile`
+   with the context as copyable user data, the `expr` rule as its root, an explicit hop to the host in the resolver).
 5. macOS with LLDB, Windows with Lazarus' GDB — after Linux is solid.
+
+Two faces seen while building 1.43.0, both pre-existing and both the editor's, not the debugger's: completion in a
+program's main block offers the **members** of the classes of its used units as bare names (`FCount`, `Describe` —
+`importedDeclarations` enumerates members too); and after `Obj.` inside a method of the same unit the private members
+are not offered, although fpc allows access to them anywhere in the unit (`accessibleMembersOf` opens them only inside
+the class body, where there is no code).
 
 What remains a risk, now measured rather than feared: properties and intrinsics are not in the DWARF
 (`List.Count`, `Length(S)` cannot be evaluated, ever, without a helper); a user `.gdbinit` is ignored

@@ -33,6 +33,9 @@ class PascalDebugEvaluator(
     private val framePosition: XSourcePosition?,
 ) : XDebuggerEvaluator() {
 
+    /** GDB evaluates expressions, not statements: the "Code fragment" mode of the dialog is hidden (1.43.0). */
+    override fun isCodeFragmentEvaluationSupported(): Boolean = false
+
     override fun evaluate(expression: String, callback: XEvaluationCallback, expressionPosition: XSourcePosition?) {
         val text = expression.trim()
         if (text.isEmpty()) {

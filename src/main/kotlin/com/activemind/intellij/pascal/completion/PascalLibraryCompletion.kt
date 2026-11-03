@@ -55,6 +55,9 @@ object PascalLibraryCompletion {
         if (prefix.isEmpty()) return
 
         val file = position.containingFile?.originalFile as? PascalFile ?: return
+        // Not in a debugger fragment (1.43.0): the insert handler writes `uses X;` into the file being
+        // completed, which here is the Evaluate field — and hopping to the host would edit the user's source.
+        if (file.isDebuggerFragment) return
         val project = file.project
         if (DumbService.isDumb(project)) return
 
