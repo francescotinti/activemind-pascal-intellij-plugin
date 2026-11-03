@@ -1,6 +1,7 @@
 package com.activemind.intellij.pascal.debugger
 
 import com.activemind.intellij.pascal.PascalBundle
+import com.activemind.intellij.pascal.debugger.gdb.GdbExceptions
 import com.activemind.intellij.pascal.debugger.gdb.GdbFrame
 import com.activemind.intellij.pascal.debugger.gdb.GdbVariable
 import com.activemind.intellij.pascal.debugger.gdb.PascalGdbValues
@@ -30,6 +31,8 @@ class PascalStackFrame(
     private val process: PascalDebugProcess,
     private val threadId: String,
     val frame: GdbFrame,
+    /** The exception the program stopped on, when this is the frame of an exception stop (1.42.0). */
+    private val raised: GdbExceptions.Raised? = null,
 ) : XStackFrame() {
 
     override fun getSourcePosition(): XSourcePosition? {
@@ -75,6 +78,17 @@ class PascalStackFrame(
                     }
                     val locals = PascalGdbValues.visibleVariables(GdbVariable.listFrom(result), frame.function)
                     val children = XValueChildrenList()
+                    raised?.let { exception ->
+                        children.add(
+                            PascalValue(
+                                process, threadId, frame.level,
+                                name = exception.className ?: PascalBundle.message("debug.exception.unknownClass"),
+                                expression = exception.expression,
+                                type = null, rawValue = null, numChildren = null,
+                                icon = AllIcons.Nodes.ExceptionClass,
+                            )
+                        )
+                    }
                     locals.forEach { variable ->
                         val name = context.localNames[variable.name.lowercase()] ?: PascalGdbValues.displayName(variable.name)
                         children.add(

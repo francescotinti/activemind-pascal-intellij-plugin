@@ -23,6 +23,8 @@ class PascalExecutionStack(
     private val process: PascalDebugProcess,
     private val threadId: String,
     private val topFrame: PascalStackFrame,
+    /** GDB frames above [topFrame] that are not shown: the RTL's raise routine on an exception stop (1.42.0). */
+    private val hiddenTopFrames: Int = 0,
 ) : XExecutionStack(PascalBundle.message("debug.thread.main"), AllIcons.Debugger.ThreadCurrent) {
 
     override fun getTopFrame(): XStackFrame = topFrame
@@ -36,7 +38,7 @@ class PascalExecutionStack(
             val frames = result.results.list("stack")?.tuples().orEmpty()
                 .map(GdbFrame::from)
                 .map { PascalStackFrame(process, threadId, it) }
-            container.addStackFrames(frames.drop(firstFrameIndex), true)
+            container.addStackFrames(frames.drop(hiddenTopFrames + firstFrameIndex), true)
         }
     }
 }

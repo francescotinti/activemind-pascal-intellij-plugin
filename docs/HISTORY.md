@@ -4422,3 +4422,61 @@ semantica sbagliata non può produrre.
 1197 test, 0 failures (RTL reale 7/7; `fpcIntegrationTest` 11/11 con fpc e gdb veri, `--rerun`); `verifyPlugin`
 `Compatible` su `262.8665.337` e `262.11879.100`; `buildPlugin`. Corpus non eseguito: grammatica invariata. La
 prova nell'IDE sul progetto dell'owner è dell'owner.
+
+## 1.42.0 — Stop sulle eccezioni
+
+Terza fetta del debugger dopo le condizioni (ROADMAP, voce 3). GDB non ha un `catch` per il Pascal; fpc solleva
+ogni eccezione attraverso una sola routine della RTL, `fpc_raiseexception(Obj: TObject; AnAddr, AFrame: Pointer)`,
+quindi un breakpoint lì è "fermati su qualunque eccezione" — l'aggancio che usa anche Lazarus. Misure su GDB 18.1 e
+fpc 3.2.3 (`exc.pas`, `exc2.pas`, `e1`–`e4`):
+
+- `-break-insert -f FPC_RAISEEXCEPTION` trova la routine (`../inc/except.inc:158`); allo stop il frame 0 è della
+  RTL e il frame 1 è il `raise` nel file dell'utente; `-stack-list-arguments --simple-values 0 1` dà `OBJ`, `ANADDR`,
+  `AFRAME` nel frame 0, con tipi (`TOBJECT`), perché la RTL installata ha debug info; `$rdi` vale quanto `OBJ`.
+- Il messaggio: `EXCEPTION(OBJ).FMESSAGE` è "Invalid cast" in ogni frame e in entrambi i modi di linguaggio;
+  `^EXCEPTION(OBJ)^.FMESSAGE` nel frame 0 stampa `0x… 'troppo grande: 2\000'` — `EXCEPTION` è risolto dalla ricerca
+  globale di gdb anche dal frame della RTL — e per un oggetto che non discende da `Exception` (`raise TPlain.Create`)
+  stampa `0x7 <error: Cannot access memory at address 0x7>`, che `cleanString` rifiuta. L'indirizzo si scrive in
+  decimale: il modo Pascal di gdb non legge `0x…`.
+- Il nome della classe sta nella VMT, puntatore a `PShortString` a +24 su 64 bit (dopo `vInstanceSize`,
+  `vInstanceSize2`, `vParent`): `^POINTER(^POINTER(OBJ)^+24)^` → `0x4671d8`; `^^SHORTSTRING(…)^^` lo legge male
+  (`'EMi\000\000'`), `-data-read-memory-bytes 0x4671d8 32` dà `05 45 4d 69 6e 65 …` = lunghezza 5, "EMine". In modo C
+  `*(char**)(…+24)` stampa `"\005EMine"`, utile a vedere ma dipendente da uno zero che segua.
+- `EConvertError` sollevata da `StrToInt` dentro `sysutils`: stop con messaggio `"abc" is an invalid integer`, il primo
+  frame dell'utente è sotto due frame della RTL. `raise P` di un `TPlain`: classe `TPlain`, nessun messaggio; il
+  programma termina poi con exit code 217 (`0331` ottale).
+
+Forma consegnata: `PascalExceptionBreakpointType` (un `XBreakpointType` senza riga, titolo *Pascal Exceptions*, un
+breakpoint predefinito **abilitato** — la piattaforma lo crea disabilitato, `createDefaultBreakpoint` lo accende) e
+`PascalExceptionBreakpointHandler` (`-break-insert -f FPC_RAISEEXCEPTION`, registrato prima del run come i breakpoint
+di riga; la piattaforma non ha stato verificato/invalido per un breakpoint senza riga, quindi una routine assente è
+un avviso). `GdbExceptions` (layer D) descrive l'eccezione — `OBJ`, poi `$rdi` se la RTL non ha debug info; nome dalla
+VMT via memoria; messaggio via `^EXCEPTION(addr)^.FMESSAGE` — senza mai fallire. Allo stop `PascalDebugProcess` chiede lo
+stack, sceglie il primo frame che la `PascalStepPolicy` considera dell'utente (altrimenti il frame 1), lo mostra come
+top frame **nascondendo** i frame della RTL sopra (`PascalExecutionStack.hiddenTopFrames`: non hanno sorgente qui e il
+`raise` è ciò che si vuole vedere), scrive "Exception EMine: … raised at file:line" in console e in un balloon, e
+mette l'oggetto in testa alla Variables view di quel frame (`PascalStackFrame.raised`, espressione `^EXCEPTION(addr)^`
+o `^TOBJECT(addr)^`, che `-var-create` espande con i campi). Suspend policy *none* → log e `resume`, come per le righe.
+
+API (javap su `262.8665.337`): `XBreakpointType(String, String)`, `createDefaultBreakpoint(XBreakpointCreator)`,
+`getDisplayText`, `getEnabledIcon`/`getDisabledIcon`, `XBreakpointHandler(Class)`, `XBreakpointManager.
+getDefaultBreakpoints`, `XDebugSession.reportMessage(String, MessageType)`, `AllIcons.Debugger.Db_exception_breakpoint`,
+`Db_disabled_exception_breakpoint`, `AllIcons.Nodes.ExceptionClass`: pulite. L'unico membro deprecato della classe
+resta `getEditorsProvider()` senza argomenti.
+
+### Test
+
+`GdbExceptionsTest` (FakeGdb: discendente di `Exception`, oggetto che non lo è, `$rdi` quando `OBJ` manca, nulla
+leggibile, parsing dello ShortString); `PascalExceptionBreakpointTypeTest` (registrato via EP, breakpoint predefinito
+presente e abilitato — rosso prima dell'`isEnabled = true`); `PascalGdbIntegrationTest.aRaiseStopsWithTheExceptionsClassMessageAndSite`
+con gdb vero (classe, messaggio, frame del `raise`, campi dell'oggetto con `FMESSAGE`, l'`EConvertError` della RTL con il
+primo frame utente sotto due della RTL, il `TPlain` senza messaggio, exit 217). La scelta del frame e il balloon vivono
+nel processo e si vedono in `runIde`: la prova nell'IDE è dell'owner.
+
+Fuori da questa fetta: filtro per classe e "solo non gestite" (servirebbe sapere se un handler esiste: fpc non lo
+espone), `fpc_reraise`, i run-time error (`fpc_handleerror`), i thread.
+
+### Gate
+
+1205 test, 0 failures (RTL reale 7/7; `fpcIntegrationTest` 12/12 con fpc e gdb veri, `--rerun`); `verifyPlugin`
+`Compatible` su `262.8665.337` e `262.11879.100`; `buildPlugin`. Corpus non eseguito: grammatica invariata.

@@ -386,3 +386,15 @@ RTL), e il plugin registra i breakpoint prima di `-exec-run`. Dalla 1.41.3 `GdbS
 e il test d'integrazione (`Result = 10` allo stop su `I = 1`) sono il primo controllo; `show language` prima del
 run, nel log a debug (`gdb:` righe `~`), il secondo. Una condizione già registrata sotto `auto` non si ripara
 cambiando lingua dopo: si rimuove e si rimette.
+
+## 28.26 Debug: il programma non si ferma su un'eccezione, o si ferma su eccezioni che non interessano
+
+Dalla 1.42.0 il debugger si ferma dove un'eccezione viene sollevata, gestita o no, grazie a un breakpoint su
+`fpc_raiseexception`: l'elemento *Pascal Exceptions* del dialogo Breakpoints (Ctrl+Shift+F8), creato abilitato. Se non
+si ferma: controllare che l'elemento sia abilitato (è per progetto); l'avviso "links no exception support" dice che
+gdb non ha trovato `FPC_RAISEEXCEPTION` nell'eseguibile (nessuna unit con eccezioni linkata: non c'è nulla su cui
+fermarsi). Se si ferma troppo — un ciclo che usa le eccezioni come controllo di flusso — disabilitare l'elemento o
+impostarlo su *Suspend: none* per averne solo il log; un filtro per classe non c'è ancora (ROADMAP). Allo stop i frame
+della RTL sopra il `raise` non sono elencati, è voluto; il frame mostrato è il primo che è un file del progetto su
+disco (`PascalStepPolicy`), altrimenti il frame 1. Il nome della classe viene dalla VMT e il messaggio da
+`^EXCEPTION(addr)^.FMESSAGE`: un oggetto che non discende da `Exception` ha il nome e nessun messaggio.

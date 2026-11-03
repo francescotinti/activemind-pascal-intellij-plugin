@@ -4,6 +4,7 @@ import com.activemind.intellij.pascal.debugger.gdb.GdbBreakpoint
 import com.activemind.intellij.pascal.debugger.gdb.GdbClient
 import com.activemind.intellij.pascal.debugger.gdb.GdbEvaluation
 import com.activemind.intellij.pascal.debugger.gdb.GdbFrame
+import com.activemind.intellij.pascal.debugger.gdb.GdbExceptions
 import com.activemind.intellij.pascal.debugger.gdb.GdbStartup
 import com.activemind.intellij.pascal.debugger.gdb.GdbStopEvent
 import com.activemind.intellij.pascal.debugger.gdb.GdbStopReason
@@ -11,6 +12,7 @@ import com.activemind.intellij.pascal.debugger.gdb.GdbValues
 import com.activemind.intellij.pascal.debugger.gdb.GdbVariable
 import com.activemind.intellij.pascal.debugger.gdb.PascalDebugConditions
 import com.activemind.intellij.pascal.debugger.gdb.PascalGdbValues
+import com.activemind.intellij.pascal.debugger.gdb.PascalStepPolicy
 import com.activemind.intellij.pascal.debugger.mi.MiRecord
 import com.activemind.intellij.pascal.toolchain.PascalBuildRequest
 import com.activemind.intellij.pascal.toolchain.PascalCommandLineBuilder
@@ -20,6 +22,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Assume.assumeTrue
@@ -352,6 +355,88 @@ class PascalGdbIntegrationTest {
             ProcessHandle.allProcesses().noneMatch { it.info().command().orElse("") == executable.toString() }
         }
         assertNotNull(session.handler.exitCode)
+    }
+
+    private val raising = """
+        program raising;
+        {${'$'}mode objfpc}{${'$'}H+}
+        uses SysUtils;
+        type
+          EMine = class(Exception);
+          TPlain = class(TObject) Value: Integer; end;
+        procedure Inner(X: Integer);
+        begin
+          if X > 1 then raise EMine.Create('troppo grande: ' + IntToStr(X));
+        end;
+        var I: Integer; P: TPlain;
+        begin
+          for I := 1 to 2 do
+          try
+            Inner(I);
+          except
+            on E: Exception do WriteLn('caught ', E.Message);
+          end;
+          try
+            StrToInt('abc');
+          except
+            on E: Exception do WriteLn('caught ', E.Message);
+          end;
+          P := TPlain.Create; P.Value := 7;
+          raise P;
+        end.
+    """.trimIndent()
+
+    /**
+     * Stop on exceptions (1.42.0): a breakpoint on `fpc_raiseexception`, the exception's class and message read
+     * at the stop, the raise site as the first user frame — also when the RTL raises — and nothing but a class
+     * name for an object that is no `Exception`.
+     */
+    @Test
+    fun aRaiseStopsWithTheExceptionsClassMessageAndSite() {
+        val (fpc, gdbPath) = requireToolchain()
+        val session = Session(gdbPath, compile(fpc, "raising.pas", raising))
+        val source = session.executable.parent.resolve("raising.pas").toString()
+        val raiseLine = raising.lines().indexOfFirst { it.contains("raise EMine.Create") } + 1
+        val policy = PascalStepPolicy(listOf(session.executable.parent))
+
+        val inserted = GdbBreakpoint.from(session.send(GdbExceptions.INSERT_COMMAND).results.tuple("bkpt")!!)!!
+        assertFalse("the RTL routine is found", inserted.pending)
+        session.send("-exec-run")
+
+        val first = session.nextStop()
+        assertEquals(GdbStopReason.BreakpointHit(inserted.number), first.reason)
+        val raised = GdbExceptions.describe(session.client, "1").get(15, TimeUnit.SECONDS)
+        assertEquals("EMine", raised.className)
+        assertEquals("troppo grande: 2", raised.message)
+        var stack = session.send("-stack-list-frames --thread 1").results.list("stack")!!.tuples().map(GdbFrame::from)
+        assertTrue("frame 0 is the RTL's raise routine", policy.shouldFinishOut(stack[0]))
+        val site = stack.first { !policy.shouldFinishOut(it) }
+        assertEquals(1, site.level)
+        assertEquals(source, site.fullName)
+        assertEquals(raiseLine, site.line)
+        // The object expands like any other: its fields are the Exception's.
+        val fields = GdbValues(session.client).fields("1", 0, raised.expression).get(15, TimeUnit.SECONDS)
+        assertTrue(fields.toString(), fields.any { it.label.equals("FMESSAGE", ignoreCase = true) })
+
+        session.send("-exec-continue")
+        session.nextStop()
+        val fromRtl = GdbExceptions.describe(session.client, "1").get(15, TimeUnit.SECONDS)
+        assertEquals("EConvertError", fromRtl.className)
+        assertEquals("\"abc\" is an invalid integer", fromRtl.message)
+        stack = session.send("-stack-list-frames --thread 1").results.list("stack")!!.tuples().map(GdbFrame::from)
+        val userSite = stack.first { !policy.shouldFinishOut(it) }
+        assertTrue("the RTL frames that raised are above the user's", userSite.level > 1)
+        assertEquals(source, userSite.fullName)
+
+        session.send("-exec-continue")
+        session.nextStop()
+        val plain = GdbExceptions.describe(session.client, "1").get(15, TimeUnit.SECONDS)
+        assertEquals("TPlain", plain.className)
+        assertNull("not an Exception: no message", plain.message)
+        assertEquals("^TOBJECT(${plain.address})^", plain.expression)
+
+        session.send("-exec-continue")
+        assertEquals(GdbStopReason.Exited(217), session.nextStop().reason)
     }
 
     private fun waitUntil(what: String, condition: () -> Boolean) {

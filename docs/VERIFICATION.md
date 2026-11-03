@@ -137,6 +137,15 @@ valid properties. The actual legacy ones are `targetOutputDir` (lexer) and `targ
   hit, `Pos <> 3` and `(N > 1) and (Pos = 4)` never hold — while the same condition registered under manual
   `language pascal` compares; `set language pascal` after the registration does not repair it. Hence
   `GdbStartup` pins `-gdb-set language pascal` (required) before the program is loaded.
+  1.42.0 (`javap -v -p` on `262.8665.337`): `XBreakpointType(String, String)`, `createDefaultBreakpoint(XBreakpointCreator)`,
+  `getDisplayText(B)`, `getEnabledIcon()`/`getDisabledIcon()`, `XBreakpointHandler(Class)`, `XBreakpointManager.
+  getDefaultBreakpoints(XBreakpointType)`, `XDebugSession.reportMessage(String, MessageType)`, `AllIcons.Debugger.
+  Db_exception_breakpoint`/`Db_disabled_exception_breakpoint`, `AllIcons.Nodes.ExceptionClass` — clean; the only
+  deprecated member of `XBreakpointType` is `getEditorsProvider()` without arguments. GDB 18.1 / fpc 3.2.3, measured:
+  `-break-insert -f FPC_RAISEEXCEPTION` is "break on any exception" (frame 0 the RTL's, frame 1 the raise, `OBJ`/`$rdi`
+  the object); `^EXCEPTION(addr)^.FMESSAGE` reads the message from any frame, `EXCEPTION(addr).FMESSAGE` is "Invalid
+  cast"; the class name is a `PShortString` at VMT offset 24, read with `-data-read-memory-bytes` because GDB's
+  `SHORTSTRING` misreads it; a program that raises an object that is no `Exception` exits with 217.
   1.40.1: `XDebugProcess.createConsole()` on 262 builds a `ConsoleView` and **nothing attaches it** to
   `getProcessHandler()` (bytecode of `XDebugSessionImpl.init`/`initSessionTab`: `addProcessListener` for
   termination only; `attachToProcess` callers in the debugger jars are the attach dialog alone) — the plugin

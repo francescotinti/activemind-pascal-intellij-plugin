@@ -1,13 +1,13 @@
 # Roadmap
 
 What a 2.0 would need, why, and what it would cost. Written 2026-07-28; last revised 2026-11-03, with
-1.41.3 shipped.
+1.42.0 shipped.
 
 `CHANGELOG.md` records what a user would notice in each release; `docs/HISTORY.md` records how the current
 state was reached and what remains unproven. This file is the only forward-looking document, and it is
 opinionated on purpose: a list of everything possible would help nobody choose.
 
-## Where 1.41.0 stands
+## Where 1.42.0 stands
 
 - **The debugger exists** (1.37.0, ADR-0003): Linux x86_64 with GDB/MI — breakpoints, continue/pause/stop,
   step over/into/out (into stays in the project's code), call stack, locals and arguments with strings as
@@ -18,9 +18,9 @@ opinionated on purpose: a list of everything possible would help nobody choose.
   as locals; locals carry the source's names; since 1.40.0 scalars can be changed in place and a breakpoint
   moves to the line GDB stops on; since 1.41.0 breakpoints take a Pascal condition (string comparisons decided
   by the plugin), log instead of stopping, can be temporary, and Run to Cursor works; since 1.41.3 GDB's language
-  is pinned to Pascal, so a numeric condition compares instead of assigning. What it does not do yet is listed
-  under "The debugger" below.
-- 1197 tests green; Plugin Verifier reports `Compatible` against both `262.8665.337` (the compile target)
+  is pinned to Pascal, so a numeric condition compares instead of assigning; since 1.42.0 the program stops where
+  an exception is raised, with its class and message. What it does not do yet is listed under "The debugger" below.
+- 1205 tests green; Plugin Verifier reports `Compatible` against both `262.8665.337` (the compile target)
   and `262.11879.100` (2026.2.4), with no deprecated, experimental or internal API.
 - Corpus: **62.4 % of Free Pascal's own 7 595 source files parse with zero error elements** (4 742 files),
   at **6.17 error elements per 1000 lines** (18 878 elements) over 3.06 M lines, zero exceptions, zero files
@@ -116,6 +116,11 @@ variables are globals; locals named as the source names them.
 `-gdb-set var X=5` silently does nothing, `X := 5` evaluated works); strings and aggregates refused; the breakpoint
 marker relocated to GDB's line by remove-and-add in a write action (the platform has no "set line").
 
+**1.41.0–1.42.0 (done):** conditions, log and temporary breakpoints, Run to Cursor (1.41.0); getters of other
+units through GDB's C mode, library routines never called (1.41.1–1.41.2); GDB's language pinned to Pascal, without
+which every numeric condition was an assignment (1.41.3); stop on exceptions through `fpc_raiseexception`, the
+class from the VMT and the message from `^EXCEPTION(addr)^.FMESSAGE`, the raise site as the top frame (1.42.0).
+
 **Next slices, in order:**
 
 1. Indexed properties or getters with logic returning strings — through a helper routine compiled into the
@@ -123,7 +128,8 @@ marker relocated to GDB's line by remove-and-add in a write action (the platform
 2. ~~Conditions on breakpoints, log breakpoints, Run to Cursor~~ — 1.41.0 (`-break-condition` where GDB can,
    the plugin where it cannot: GDB does not compare fpc strings; Run to Cursor as `-break-insert -t` plus
    continue, not `-exec-until`). Hit counts wait for a field in the platform's UI.
-3. **Exceptions**: stop on `fpc_raiseexception` with the exception's class and message; then threads.
+3. ~~**Exceptions**: stop on `fpc_raiseexception` with the exception's class and message~~ — 1.42.0; still open:
+   a filter by class, "uncaught only" (fpc exposes no handler table), run-time errors (`fpc_handleerror`); then threads.
 4. The expression editor as a code fragment with completion against the frame's scope.
 5. macOS with LLDB, Windows with Lazarus' GDB — after Linux is solid.
 

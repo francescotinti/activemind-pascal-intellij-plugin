@@ -3,6 +3,7 @@ package com.activemind.intellij.pascal.debugger
 import com.activemind.intellij.pascal.PascalBundle
 import com.activemind.intellij.pascal.debugger.gdb.GdbClient
 import com.activemind.intellij.pascal.debugger.gdb.GdbEvaluation
+import com.activemind.intellij.pascal.debugger.gdb.GdbExceptions
 import com.activemind.intellij.pascal.debugger.gdb.PascalDebugConditions
 import com.activemind.intellij.pascal.debugger.gdb.PascalGdbValues
 import com.activemind.intellij.pascal.debugger.gdb.GdbFrame
@@ -43,6 +44,7 @@ class PascalDebugProcess(
     val client: GdbClient get() = launch.client
 
     private val breakpointHandler = PascalBreakpointHandler(this)
+    private val exceptionHandler = PascalExceptionBreakpointHandler(this)
     private val editorsProvider = PascalDebuggerEditorsProvider()
     private val stopping = AtomicBoolean()
     private var finishOutBudget = stepPolicy.newBudget()
@@ -53,7 +55,7 @@ class PascalDebugProcess(
 
     override fun getEditorsProvider(): XDebuggerEditorsProvider = editorsProvider
 
-    override fun getBreakpointHandlers(): Array<XBreakpointHandler<*>> = arrayOf(breakpointHandler)
+    override fun getBreakpointHandlers(): Array<XBreakpointHandler<*>> = arrayOf(breakpointHandler, exceptionHandler)
 
     override fun doGetProcessHandler(): ProcessHandler = launch.consoleHandler
 
@@ -70,7 +72,7 @@ class PascalDebugProcess(
         if (launch.tty == null) {
             session.reportMessage(PascalBundle.message("debug.console.noPty"), MessageType.WARNING)
         }
-        breakpointHandler.whenRegistered()
+        CompletableFuture.allOf(breakpointHandler.whenRegistered(), exceptionHandler.whenRegistered())
             .orTimeout(10, TimeUnit.SECONDS)
             .whenComplete { _, _ -> exec("-exec-run") }
     }
@@ -130,6 +132,11 @@ class PascalDebugProcess(
             }
 
             is GdbStopReason.BreakpointHit -> {
+                val raised = reason.number?.let(exceptionHandler::breakpointFor)
+                if (raised != null) {
+                    onExceptionRaised(raised, event)
+                    return
+                }
                 val hit = reason.number?.let(breakpointHandler::registrationFor)
                 val context = suspendContext(event)
                 if (hit == null) {
@@ -235,6 +242,41 @@ class PascalDebugProcess(
             if (error != null) error.cause?.message ?: error.message
             else PascalGdbValues.cleanString(value) ?: value
         }
+    }
+
+    /**
+     * The program stopped in `fpc_raiseexception` (1.42.0): the exception is described, and the stop is shown
+     * at the first frame that is the user's — the RTL frames above it (the raise routine, and the RTL routine
+     * that raised, for an `EConvertError` from `StrToInt`) are not listed: they have no source here and the
+     * raise site is what the user wants to see. The description goes to the console with the stop and to a
+     * balloon; the exception object heads the Variables view of that frame.
+     */
+    private fun onExceptionRaised(breakpoint: com.intellij.xdebugger.breakpoints.XBreakpoint<*>, event: GdbStopEvent) {
+        val threadId = event.threadId ?: "1"
+        val frames = client.send("-stack-list-frames --thread $threadId")
+            .thenApply { result -> result.results.list("stack")?.tuples().orEmpty().map(GdbFrame::from) }
+            .handle { list, _ -> list.orEmpty().ifEmpty { listOfNotNull(event.frame) } }
+        GdbExceptions.describe(client, threadId).thenCombine(frames) { raised, stack -> raised to stack }
+            .thenAccept { (raised, stack) ->
+                val shown = stack.indexOfFirst { !stepPolicy.shouldFinishOut(it) }.takeIf { it >= 0 }
+                    ?: (if (stack.size > 1) 1 else 0)
+                val frame = stack.getOrNull(shown) ?: event.frame ?: GdbFrame(0, null, null, null, null, null)
+                val top = PascalStackFrame(this, threadId, frame, raised)
+                val context = PascalSuspendContext(PascalExecutionStack(this, threadId, top, hiddenTopFrames = shown))
+                val what = listOfNotNull(
+                    raised.className ?: PascalBundle.message("debug.exception.unknownClass"),
+                    raised.message?.takeIf { it.isNotEmpty() },
+                ).joinToString(": ")
+                val where = frame.file?.let { file -> frame.line?.let { "$file:$it" } ?: file } ?: PascalBundle.message("debug.frame.noSource")
+                val text = PascalBundle.message("debug.exception.raised", what, where)
+                launch.consoleHandler.notifyTextAvailable("\n$text\n", ProcessOutputTypes.SYSTEM)
+                if (session.breakpointReached(breakpoint, what, context)) {
+                    session.reportMessage(text, MessageType.WARNING)
+                } else {
+                    resume(context)
+                }
+            }
+            .whenComplete { _, error -> error?.let { report(it) } }
     }
 
     private fun evaluateInTopFrame(threadId: String, expression: String): CompletableFuture<String> =

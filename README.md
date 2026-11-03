@@ -113,13 +113,14 @@ files. A *Lazarus (lazbuild)* run configuration builds the project with `lazbuil
 diagnostics.
 
 **Debugging.** On Linux, with GDB: the *Debug* button on a *Free Pascal* configuration builds with debug
-information and stops on your breakpoints. Step over, into and out of your own code (the RTL is skipped),
-read the call stack and the variables of every frame, evaluate an expression, type into the program's
-console. Set the GDB executable in the same settings page, or leave it empty for the one on PATH.
+information and stops on your breakpoints — on a condition written in Pascal, or where an exception is
+raised, with its class and message. Step over, into and out of your own code (the RTL is skipped), Run to
+Cursor, read the call stack and the variables of every frame (records, classes and arrays expand into their
+fields; scalars can be changed in place), evaluate expressions with properties and getters, type into the
+program's console. Set the GDB executable in the same settings page, or leave it empty for the one on PATH.
 
-Not yet: fields of records, classes and arrays expanded in the Variables view, conditional breakpoints,
-Run to Cursor, debugging on macOS and Windows. `ROADMAP.md` says what the next slices are and what a 2.0
-would need.
+Not yet: threads, exception filters by class, debugging on macOS and Windows. `ROADMAP.md` says what the
+next slices are and what a 2.0 would need.
 
 ## Installing
 

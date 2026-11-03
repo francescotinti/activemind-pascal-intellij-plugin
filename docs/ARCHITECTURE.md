@@ -152,7 +152,9 @@ each — every `PascalValue` holds the expression that reaches it, so the tree n
 while `PascalFrameContexts` reads from the PSI what GDB cannot say: the locals' names as written and the
 file's globals (`PascalGlobalsGroup`), which `-stack-list-variables` never lists. `PascalDebugConditions`
 (layer D, 1.41.0) decides the breakpoint conditions GDB cannot — the ones comparing fpc strings — on the
-text GDB prints, delegating every other fragment whole. Nothing in `mi` or `gdb` imports `com.intellij.xdebugger`
+text GDB prints, delegating every other fragment whole. `GdbExceptions` (layer D, 1.42.0) describes the exception the
+program stopped on in `fpc_raiseexception` — class from the VMT, message from `^EXCEPTION(addr)^.FMESSAGE` — for
+`PascalExceptionBreakpointType` and its handler, the one breakpoint without a line. Nothing in `mi` or `gdb` imports `com.intellij.xdebugger`
 or PSI, which is what makes them testable on a stock JVM.
 
 ## Layer E — IDE features

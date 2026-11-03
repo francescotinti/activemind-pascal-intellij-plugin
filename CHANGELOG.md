@@ -7,6 +7,20 @@ All notable, user-visible changes to the Object Pascal plugin. Format based on
 Engineering detail — decisions, verified facts and things deliberately left out — lives in
 `docs/HISTORY.md`. This file records only what a user of the plugin would notice.
 
+## [1.42.0] — 2026-11-03
+
+### Added
+- **Stop on exceptions.** A new entry, *Pascal Exceptions*, in the Breakpoints dialog (Ctrl+Shift+F8), on by
+  default: the program stops where an exception is raised, caught or not, with the exception's class and
+  message in the debug console and in a balloon, the `raise` line selected in the frames — the RTL frames above
+  it are not listed — and the exception object at the top of the Variables view, expandable like any other.
+  An exception raised inside the RTL, `StrToInt('abc')` for one, stops at your line that called it. Disable the
+  entry to run through exceptions, or set it to log instead of suspending.
+
+### Known limits
+- Every raise stops: no filter by class and no "uncaught only" yet. An object raised that is not an
+  `Exception` shows its class name only.
+
 ## [1.41.3] — 2026-11-03
 
 ### Fixed

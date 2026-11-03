@@ -94,14 +94,16 @@
         <h3>Debugging</h3>
         <p>
             On Linux, with GDB: the Debug button on the <i>Free Pascal</i> configuration builds with debug
-            information and stops on your breakpoints. Step over, into and out of your own code, read the
-            call stack and the variables of every frame, type into the program's console. The first slice of
-            the debugger; records, classes and arrays expand into their fields in the next.
+            information and stops on your breakpoints, on a condition written in Pascal, or where an exception
+            is raised, with its class and message. Step over, into and out of your own code, Run to Cursor,
+            read the call stack and the variables of every frame — records, classes and arrays expand into
+            their fields, scalars can be changed in place — evaluate expressions with properties and getters,
+            type into the program's console.
         </p>
 
         <h3>Not yet</h3>
         <p>
-            Debugging on macOS and Windows, conditional breakpoints, Run to Cursor. Delphi's own toolchain
+            Debugging on macOS and Windows, threads, exception filters by class. Delphi's own toolchain
             and the visual form designers are out of scope.
         </p>
     ]]></description>
@@ -244,6 +246,8 @@
 
         <xdebugger.breakpointType
             implementation="com.activemind.intellij.pascal.debugger.PascalLineBreakpointType"/>
+        <xdebugger.breakpointType
+            implementation="com.activemind.intellij.pascal.debugger.PascalExceptionBreakpointType"/>
 
         <configurationType
             implementation="com.activemind.intellij.pascal.lazarus.LazbuildRunConfigurationType"/>
