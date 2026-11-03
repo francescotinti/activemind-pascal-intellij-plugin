@@ -49,3 +49,6 @@ AGENTS.md
 
 # Heap dumps the test JVM writes on OutOfMemoryError (3.7 GB once; never committable)
 *.hprof
+
+# Skill copy for AGENTS.md-style agents, produced by another tool; not part of the project
+.agents/
