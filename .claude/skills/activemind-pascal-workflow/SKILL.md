@@ -43,7 +43,9 @@ Three ideas run through everything:
    dumb mode, the first reindex after a `stubVersion` bump. (1.10.2, TROUBLESHOOTING §28.12)
 6. **Known answers that are not bugs:** an ancestor from a unit not in `uses` is unresolved (fpc would
    reject it too); `TObject`/RTL classes are leaves in Ctrl+H (library scope); a diagram needs the
-   Diagrams plugin; `WriteLn` has no declaration (Ctrl+Q instead, 1.33.0).
+   Diagrams plugin; `WriteLn` has no declaration (Ctrl+Q instead, 1.33.0); a condition on `Pos := Stream.Position`
+   compares a **byte offset** (0, 2834, 5668…), not a record number — `Pos = 1` never holds (1.41.3 follow-up:
+   replaying the user's program with the plugin's command sequence showed the debugger was right).
 7. **A feature reachable only by a shortcut nobody tries is not delivered** — put it on the surface the
    user reaches first (right-click, toolbar). (1.15.1)
 8. **Record the closed report** in memory `closed-reports-and-their-causes.md` (symptom → real cause)
