@@ -162,6 +162,14 @@ class PascalGdbIntegrationTest {
         assertFalse(breakpoint.pending)
         assertEquals(sumCallLine, breakpoint.line)
 
+        // A numeric condition goes to GDB (1.41.0), registered before the run as the plugin does. Until the
+        // first stop GDB's `auto` language is that of the symbol `main` — the RTL's startup code, not Pascal —
+        // so in auto mode this condition was parsed as C: `I = 1` assigned 1 and held at the first iteration,
+        // where I then read 1 as well. `Result` below is the witness: 10 only at the second iteration (1.41.3).
+        val loopLine = demo.lines().indexOfFirst { it.contains("Result := Result + Values[I]") } + 1
+        val loop = GdbBreakpoint.from(session.send("-break-insert -f " + GdbClient.quote("${session.executable.parent.resolve("demo.pas")}:$loopLine")).results.tuple("bkpt")!!)!!
+        session.send("-break-condition ${loop.number} I = 1")
+
         session.send("-exec-run")
         val hit = session.nextStop()
         assertEquals(GdbStopReason.BreakpointHit(breakpoint.number), hit.reason)
@@ -178,13 +186,11 @@ class PascalGdbIntegrationTest {
         assertEquals(session.executable.parent.resolve("demo.pas").toString(), inSum.frame?.fullName)
         assertEquals(resultZeroLine, inSum.frame?.line)
 
-        // A numeric condition goes to GDB (1.41.0): the loop line stops only when I = 1.
-        val loopLine = demo.lines().indexOfFirst { it.contains("Result := Result + Values[I]") } + 1
-        val loop = GdbBreakpoint.from(session.send("-break-insert -f " + GdbClient.quote("${session.executable.parent.resolve("demo.pas")}:$loopLine")).results.tuple("bkpt")!!)!!
-        session.send("-break-condition ${loop.number} I = 1")
+        // The conditioned loop line, registered before the run: stops once, at the second iteration.
         session.send("-exec-continue")
         assertEquals(GdbStopReason.BreakpointHit(loop.number), session.nextStop().reason)
         assertEquals("1", session.send("-data-evaluate-expression --thread 1 --frame 0 I").results.string("value"))
+        assertEquals("the condition compared, it did not assign", "10", session.send("-data-evaluate-expression --thread 1 --frame 0 Result").results.string("value"))
         session.send("-break-delete ${loop.number}")
 
         val raw = GdbVariable.listFrom(session.send("-stack-list-variables --thread 1 --frame 0 --simple-values"))

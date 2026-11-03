@@ -171,6 +171,10 @@ Order, never skipped:
 - **"Cannot be tested" is verified by trying to construct the object** (a `DiagramDataModel` can be;
   a `DialogWrapper` cannot). Split decision (planner) from UI applier so the decision is always
   testable; name the residual for `runIde` in the test or in HISTORY.
+- **An integration test replays the plugin's order of commands**, not a convenient one, and asserts a witness
+  the wrong semantics cannot produce: the 1.41.0 condition test set `I = 1` from a stopped frame and asserted
+  `I`, which an assignment also leaves at 1 — green twice with the defect in (1.41.3). Run opt-in tasks with
+  `--rerun` for a mutation check: without it Gradle reuses the result and says BUILD SUCCESSFUL in 2 s.
 - **Opt-in suites**: `FPC_EXECUTABLE=/usr/bin/fpc ./gradlew fpcIntegrationTest` (differential, both
   directions against the compiler's own tables), `FPC_SOURCE_DIR=… ./gradlew test` (real RTL),
   `PASCAL_CORPUS_DIR=… ./gradlew corpusTest` (in a fresh checkout: `prepareTestSandbox` first).
@@ -256,6 +260,7 @@ depend on the answer first.
 | Debug console empty, no warning | the platform does not attach its console to the debug process handler (2026.2) | `PascalDebugConsole` in `createConsole()` (1.40.1); `PascalDebugConsoleTest` |
 | Evaluate/condition: "No symbol X in current context" for a routine `info functions` lists | the routine is in another compilation unit | C-mode file scope `'unit.pp'::X(args)` in an atomic batch, value substituted into the Pascal text (`GdbEvaluation`, 1.41.1) |
 | A conditional breakpoint stops although the condition is false | GDB cannot evaluate it in that frame (string compare, `Length`) | the plugin reports once and stops anyway; string conditions are decided plugin-side (1.41.0) |
+| A numeric condition stops on every hit and the variable reads the compared value; `<>` never stops | gdb's `language auto` is C until the first stop and the plugin registers conditions before the run: `=` assigned | `-gdb-set language pascal` pinned in `GdbStartup`, the C bracket closes on `pascal` (1.41.3) |
 | Variables view empty in a program's main body | a program's variables are globals; `-stack-list-variables` lists locals only | `PascalGlobalsGroup` from the PSI (1.39.0) |
 | gdb stops answering on `-var-list-children` | an `array[0..MaxInt]` (134 M children) | elements by index, paged; never list an array (1.39.0) |
 

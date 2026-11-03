@@ -129,7 +129,14 @@ valid properties. The actual legacy ones are `targetOutputDir` (lexer) and `targ
   1.41.1 (GDB 18.1, measured): a routine of another compilation unit is not found by name from the frame in
   Pascal mode; in C language mode `'unit.pp'::Name(args)` finds it (the declaring unit's file, not an include's
   — `'classesh.inc'::` fails while `'streams.inc'::` and `'classes.pp'::` work); `set case-sensitive off` makes
-  the symbol's case irrelevant; `.` on an object pointer works in C mode; `language auto` restores Pascal.
+  the symbol's case irrelevant; `.` on an object pointer works in C mode; `language auto` restores Pascal —
+  but see 1.41.3: the bracket must close on `language pascal`.
+  1.41.3 (GDB 18.1, measured, `posdemo.pas`): in `language auto` gdb is `currently c` until the inferior first
+  stops (the initial language is `main`'s, the RTL's startup code); a `-break-condition` registered before
+  `-exec-run` in that state is accepted and then run with C semantics — `Pos = 3` assigns and holds on every
+  hit, `Pos <> 3` and `(N > 1) and (Pos = 4)` never hold — while the same condition registered under manual
+  `language pascal` compares; `set language pascal` after the registration does not repair it. Hence
+  `GdbStartup` pins `-gdb-set language pascal` (required) before the program is loaded.
   1.40.1: `XDebugProcess.createConsole()` on 262 builds a `ConsoleView` and **nothing attaches it** to
   `getProcessHandler()` (bytecode of `XDebugSessionImpl.init`/`initSessionTab`: `addProcessListener` for
   termination only; `attachToProcess` callers in the debugger jars are the attach dialog alone) — the plugin

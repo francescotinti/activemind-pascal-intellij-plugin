@@ -17,6 +17,9 @@ import java.util.concurrent.TimeoutException
  * 3-bis. `unwind-on-signal on` — a crash inside a function Evaluate called is reported and undone;
  * 4. `debuginfod enabled off` — Fedora's gdb would otherwise ask; a gdb built without it says `^error`,
  *    which is why this one is optional;
+ * 4-bis. `language pascal` — pinned, never `auto`: in auto mode GDB is "currently c" until the program first
+ *    stops, and a condition registered before the run — as every breakpoint of the session is — runs with C
+ *    semantics: `Pos = 3` assigns and holds on every hit (1.41.3). It must precede every `-break-condition`;
  * 5. two `skip`s for the RTL's helpers (`fpc_…`), so a step into user code does not stop in them;
  * 6. the executable, the working directory, the arguments, and the program's own terminal when there is one.
  */
@@ -47,6 +50,15 @@ object GdbStartup {
         // language mode, where the case would otherwise have to match the DWARF's (upper for the RTL, as
         // written for the user's units). Pascal mode never cared (1.41.1).
         add(Command("-gdb-set case-sensitive off", required = false))
+        // Manual Pascal mode, required. In `auto` GDB's language is `main`'s — the RTL's startup code, so
+        // "currently c" — until the program first stops, and only then "currently pascal". The platform
+        // registers every breakpoint before `-exec-run`: a condition registered then ran with C semantics,
+        // `I = 1` was `I := 1`, true on the first hit — with I reading 1 afterwards, which is why nothing
+        // noticed until a loop over a stream stopped on every record with the position "stuck" at 3
+        // (1.41.3). Measured on GDB 18.1: the same conditions registered under manual `pascal` compare, and
+        // switching to manual after the registration does not repair them. `GdbEvaluation` restores this
+        // mode, not auto, after its C-language bracket.
+        add(Command("-gdb-set language pascal"))
         add(Command("-gdb-set debuginfod enabled off", required = false))
         add(Command("""-interpreter-exec console "skip -rfu ^fpc_""""))
         add(Command("""-interpreter-exec console "skip -rfu ^FPC_""""))

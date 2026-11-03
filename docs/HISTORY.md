@@ -4369,3 +4369,56 @@ su file non si leggono nel debugger.
 1196 test, 0 failures (RTL reale 7/7; `fpcIntegrationTest` 11/11 e i due test opt-in di piattaforma con fpc e gdb
 veri); `verifyPlugin` `Compatible` su `262.8665.337` e `262.11879.100`. Corpus non eseguito: grammatica invariata.
 
+
+## 1.41.3 — Le condizioni numeriche erano assegnamenti
+
+Owner, su 1.41.2: `Pos := Stream.Position` dentro il ciclo, breakpoint sulla riga successiva con condizione
+`Pos = 3`: "Resta Pos = 3 settato per ogni record del ciclo e il breakpoint viene attivato per ogni elemento del
+ciclo". Il sintomo indicava la parentesi in modalità C della 1.41.1 — in C `=` assegna — e la prima
+riproduzione (`posdemo.pas`, `s21`) sembrava confermarlo: dopo la parentesi ogni stop leggeva `Pos` = 3. Era il
+sottosistema sbagliato, per l'undicesima volta: la parentesi era presente in ogni run "rotta" finché una
+matrice a un fattore per volta (`s22`–`s26`) non l'ha tolta. Misure, GDB 18.1, condizioni registrate **prima
+di `-exec-run`** come fa il plugin:
+
+| linguaggio di gdb | `Pos = 3` | `N = 5` | `Pos <> 3` | `(N > 1) and (Pos = 4)` |
+|---|---|---|---|---|
+| `auto` (default, 1.41.0–1.41.2) | ferma a ogni giro, `Pos` forzato a 3 | idem, `N` forzato a 5 | non ferma mai | non ferma mai |
+| `pascal` (manuale) | uno stop, N = 3 | uno stop, Pos = 5 | — | uno stop, N = 4 |
+
+`-break-condition` accetta tutte e quattro in entrambi i modi. La chiave è `s27`: prima del run `show language`
+risponde `auto; currently c` — il linguaggio iniziale di gdb in modalità auto è quello del simbolo `main`, che
+in un eseguibile fpc è il codice di avvio della RTL, senza debug info Pascal — e diventa `currently pascal` solo
+al primo stop. Il meccanismo interno non è stato letto nei sorgenti di gdb; l'ipotesi coerente con tutte le
+misure è che le condizioni vengano ri-analizzate all'avvio dell'inferior (nuovo objfile → `breakpoint_re_set`)
+nel linguaggio corrente, che in auto è C: `=` diventa assegnamento, `<>` e `and` errori di sintassi che
+disabilitano la location. Due fatti certi: una condizione registrata **da fermi** in un frame Pascal era
+corretta anche sotto auto (il test d'integrazione, vedi sotto), e un `-gdb-set language pascal` dato **dopo** la
+registrazione non ripara nulla (`s25`).
+
+Conseguenza: ogni condizione lato GDB con `=` consegnata dalla 1.41.0 era un assegnamento. `I = 1` era `I :=
+1`, vera al primo giro — e al primo giro `I` legge 1, per cui il test d'integrazione della 1.41.0 (condizione
+impostata da fermi dentro `Sum`, con il linguaggio già pascal, e asserzione sul solo `I`) era verde due volte
+per coincidenza: non replicava l'ordine dei comandi del plugin e asseriva un testimone che la semantica
+sbagliata produce ugualmente. Le condizioni con stringa e quelle con un getter di un'altra unit erano decise
+dal plugin, e giuste.
+
+Fix: `-gdb-set language pascal` (modo manuale, `required`) in `GdbStartup`, prima del caricamento del programma e
+quindi di ogni `-break-condition`; `GdbEvaluation` chiude la parentesi C su `pascal`, non su `auto`. Il
+"Warning: the current language does not match this frame" che gdb stampa in modo manuale quando si seleziona
+un frame C va nel flusso console `~`, loggato a debug e mai mostrato.
+
+### Test
+
+`GdbStartupTest` (la riga c'è, è required, precede `-file-exec-and-symbols`); `GdbEvaluationTest` aggiornato sui
+due punti in cui attendeva `auto`; `PascalGdbIntegrationTest` registra la condizione `I = 1` **prima del run**,
+come il plugin, e asserisce `Result = 10` allo stop — il testimone che un assegnamento al primo giro non può
+produrre. Mutation check con `--rerun` (`fpcIntegrationTest` senza `--rerun` riusa il risultato e dice BUILD
+SUCCESSFUL in 2 s): senza la riga `expected 10, was 0`, con la riga verde. Lezione per il metodo: un test
+d'integrazione replica l'**ordine dei comandi** del plugin, non quello comodo, e asserisce un testimone che la
+semantica sbagliata non può produrre.
+
+### Gate
+
+1197 test, 0 failures (RTL reale 7/7; `fpcIntegrationTest` 11/11 con fpc e gdb veri, `--rerun`); `verifyPlugin`
+`Compatible` su `262.8665.337` e `262.11879.100`; `buildPlugin`. Corpus non eseguito: grammatica invariata. La
+prova nell'IDE sul progetto dell'owner è dell'owner.

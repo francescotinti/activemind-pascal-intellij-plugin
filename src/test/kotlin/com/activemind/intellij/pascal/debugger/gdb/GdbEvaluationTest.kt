@@ -59,7 +59,7 @@ class GdbEvaluationTest {
         assertTrue(commands.toString(), c >= 0)
         assertTrue(commands[c + 1].contains("GetPosition"))
         assertTrue(commands[c + 2].contains("GetSize"))
-        assertEquals("-gdb-set language auto", commands[c + 3])
+        assertEquals("-gdb-set language pascal", commands[c + 3])
         assertTrue(commands.last().contains("3 + 2 = 5"))
     }
 
@@ -79,7 +79,7 @@ class GdbEvaluationTest {
         } catch (e: ExecutionException) {
             assertEquals("No symbol \"GetPosition\" in specified context.", e.cause?.message)
         }
-        assertEquals("-gdb-set language auto", gdb.commands.last())
+        assertEquals("-gdb-set language pascal", gdb.commands.last())
     }
 
     @Test

@@ -11,9 +11,11 @@ import java.util.concurrent.CompletionException
  * is "No symbol in current context" when `GetPosition` is `TStream`'s, in `classes`, although `info
  * functions` lists it. In C language mode the file-scope operator reaches it — `'classes.pp'::GetPosition(
  * Stream)` — and with `case-sensitive off` the case does not matter. The C mode must not touch the Pascal
- * text (`=` is `==` there), so each external call is evaluated alone, in one atomic batch bracketed by
- * `-gdb-set language c` … `-gdb-set language auto`, and its value is substituted into the Pascal text,
- * which GDB then evaluates in its own language.
+ * text (`=` is an assignment there), so each external call is evaluated alone, in one atomic batch bracketed
+ * by `-gdb-set language c` … `-gdb-set language pascal`, and its value is substituted into the Pascal text,
+ * which GDB then evaluates in its own language. The bracket closes on `pascal`, the mode `GdbStartup` pins,
+ * never on `auto`: in auto mode GDB is C until the first stop, and a breakpoint condition registered then
+ * runs with C semantics — `=` assigns (1.41.3).
  */
 object GdbEvaluation {
 
@@ -32,7 +34,7 @@ object GdbEvaluation {
         val commands = buildList {
             add("-gdb-set language c")
             externals.forEach { add("-data-evaluate-expression --thread $threadId --frame $frameLevel " + GdbClient.quote(it.cText)) }
-            add("-gdb-set language auto")
+            add("-gdb-set language pascal")
         }
         return client.sendBatch(commands).thenApply { outcomes ->
             var result = text

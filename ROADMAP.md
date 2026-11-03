@@ -1,7 +1,7 @@
 # Roadmap
 
 What a 2.0 would need, why, and what it would cost. Written 2026-07-28; last revised 2026-11-03, with
-1.41.2 shipped.
+1.41.3 shipped.
 
 `CHANGELOG.md` records what a user would notice in each release; `docs/HISTORY.md` records how the current
 state was reached and what remains unproven. This file is the only forward-looking document, and it is
@@ -17,9 +17,10 @@ opinionated on purpose: a list of everything possible would help nobody choose.
   (paged) expand into their fields; a Globals group shows a program's or unit's variables, which GDB never lists
   as locals; locals carry the source's names; since 1.40.0 scalars can be changed in place and a breakpoint
   moves to the line GDB stops on; since 1.41.0 breakpoints take a Pascal condition (string comparisons decided
-  by the plugin), log instead of stopping, can be temporary, and Run to Cursor works. What it does not do yet is
-  listed under "The debugger" below.
-- 1174 tests green; Plugin Verifier reports `Compatible` against both `262.8665.337` (the compile target)
+  by the plugin), log instead of stopping, can be temporary, and Run to Cursor works; since 1.41.3 GDB's language
+  is pinned to Pascal, so a numeric condition compares instead of assigning. What it does not do yet is listed
+  under "The debugger" below.
+- 1197 tests green; Plugin Verifier reports `Compatible` against both `262.8665.337` (the compile target)
   and `262.11879.100` (2026.2.4), with no deprecated, experimental or internal API.
 - Corpus: **62.4 % of Free Pascal's own 7 595 source files parse with zero error elements** (4 742 files),
   at **6.17 error elements per 1000 lines** (18 878 elements) over 3.06 M lines, zero exceptions, zero files

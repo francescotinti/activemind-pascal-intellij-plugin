@@ -374,3 +374,15 @@ gdb: lo stdout è bufferizzato a blocchi e lo stdin è il canale MI. Controllare
 `/bin/sh` e `tty` ci siano; in un container minimale è normale. L'eco doppia di ciò che si digita è invece
 `withConsoleMode`: segnalarlo, è un flag da invertire.
 
+
+## 28.25 Debug: una condizione numerica ferma a ogni passaggio, o non ferma mai, e la variabile "resta" al valore confrontato
+
+`Pos = 3` ferma a ogni iterazione e `Pos` legge sempre 3; `Pos <> 3` non ferma mai: gdb ha eseguito la
+condizione con semantica C, dove `=` assegna e `<>` non esiste. Succede quando il linguaggio di gdb è `auto` al
+momento in cui la condizione viene registrata prima del run: finché il programma non si ferma la prima volta
+`show language` dice `auto; currently c` (il simbolo `main` di un eseguibile fpc è il codice di avvio della
+RTL), e il plugin registra i breakpoint prima di `-exec-run`. Dalla 1.41.3 `GdbStartup` fissa `language pascal`
+(modo manuale) e la parentesi C di `GdbEvaluation` torna a `pascal`, mai ad `auto`. Se ricompare: `GdbStartupTest`
+e il test d'integrazione (`Result = 10` allo stop su `I = 1`) sono il primo controllo; `show language` prima del
+run, nel log a debug (`gdb:` righe `~`), il secondo. Una condizione già registrata sotto `auto` non si ripara
+cambiando lingua dopo: si rimuove e si rimette.

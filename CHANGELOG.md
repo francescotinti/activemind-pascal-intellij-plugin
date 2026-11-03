@@ -7,6 +7,16 @@ All notable, user-visible changes to the Object Pascal plugin. Format based on
 Engineering detail — decisions, verified facts and things deliberately left out — lives in
 `docs/HISTORY.md`. This file records only what a user of the plugin would notice.
 
+## [1.41.3] — 2026-11-03
+
+### Fixed
+- **Numeric breakpoint conditions compared nothing.** Since 1.41.0 a condition GDB evaluated itself — `Pos = 3`,
+  `I = 1`, `Count = Total` — was run with C semantics, where `=` assigns: the breakpoint stopped on every hit and
+  the variable read the compared value ("`Pos` stays 3 on every record"); a condition with `<>` or `and` never
+  held. GDB's language is `auto` and is C until the program first stops, which is when the plugin registers the
+  breakpoints; it is now pinned to Pascal from the start. Conditions with a string, and those calling a getter of
+  another unit, were decided by the plugin and were right.
+
 ## [1.41.2] — 2026-11-03
 
 ### Fixed
