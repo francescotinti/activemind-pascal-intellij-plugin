@@ -164,8 +164,11 @@ Il rapporto di blocco include comando, output essenziale, file coinvolti e almen
 - **Tag:** annotati, uno per commit di release, `vX.Y.Z` con messaggio `X.Y.Z — descrizione breve`.
   Nessun workflow si attiva sui tag: `build.yml` gira solo su push a `main` e PR, la pubblicazione
   sul Marketplace è manuale.
-- Non committare: `build/`, `.gradle/`, `.intellijPlatform/`, sandbox, `.idea/` (tranne
-  `.idea/icon.svg`), binari FPC, credenziali.
+- **`git status --short` prima di `git add -A`.** Un hprof di 3,7 GB e una cartella `.agents/` di un altro
+  strumento sono finiti in un commit di rilascio così (1.39.x, 1.41.3). Non committare: `build/`, `.gradle/`,
+  `.intellijPlatform/`, sandbox, `.idea/` (tranne `.idea/icon.svg`), `.agents/`, binari FPC, credenziali. Un
+  commit già pushato per errore si corregge con un commit successivo: il force push non è disponibile in questo
+  ambiente.
 - Una release è: bump di `pluginVersion`, voce in `CHANGELOG.md`, suite verde, `verifyPlugin`
   `Compatible`, poi tag. Procedura completa in `docs/RELEASE.md`.
 
@@ -267,6 +270,23 @@ vincola il codice.
     (`PascalConditionalLexer`, installato da `PascalFileElementType`) collassa ogni ramo provatamente morto in
     un token di trivia, con la configurazione *del file* — mai quella del solo progetto, e mai `file.text` dentro
     il parse — e un fixture con un `{$IFDEF}` morto non ha PSI dentro quel ramo.
+
+15. **GDB in modalità `auto` è C finché il programma non si ferma.** Il linguaggio iniziale è quello del
+    simbolo `main`, codice di avvio della RTL senza debug info; la piattaforma registra i breakpoint prima di
+    `-exec-run`, quindi ogni `-break-condition` registrata in quel modo era un assegnamento (`Pos = 3` sempre
+    vera, 1.41.0–1.41.2). `GdbStartup` fissa `language pascal`, e ogni parentesi `language c` torna a `pascal`,
+    mai ad `auto`: una condizione già registrata sotto `auto` non si ripara cambiando lingua dopo.
+
+16. **Il debugger non chiama routine di file di libreria.** Il DWARF della RTL installata descrive come `LONGINT`
+    parametri `Int64` (`FileSeek`): una chiamata da GDB restituisce spazzatura e corrompe lo stato del programma
+    (1.41.2). `ProjectFileIndex.isInLibrary` → rifiuto con il motivo; le unit del progetto, compilate con `-gw3`,
+    restano chiamabili.
+
+17. **Il frammento del debugger è un `PascalFile` con il contesto in copyable user data; il resolver non legge
+    `getContext()`.** Sale per `parent` e si ferma al file: ogni punto nuovo di resolve/completamento che legge
+    `containingFile` o `isAncestor(…, origin)` dell'*origine* deve passare da `hostElement()`/`hostFile()`
+    (`resolve/PascalFragmentHosts`), altrimenti il campo Evaluate non lo vede (1.43.0). Nel frammento si saltano
+    i contributor il cui insert handler scrive nel file (`uses`).
 
 **Vincolo d'ambiente:** una sessione remota non raggiunge `*.jetbrains.com`, quindi i task che
 scaricano la piattaforma girano solo in locale. Conseguenza imparata: i difetti che solo il Plugin
@@ -437,7 +457,7 @@ cui una correzione non si riapre.
 **Non eseguire FPC per ogni inspection, hover o completamento.** FPC è l'autorità sulla
 compilazione, non un servizio interattivo.
 
-**Quattro trappole del ciclo test, pagate:**
+**Sei trappole del ciclo test, pagate:**
 
 - un test JUnit 3 con corpo a espressione che **restituisce un valore** (`fun testX() = helper(...)`) non è
   un test: viene saltato in silenzio. Corpo a blocco;
@@ -447,7 +467,13 @@ compilazione, non un servizio interattivo.
   sola assenza di error element;
 - per capire cosa fa il parser su un file vero, un test `Zz*Test` temporaneo che stampa (`DebugUtil.psiToString`,
   primi error element con riga) e si legge dal report (`build/test-results/test/*.xml`, `system-out`); si
-  cancella prima del commit.
+  cancella prima del commit;
+- un task Gradle opt-in (`fpcIntegrationTest`) senza `--rerun` riusa il risultato precedente e dice BUILD
+  SUCCESSFUL in 2 s: un mutation check "verde" così non ha eseguito nulla (1.41.3); e un test d'integrazione
+  replica l'**ordine dei comandi del plugin** (breakpoint prima di `-exec-run`), non uno comodo — il test della
+  1.41.0 era verde con il difetto dentro;
+- nelle raw string Kotlin dei test `$` è un template (`$rdi`, `_vptr$TOBJECT` → `${'$'}`) e nei pattern di
+  `FakeGdb` è un'ancora regex (`\$`): tre compilazioni fallite in una sessione.
 
 **Due regole sono imposte da hook**, non sperate (`.claude/settings.json`, script in
 `.claude/hooks/`): una scrittura sotto `build/generated/` viene **rifiutata**, e modificando
