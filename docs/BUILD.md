@@ -19,8 +19,9 @@ Installare:
 4. opzionalmente Grammar-Kit nell'IDE per editing `.bnf/.flex`;
 5. FPC 3.2.3 per test toolchain (3.2.2 accettabile: è la minima supportata);
 6. Lazarus 4.8 per milestone Lazarus;
-7. GDB (18.1 in sviluppo; qualunque gdb con MI 3 e supporto Pascal) per il debugger e per il test di
-   integrazione opt-in (`GDB_EXECUTABLE`), dalla 1.37.0.
+7. GDB (18.1 in sviluppo; qualunque gdb con MI 3 e supporto Pascal), dalla 1.37.0: prerequisito del debugger
+   (solo Linux x86_64) — `gdb` sul PATH oppure il campo *GDB executable* in Settings | Tools | Free Pascal — e
+   dei test opt-in (`GDB_EXECUTABLE`).
 
 Verifica terminale:
 
@@ -28,6 +29,7 @@ Verifica terminale:
 java -version
 ./gradlew --version
 fpc -iV
+gdb --version   # solo per il debugger e i test gdb
 ```
 
 `./gradlew --version` deve indicare JVM 25 per il daemon/build.
@@ -245,10 +247,10 @@ Non chiedere agli utenti di condividere log con segreti senza redazione.
   buildPlugin
 ```
 
-## FPC integration (opt-in)
+## FPC e GDB integration (opt-in)
 
 ```bash
-FPC_EXECUTABLE=/usr/bin/fpc ./gradlew fpcIntegrationTest
+FPC_EXECUTABLE=/usr/bin/fpc GDB_EXECUTABLE=/usr/bin/gdb ./gradlew fpcIntegrationTest --rerun   # 7 fpc + 5 gdb; senza GDB_EXECUTABLE i 5 gdb vengono saltati
 ```
 
 ## Corpus esterno (opt-in)
@@ -272,3 +274,6 @@ e impostare le environment variables secondo PowerShell:
 $env:FPC_EXECUTABLE = "C:\lazarus\fpc\3.2.3\bin\x86_64-win64\fpc.exe"
 .\gradlew.bat fpcIntegrationTest
 ```
+
+Il debugger e i test gdb sono solo Linux x86_64 (ADR-0003): su Windows `fpcIntegrationTest` esegue i soli
+test fpc.

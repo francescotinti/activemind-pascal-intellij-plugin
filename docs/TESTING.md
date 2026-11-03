@@ -2,8 +2,9 @@
 
 Operationalizes CLAUDE.md §22. The goal is a fast, deterministic suite that pins behavior
 (golden tests), plus an opt-in differential layer that checks ambiguous Pascal semantics against
-a real FPC. **Note:** platform-dependent tests run on a local machine / CI with the IntelliJ
-Platform available — not in the current remote sandbox (`docs/VERIFICATION.md` §7).
+a real FPC. **Note:** platform-dependent tests need the IntelliJ Platform artifacts; they run on a
+local machine and in CI (1211 green at 1.43.0). The 2026-07 remote sandbox could not resolve them
+(`docs/VERIFICATION.md` §7).
 
 ## 1. Test pyramid
 
@@ -15,7 +16,7 @@ path macros, type utilities. These must not boot IDEA.
 completion, formatter, inspections, find usages, rename. The bulk of the suite; keep on Linux.
 
 **Heavy / integration (only where needed):** run configurations, project import, real indexing,
-process execution, FPC/lazbuild.
+process execution, FPC/lazbuild, GDB (the debugger's engine, opt-in).
 
 **Manual smoke:** `runIde`, install-from-ZIP, open a real project, edit, build/run.
 
@@ -71,8 +72,12 @@ the MI parser, the stop reasons, the value cleaning, the step policy, the client
 the client is tested against `FakeGdb`, a `ProcessHandler` that replays recorded MI transcripts, and
 against the real gdb in the opt-in `PascalGdbIntegrationTest`. The adapters are tested where the
 platform exposes them (`ProgramRunner.getRunner`, `XDebuggerUtil.findBreakpointType`, `canPutAt`, the
-editors provider). What stays manual, and is listed per release in `docs/HISTORY.md`: the gutter, the
-Frames and Variables views, the console's input, Stop from the toolbar. The expression rewriter
+editors provider). The console is pinned below the UI: `PascalDebugConsoleTest` (a `FakeGdb` handler reaches
+the console, in `test`), `PascalInferiorTtyTest` (the pty holder reports a device and forwards output; needs
+`/dev/ptmx`), and `PascalDebugLauncherTest` (the program's `WriteLn` reaches the console handler, with a real
+fpc and gdb) — that last one is opt-in inside `test`: it returns unless `FPC_EXECUTABLE` and `GDB_EXECUTABLE`
+are set. What stays manual, and is listed per release in `docs/HISTORY.md`: the gutter, the Frames and
+Variables views, typing into the console, Stop from the toolbar, the Evaluate dialog. The expression rewriter
 (`PascalDebugExpressionsTest`, 1.38.0) is a platform test with the user's unit as fixture and no gdb: what
 GDB does with the rewritten text is pinned by the integration test (`LegCount(Dog) + 1`, `IntToStr(3)`).
 
@@ -144,15 +149,22 @@ The same task runs the debugger's engine against the real gdb (1.37.0) when a se
 the gdb tests need fpc anyway and have the same stock-JVM constraint, so one task is one thing to remember:
 
 ```bash
-FPC_EXECUTABLE=/usr/bin/fpc GDB_EXECUTABLE=/usr/bin/gdb ./gradlew fpcIntegrationTest
+FPC_EXECUTABLE=/usr/bin/fpc GDB_EXECUTABLE=/usr/bin/gdb ./gradlew fpcIntegrationTest --rerun
 ```
 
-`PascalGdbIntegrationTest` compiles three fixtures with `-g -gw3 -O-`, drives `GdbClient` through the
-launcher's own startup list and asserts: the breakpoint hits where it was set; a step from `Sum(Numbers)`
-lands in `Sum`'s first line and not in the RTL; `$highVALUES` is in the raw locals and gone from the
-visible ones; `-exec-finish` returns to `$main`; an AnsiString reads as text; `Halt(10)` comes back as 10
-(gdb prints it in octal); `-exec-interrupt` stops a loop with `SIGINT`; after `exit()` no process of the
-program survives (`ProcessHandle.allProcesses()`).
+With both variables set the task runs 12 tests: `PascalFpcIntegrationTest` (7, needs `FPC_EXECUTABLE`) and
+`PascalGdbIntegrationTest` (5, needs both; skipped by `assumeTrue` otherwise). `--rerun` forces a real
+execution: without it Gradle can report the earlier result in seconds.
+
+`PascalGdbIntegrationTest` compiles its fixtures with `-g -gw3 -O-`, drives `GdbClient` through the
+launcher's own startup list and asserts: the breakpoint hits where it was set; a numeric condition registered
+before the run compares and does not assign (`I = 1` with `Result = 10`, the language pinned to Pascal, 1.41.3);
+a step from `Sum(Numbers)` lands in `Sum`'s first line and not in the RTL; `$highVALUES` is in the raw locals
+and gone from the visible ones; `-exec-finish` returns to `$main`; an AnsiString reads as text; a getter of
+another unit is reached through the C-mode bracket (1.41.1); `Halt(10)` comes back as 10 (gdb prints it in
+octal); `-exec-interrupt` stops a loop with `SIGINT`; after `exit()` no process of the program survives
+(`ProcessHandle.allProcesses()`); a `raise` stops in `fpc_raiseexception` with the exception's class, message
+and raise site, also when the RTL raises (1.42.0).
 
 The FPC output parser under test must key on the real FPC severities — **Fatal, Error, Warning,
 Note, Hint** — and the `file(line,col) Severity: text` format (`docs/VERIFICATION.md` §5).
@@ -358,10 +370,10 @@ Controllo completo locale:
   buildPlugin
 ```
 
-Debugger contro gdb e fpc veri (opt-in, 1.37.0):
+Debugger contro gdb e fpc veri (opt-in, 1.37.0; 12 test: 7 fpc + 5 gdb; `--rerun` per un'esecuzione reale):
 
 ```bash
-FPC_EXECUTABLE=/usr/bin/fpc GDB_EXECUTABLE=/usr/bin/gdb ./gradlew fpcIntegrationTest
+FPC_EXECUTABLE=/usr/bin/fpc GDB_EXECUTABLE=/usr/bin/gdb ./gradlew fpcIntegrationTest --rerun
 ```
 
 Parsing su corpus reale (opt-in, scarica sorgenti esterni):

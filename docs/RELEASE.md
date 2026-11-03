@@ -20,11 +20,20 @@ candidata.
 ./gradlew buildPlugin
 ```
 
-Eseguire inoltre `runIde` e installazione from disk.
+Con la RTL vera e i tool installati (il gate reale di ogni release dalla 1.37.0):
+
+```bash
+FPC_SOURCE_DIR=/usr/share/fpcsrc ./gradlew test --no-build-cache
+FPC_EXECUTABLE="$(command -v fpc)" GDB_EXECUTABLE="$(command -v gdb)" ./gradlew fpcIntegrationTest --rerun   # 12/12: 7 fpc + 5 gdb
+```
+
+Senza `--rerun` Gradle può riportare il risultato precedente in pochi secondi. Con `FPC_EXECUTABLE` e
+`GDB_EXECUTABLE` nell'ambiente, `test` esegue anche `PascalDebugLauncherTest` contro fpc e gdb veri. Eseguire
+inoltre `runIde` (con la checklist del debugger, C.7) e installazione from disk.
 
 ## 24.2 Plugin Verifier
 
-Configurare target primario `2026.2.0.1`.
+Target di build `2026.2.0.1`; Plugin Verifier su `2026.2.0.1` e `2026.2.4` (`platformVerifyVersion`, CLAUDE.md §2.2).
 
 Quando si decide di supportare una versione successiva:
 
@@ -134,13 +143,14 @@ Prima di usare action/tag, verificare che le major indicate siano correnti e con
 
 ## 25.2 Job FPC opzionale
 
-Aggiungere un job Linux che installa FPC da fonte affidabile o usa un'immagine controllata, poi:
+Aggiungere un job Linux che installa FPC e GDB da fonte affidabile o usa un'immagine controllata, poi:
 
 ```bash
-FPC_EXECUTABLE="$(command -v fpc)" ./gradlew fpcIntegrationTest
+FPC_EXECUTABLE="$(command -v fpc)" GDB_EXECUTABLE="$(command -v gdb)" ./gradlew fpcIntegrationTest
 ```
 
-Il job deve stampare `fpc -iV`.
+Il job deve stampare `fpc -iV` e `gdb --version`. Oggi `build.yml` installa solo fpc: i 5 test gdb in CI
+sono saltati e girano solo in locale (`ROADMAP.md`).
 
 ## 25.3 Compatibility workflow
 
@@ -271,3 +281,14 @@ Non pubblicare stable finché parser/resolver possono corrompere refactoring.
 - [ ] Nessun warning thread/EDT.
 - [ ] Nessuna Kotlin stdlib duplicata.
 - [ ] Nessun dato segreto nel pacchetto.
+
+## C.7 Debugger (Linux, dalla 1.37.0)
+
+- [ ] Settings | Tools | Free Pascal mostra il campo *GDB executable* e il gdb rilevato.
+- [ ] Debug compila con `-g -gw3 -O-` e si ferma sul breakpoint; un breakpoint su una riga senza codice si sposta.
+- [ ] Step Into resta nel codice del progetto; Step Over/Out, Run to Cursor.
+- [ ] Frames; Variables con locali, Globals, valori strutturati; Set Value.
+- [ ] Console: output live, `ReadLn` riceve l'input.
+- [ ] Evaluate e watch con completamento; condizione, log, breakpoint temporaneo.
+- [ ] *Pascal Exceptions* ferma sul `raise` con classe e messaggio.
+- [ ] Stop termina gdb e il programma.

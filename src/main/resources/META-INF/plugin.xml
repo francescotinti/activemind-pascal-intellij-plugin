@@ -94,17 +94,20 @@
         <h3>Debugging</h3>
         <p>
             On Linux, with GDB: the Debug button on the <i>Free Pascal</i> configuration builds with debug
-            information and stops on your breakpoints, on a condition written in Pascal, or where an exception
-            is raised, with its class and message. Step over, into and out of your own code, Run to Cursor,
-            read the call stack and the variables of every frame — records, classes and arrays expand into
-            their fields, scalars can be changed in place — evaluate expressions with properties and getters,
-            type into the program's console.
+            information and stops on your breakpoints &mdash; on a condition written in Pascal, as a log or
+            temporary breakpoint &mdash; or where an exception is raised, with its class and message. Step
+            over, into and out of your own code, Run to Cursor, read the call stack and the variables of every
+            frame &mdash; records, classes and arrays expand into their fields, scalars can be changed in
+            place &mdash; evaluate expressions and watches with properties and getters, with completion and
+            navigation in the frame's scope, and type into the program's console. Set the GDB executable in
+            <b>Settings | Tools | Free Pascal</b>, or leave it empty for the one on PATH.
         </p>
 
         <h3>Not yet</h3>
         <p>
-            Debugging on macOS and Windows, threads, exception filters by class. Delphi's own toolchain
-            and the visual form designers are out of scope.
+            Debugging on macOS and Windows, threads, exception filters by class, breakpoint hit counts,
+            member completion after <code>Self.</code>, and evaluating <code>Length</code> or <code>Count</code>.
+            Delphi's own toolchain and the visual form designers are out of scope.
         </p>
     ]]></description>
 
@@ -237,8 +240,8 @@
         <runConfigurationProducer
             implementation="com.activemind.intellij.pascal.run.PascalRunConfigurationProducer"/>
 
-        <!-- The debugger (1.37.0, ADR-0003): the Debug executor on the Free Pascal configuration, and the
-             line breakpoints it stops on. Both extension points belong to the platform itself:
+        <!-- The debugger (1.37.0, ADR-0003): the Debug executor on the Free Pascal configuration, the line
+             breakpoints it stops on, and (1.42.0) the "Pascal Exceptions" breakpoint, on by default. Both extension points belong to the platform itself:
              `programRunner` is declared in LangExtensionPoints.xml, `xdebugger.breakpointType` in
              intellij.platform.debugger — no new <depends>. -->
         <programRunner

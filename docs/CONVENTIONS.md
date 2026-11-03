@@ -50,7 +50,9 @@ Non loggare ogni completion, token o resolve in produzione.
 - niente abbreviazioni criptiche;
 - evitare `Util` generici;
 - `Fpc...` per componenti specifici del compilatore;
-- `Lazarus...` per importer/tooling Lazarus.
+- `Lazarus...` per importer/tooling Lazarus;
+- `Gdb...` e `Mi...` per il client GDB/MI e il protocollo (`debugger/gdb`, `debugger/mi`); ciò che sa di
+  Pascal resta `Pascal...` (`PascalGdbValues`, `PascalStepPolicy`).
 
 ## D.5 Commenti
 

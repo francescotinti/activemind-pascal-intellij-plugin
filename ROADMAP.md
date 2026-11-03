@@ -21,7 +21,8 @@ opinionated on purpose: a list of everything possible would help nobody choose.
   is pinned to Pascal, so a numeric condition compares instead of assigning; since 1.42.0 the program stops where
   an exception is raised, with its class and message; since 1.43.0 Evaluate, watches and conditions are code
   fragments completed and resolved in the frame's scope. What it does not do yet is listed under "The debugger" below.
-- 1211 tests green; Plugin Verifier reports `Compatible` against both `262.8665.337` (the compile target)
+- 1211 tests green (12 opt-in platform tests skipped without their environment), `fpcIntegrationTest` 12/12
+  against real fpc and gdb (7 compiler, 5 debugger); Plugin Verifier reports `Compatible` against both `262.8665.337` (the compile target)
   and `262.11879.100` (2026.2.4), with no deprecated, experimental or internal API.
 - Corpus: **62.4 % of Free Pascal's own 7 595 source files parse with zero error elements** (4 742 files),
   at **6.17 error elements per 1000 lines** (18 878 elements) over 3.06 M lines, zero exceptions, zero files
@@ -29,9 +30,10 @@ opinionated on purpose: a list of everything possible would help nobody choose.
   left at the top of the worst-50 is out of scope by specification: inline assembler (`jidctasm.pas`),
   Objective-Pascal bindings (`cocoaint`), the Amiga/MorphOS RTL, half-translated C headers (`httpd13`).
 - Editing, navigation, completion (including the standard library), refactoring, inspections, FPC build
-  and run, and read-only Lazarus import all work. There is no debugger.
+  and run, read-only Lazarus import and debugging on Linux with GDB all work.
 
-Since 1.10.3, in ten releases over two days of work (2026-07-28 and 2026-10-31/11-01):
+From 1.10.3 to 1.28.0, over two days of work (2026-07-28 and 2026-10-31/11-01); 1.29.0 onwards is in
+`CHANGELOG.md` and in the sections below:
 
 - **1.11.0** — the Marketplace package: name, icon, listing description, vendor contacts, release notes
   from the changelog, signing and publishing wired up and inert until credentials exist.
@@ -84,8 +86,8 @@ Since 1.10.3, in ten releases over two days of work (2026-07-28 and 2026-10-31/1
   predicate hides it from same-file resolution, and a configuration change reindexes every Pascal file
   synchronously and reparses the open ones. `stubVersion` 10. The correctness debt below is settled.
 
-The parser and the debugger are where they were; layer B gained the configuration dependency it was
-always meant to have.
+In that span the parser was where it had been and the debugger did not exist yet; layer B gained the
+configuration dependency it was always meant to have.
 
 ## The debugger — in progress since 1.37.0; the 2.0.0 is when it is complete
 
@@ -122,18 +124,29 @@ units through GDB's C mode, library routines never called (1.41.1–1.41.2); GDB
 which every numeric condition was an assignment (1.41.3); stop on exceptions through `fpc_raiseexception`, the
 class from the VMT and the message from `^EXCEPTION(addr)^.FMESSAGE`, the raise site as the top frame (1.42.0).
 
+**1.43.0 (done):** Evaluate, watches, Condition and Log fields as code fragments — a `PascalFile` carrying the
+frame's or the breakpoint line's context as copyable user data, the `expr` rule as its root, an explicit hop to
+the host in the resolver (`PascalExpressionFragments`, `resolve/PascalFragmentHosts`) — with completion and
+navigation in that scope; the Evaluate dialog's "Code fragment" mode hidden, since GDB evaluates expressions,
+not statements.
+
 **Next slices, in order:**
 
-1. Indexed properties or getters with logic returning strings — through a helper routine compiled into the
-   program, or not at all.
-2. ~~Conditions on breakpoints, log breakpoints, Run to Cursor~~ — 1.41.0 (`-break-condition` where GDB can,
-   the plugin where it cannot: GDB does not compare fpc strings; Run to Cursor as `-break-insert -t` plus
-   continue, not `-exec-until`). Hit counts wait for a field in the platform's UI.
-3. ~~**Exceptions**: stop on `fpc_raiseexception` with the exception's class and message~~ — 1.42.0; still open:
-   a filter by class, "uncaught only" (fpc exposes no handler table), run-time errors (`fpc_handleerror`); then threads.
-4. ~~The expression editor as a code fragment with completion against the frame's scope~~ — 1.43.0 (a `PascalFile`
-   with the context as copyable user data, the `expr` rule as its root, an explicit hop to the host in the resolver).
-5. macOS with LLDB, Windows with Lazarus' GDB — after Linux is solid.
+1. RTL containers presented as their contents (1.44.0): `TStringList`, `TList`, `TObjectList`, `TFPList`,
+   `TFPObjectList` expanded as their items rather than their private fields; `TDateTime` and `Currency` readable.
+2. Helper routines for what is not in the DWARF — `Length`, `List.Count`, `Stream.Position`, indexed
+   properties and getters with logic returning strings — compiled into the program, or not at all.
+3. `Self.` member completion, in the editor and in the expression fields.
+4. Exceptions, continued: a filter by class, "uncaught only" (fpc exposes no handler table), run-time errors
+   (`fpc_handleerror`).
+5. Threads.
+6. Hit counts — waiting for a field in the platform's breakpoint UI.
+7. macOS with LLDB, Windows with Lazarus' GDB — after Linux is solid.
+
+Delivered from the earlier list: conditions, log and temporary breakpoints, Run to Cursor (1.41.0: `-break-condition`
+where GDB can, the plugin where it cannot, since GDB does not compare fpc strings; Run to Cursor as
+`-break-insert -t` plus continue, not `-exec-until`); stop on exceptions (1.42.0); the expression editor as a
+code fragment (1.43.0).
 
 Two faces seen while building 1.43.0, both pre-existing and both the editor's, not the debugger's: completion in a
 program's main block offers the **members** of the classes of its used units as bare names (`FCount`, `Describe` —
@@ -276,8 +289,8 @@ a line is not.
   unit** in 1.25.0. §14.4 is complete.
 - **Keep `platformVerifyVersion` honest.** It names the newest 2026.2 patch in use. An IDE upgrade
   that nobody reflects there silently narrows the matrix back to one build.
-- **Cross-platform.** Toolchain detection, run configuration and path handling are exercised on Linux
-  only. §22.7 asks for Windows and macOS, which differ in separators, executable suffixes and conventions.
+- **Cross-platform.** Toolchain detection, run configuration, path handling and the debugger (GDB/MI,
+  Linux x86_64 by decision) are exercised on Linux only. §22.7 asks for Windows and macOS, which differ in separators, executable suffixes and conventions.
 - **A corpus baseline in CI**, so a grammar change cannot quietly regress the numbers. They are measured
   by hand today.
 - **The Marketplace package**, mostly done in 1.11.0: the plugin has a name that will not be confused
@@ -419,6 +432,6 @@ Queste scelte non devono essere inventate da Claude Code.
 | Include contestuali | PSI ambiguo | navigation prima, semantica dopo |
 | Toolchain cross-platform | bug path/process | command args strutturati e CI OS |
 | Riuso I-Pascal senza licenza | rischio legale | clean implementation e audit |
-| Debugger | enorme complessità | post-MVP |
+| Debugger | enorme complessità | fette settimanali dalla 1.37.0 (ADR-0003): motore senza piattaforma, provato su `FakeGdb` e gdb vero |
 | Refactoring corrompe codice | danno utente | preview, tests, rollout progressivo |
 | Scope creep Delphi/Lazarus GUI | ritardi | non-obiettivi chiari |

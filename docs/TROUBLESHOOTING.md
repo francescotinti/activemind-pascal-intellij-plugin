@@ -308,6 +308,26 @@ chiamate della RTL più profonda), il frame viene mostrato in grigio e senza sor
 progetto che sta *fuori* da tutte quelle cartelle viene trattata come RTL: aggiungere la sua cartella alle
 unit path è la correzione.
 
+## 28.21 Debug: la Console del tab di debug è vuota, l'output arriva tutto alla fine, o `ReadLn` non riceve
+
+Console **vuota** senza avvisi: fino alla 1.40.0 era il plugin — sulla 2026.2 la piattaforma crea la
+`ConsoleView` del tab ma non la attacca al process handler del debug process (`XDebugProcess.createConsole`
+crea e basta; gli unici `attachToProcess` nei jar del debugger sono nel dialogo *Attach to Process*), quindi
+l'holder della pty emetteva e nessuno ascoltava. Dalla 1.40.1 `PascalDebugProcess.createConsole` attacca la
+console (`PascalDebugConsole`); `PascalDebugConsoleTest` lo pinna. Se ricompare: il test, poi il bytecode.
+
+La prima riga è `&"warning: GDB: Failed to set controlling terminal …"`: la pty era il terminale di controllo
+dell'holder e il figlio di gdb, non potendo prenderla, lo scrive sul terminale del programma in formato MI.
+Dalla 1.40.2 l'holder apre la pty in modalità console (`PtyCommandLine.withConsoleMode(true)`) e gdb la prende;
+il test del launcher fallisce se l'avviso ricompare.
+
+Compare l'avviso "No pseudo-terminal available": l'holder della pty (`/bin/sh -c 'tty; exec sleep …'` sotto
+`PtyCommandLine`) non è partito o non ha stampato un device. Senza pty il programma condivide le pipe di
+gdb: lo stdout è bufferizzato a blocchi e lo stdin è il canale MI. Controllare che `/dev/ptmx` esista e che
+`/bin/sh` e `tty` ci siano; in un container minimale è normale. L'eco doppia di ciò che si digita è invece
+`withConsoleMode`: segnalarlo, è un flag da invertire.
+
+
 ## 28.22 Debug: Evaluate dice "has no component named …" oppure "cannot call it"
 
 GDB legge il DWARF, che ha i campi e non le proprietà lette da un getter. Dalla 1.38.0 il plugin riscrive
@@ -336,7 +356,7 @@ Una condizione o un'espressione con una **proprietà con getter o una routine di
 compilation unit dal frame corrente ("No symbol … in current context", anche se `info functions` la elenca).
 Dalla 1.41.1 il plugin la valuta per scope di file in modalità C (`'classes.pp'::GetPosition(Stream)`, nome
 della unit che la *dichiara*, mai di un include — `'classesh.inc'::` fallisce) in un batch atomico fra
-`language c` e `language auto`, e sostituisce il valore nel testo Pascal; una condizione così è decisa dal
+`language c` e `language pascal` (dalla 1.41.3; prima `auto`, vedi 28.25), e sostituisce il valore nel testo Pascal; una condizione così è decisa dal
 plugin a ogni hit. Se compare ancora "No symbol", la routine è in un file che la PSI non vede come unit
 (`PascalIncludes.declaringUnit`), o `case-sensitive off` non è attivo (gdb molto vecchio).
 
@@ -354,26 +374,6 @@ di un breakpoint invalido è il rifiuto del riscrittore (una chiamata non esegui
 sconosciuto a quella riga). "The condition … could not be evaluated (…); stopping anyway" compare una volta
 per breakpoint: la condizione si riferisce a qualcosa che gdb non valuta in quel frame (`Length`, una
 proprietà con indice) e il breakpoint si comporta come incondizionato.
-
-## 28.21 Debug: la Console del tab di debug è vuota, l'output arriva tutto alla fine, o `ReadLn` non riceve
-
-Console **vuota** senza avvisi: fino alla 1.40.0 era il plugin — sulla 2026.2 la piattaforma crea la
-`ConsoleView` del tab ma non la attacca al process handler del debug process (`XDebugProcess.createConsole`
-crea e basta; gli unici `attachToProcess` nei jar del debugger sono nel dialogo *Attach to Process*), quindi
-l'holder della pty emetteva e nessuno ascoltava. Dalla 1.40.1 `PascalDebugProcess.createConsole` attacca la
-console (`PascalDebugConsole`); `PascalDebugConsoleTest` lo pinna. Se ricompare: il test, poi il bytecode.
-
-La prima riga è `&"warning: GDB: Failed to set controlling terminal …"`: la pty era il terminale di controllo
-dell'holder e il figlio di gdb, non potendo prenderla, lo scrive sul terminale del programma in formato MI.
-Dalla 1.40.2 l'holder apre la pty in modalità console (`PtyCommandLine.withConsoleMode(true)`) e gdb la prende;
-il test del launcher fallisce se l'avviso ricompare.
-
-Compare l'avviso "No pseudo-terminal available": l'holder della pty (`/bin/sh -c 'tty; exec sleep …'` sotto
-`PtyCommandLine`) non è partito o non ha stampato un device. Senza pty il programma condivide le pipe di
-gdb: lo stdout è bufferizzato a blocchi e lo stdin è il canale MI. Controllare che `/dev/ptmx` esista e che
-`/bin/sh` e `tty` ci siano; in un container minimale è normale. L'eco doppia di ciò che si digita è invece
-`withConsoleMode`: segnalarlo, è un flag da invertire.
-
 
 ## 28.25 Debug: una condizione numerica ferma a ogni passaggio, o non ferma mai, e la variabile "resta" al valore confrontato
 

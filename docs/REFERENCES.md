@@ -97,6 +97,18 @@ dipendenze del descriptor — e il risultato, con il metodo usato, è in `docs/V
 sezione è la fonte per questo progetto; se JetBrains pubblicherà documentazione, va riverificata contro
 quella e non assunta compatibile.
 
+## Debugger (1.37.0)
+
+- XDebugger (debugger integration) nell'SDK: https://plugins.jetbrains.com/docs/intellij/debugger.html
+- Run configurations ed execution (`ProgramRunner`): https://plugins.jetbrains.com/docs/intellij/execution.html
+- GDB/MI: https://sourceware.org/gdb/current/onlinedocs/gdb.html/GDB_002fMI.html
+- GDB, supporto Pascal: https://sourceware.org/gdb/current/onlinedocs/gdb.html/Pascal.html
+- Opzioni di debug di FPC (`-g`, `-gw3`): https://www.freepascal.org/docs-html/user/userap1.html
+
+Le firme XDebugger usate sono verificate sul bytecode della build target (`docs/VERIFICATION.md` §4), perché
+l'SDK non documenta tutti i deprecati (`startSession`), e il comportamento di gdb su un programma fpc è
+misurato, non letto (`docs/HISTORY.md`, dalla 1.37.0).
+
 ## Regola sulle fonti
 
 Per decisioni sulle API IntelliJ usare prima documentazione JetBrains e sorgenti ufficiali. Per semantica Pascal usare prima documentazione FPC e test compilati con la toolchain target. Blog, forum e vecchi plugin possono suggerire casi, ma non sono autorità definitive.

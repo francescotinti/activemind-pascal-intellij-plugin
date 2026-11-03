@@ -169,7 +169,8 @@ valid properties. The actual legacy ones are `targetOutputDir` (lexer) and `targ
   for the evaluator's PSI read off the EDT (both clean; `ReadAction.compute`/`run` are the deprecated ones, rule 5).
   Extension points, read from the descriptors: `programRunner` (`intellij.platform.ide.impl.jar!
   META-INF/LangExtensionPoints.xml`) and `com.intellij.xdebugger.breakpointType`
-  (`intellij.platform.debugger.jar!intellij.platform.debugger.content.xml`). `verifyPlugin`: `Compatible`,
+  (`intellij.platform.debugger.jar!intellij.platform.debugger.content.xml`; registered twice: the line type,
+  1.37.0, and the exception type, 1.42.0). `verifyPlugin`: `Compatible`,
   no deprecated/experimental/internal usage line.
 - Kotlin UI DSL **v2** (`com.intellij.ui.dsl.builder`) is current; v1 (`com.intellij.ui.layout.*`)
   is an **error since 2025.1** and **fully removed in 2026.3**. Never touch `com.intellij.ui.layout`.

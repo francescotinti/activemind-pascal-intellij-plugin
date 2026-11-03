@@ -31,7 +31,8 @@ Realizzare un supporto Object Pascal moderno e nativo dentro IntelliJ IDEA, con 
 - inspections e quick fixes;
 - compilazione ed esecuzione tramite FPC;
 - importazione dei progetti Lazarus;
-- in una fase successiva, debug tramite GDB/LLDB e XDebugger.
+- debug tramite GDB/MI e XDebugger — consegnato dalla 1.37.0 su Linux x86_64 (ADR-0003); LLDB/macOS e
+  Windows in fasi successive.
 
 ## 1.2 Utente primario
 
@@ -76,7 +77,8 @@ Da non promettere nella prima release:
 - compilazione con `dcc32`, `dcc64` o toolchain Embarcadero;
 - supporto visuale DFM/LFM;
 - designer GUI;
-- debugger completo;
+- debugger completo (dalla 1.37.0 c'è un debugger GDB su Linux x86_64; thread, filtri per classe delle
+  eccezioni, hit count, macOS e Windows non ancora — `ROADMAP.md`);
 - cross-compilation guidata per ogni target;
 - parser binario di PPU;
 - compatibilità ISO Pascal completa e indipendente da FPC.
@@ -156,7 +158,7 @@ Supportare almeno:
 L'MVP non deve includere:
 
 - designer visuale;
-- debugger;
+- debugger (fuori dall'MVP; consegnato dopo, dalla 1.37.0 — ADR-0003);
 - refactoring strutturali complessi;
 - piena inferenza di tipo su ogni feature del linguaggio;
 - importazione mutabile dei file Lazarus;

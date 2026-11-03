@@ -184,7 +184,7 @@ leaf of the real file at the frame's line (`PascalExpressionFragments`). Nothing
 climbs parents and stops at the file, so the fragment **hops to its host explicitly**, once, in `PascalScopes.
 visibleDeclarations` — from there on the context is the access site for every visibility check — and wherever a
 question is asked of the origin's file (`PascalImportedSymbols`, `PascalHelpers`, `PascalMembers.accessibleMembersOf`,
-`PascalMethodOwners.enclosingMethodOf`) through `hostElement()`/`hostFile()` (`PascalFragmentHosts`), which are the
+`PascalMethodOwners.enclosingMethodOf`) through `hostElement()`/`hostFile()` (`resolve/PascalFragmentHosts.kt`), which are the
 identity for an ordinary file. A fragment without a context resolves nothing but builtins. The library completion, the
 "add unit to uses" fix and the postfix templates stand down in a fragment: each would write into the field, or into
 the user's source.

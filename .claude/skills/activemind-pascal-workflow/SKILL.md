@@ -1,6 +1,6 @@
 ---
 name: activemind-pascal-workflow
-description: Use for any work in the Active Mind Object Pascal IntelliJ plugin repository — a user report, a grammar change, a resolution or completion feature, a test that will not pass, the release gate, a product decision. The project's own method, distilled from 36 releases and ten closed reports — how things are done here, with the commands; the rules themselves live in CLAUDE.md.
+description: Use for any work in the Active Mind Object Pascal IntelliJ plugin repository — a user report, a grammar change, a resolution or completion feature, a test that will not pass, the release gate, a product decision. The project's own method, distilled from 43 minor releases (65 tags) and sixteen closed reports — how things are done here, with the commands; the rules themselves live in CLAUDE.md.
 ---
 
 # Working on the Active Mind Object Pascal plugin
@@ -177,8 +177,10 @@ Order, never skipped:
   the wrong semantics cannot produce: the 1.41.0 condition test set `I = 1` from a stopped frame and asserted
   `I`, which an assignment also leaves at 1 — green twice with the defect in (1.41.3). Run opt-in tasks with
   `--rerun` for a mutation check: without it Gradle reuses the result and says BUILD SUCCESSFUL in 2 s.
-- **Opt-in suites**: `FPC_EXECUTABLE=/usr/bin/fpc ./gradlew fpcIntegrationTest` (differential, both
-  directions against the compiler's own tables), `FPC_SOURCE_DIR=… ./gradlew test` (real RTL),
+- **Opt-in suites**: `FPC_EXECUTABLE=/usr/bin/fpc GDB_EXECUTABLE=/usr/bin/gdb ./gradlew fpcIntegrationTest --rerun`
+  (differential, both directions against the compiler's own tables, plus the debugger against a real gdb:
+  `PascalFpcIntegrationTest` 7, `PascalGdbIntegrationTest` 5; with both variables `test` also runs
+  `PascalDebugLauncherTest`), `FPC_SOURCE_DIR=… ./gradlew test` (real RTL),
   `PASCAL_CORPUS_DIR=… ./gradlew corpusTest` (in a fresh checkout: `prepareTestSandbox` first).
 
 ## Recipe 6 — The gate and the release
@@ -187,7 +189,8 @@ Order, never skipped:
 2. **Gate, chained in one background command**, results read from the JUnit XML:
    ```bash
    FPC_SOURCE_DIR=/usr/share/fpcsrc ./gradlew test --no-build-cache
-   ./gradlew verifyPluginProjectConfiguration verifyPluginStructure verifyPlugin
+   FPC_EXECUTABLE=/usr/bin/fpc GDB_EXECUTABLE=/usr/bin/gdb ./gradlew fpcIntegrationTest --rerun
+   ./gradlew verifyPluginProjectConfiguration verifyPluginStructure verifyPlugin buildPlugin
    PASCAL_CORPUS_DIR=/usr/share/fpcsrc ./gradlew corpusTest      # only when the grammar changed
    ```
    The verifier verdict must read `Compatible` with **no** "usages of deprecated/experimental/internal
@@ -263,6 +266,8 @@ depend on the answer first.
 | Evaluate/condition: "No symbol X in current context" for a routine `info functions` lists | the routine is in another compilation unit | C-mode file scope `'unit.pp'::X(args)` in an atomic batch, value substituted into the Pascal text (`GdbEvaluation`, 1.41.1) |
 | A conditional breakpoint stops although the condition is false | GDB cannot evaluate it in that frame (string compare, `Length`) | the plugin reports once and stops anyway; string conditions are decided plugin-side (1.41.0) |
 | Evaluate/Condition field completes nothing, or offers `program`/`begin` | the fragment has no context (position null) or a resolve/completion path reads `containingFile` of the origin without the host hop | `PascalFragmentHosts.hostElement/hostFile`; `PascalScopes.visibleDeclarations` hop; `isDebuggerFragment` (1.43.0) |
+| Debug: "GDB was not found" | `gdbExecutablePath` empty and no gdb on PATH | install gdb or set it in Settings → Tools → Free Pascal (1.37.0) |
+| Evaluate has no "Code fragment" mode | hidden on purpose since 1.43.0: GDB evaluates expressions only | `PascalDebugEvaluator.isCodeFragmentEvaluationSupported` |
 | The program does not stop on a raised exception | the *Pascal Exceptions* entry disabled in the Breakpoints dialog; or `FPC_RAISEEXCEPTION` pending (no exception support linked) | enable it; `GdbExceptions`, `PascalExceptionBreakpointHandler` (1.42.0) |
 | A numeric condition stops on every hit and the variable reads the compared value; `<>` never stops | gdb's `language auto` is C until the first stop and the plugin registers conditions before the run: `=` assigned | `-gdb-set language pascal` pinned in `GdbStartup`, the C bracket closes on `pascal` (1.41.3) |
 | Variables view empty in a program's main body | a program's variables are globals; `-stack-list-variables` lists locals only | `PascalGlobalsGroup` from the PSI (1.39.0) |
@@ -270,9 +275,12 @@ depend on the answer first.
 
 ## Where things live
 
-`parser/` + `src/main/grammar` (layer A) · `resolve/ types/ stubs/ index/ directives/` (B) · `project/
-toolchain/ run/ debugger/mi debugger/gdb` (C/D) · `completion/ navigation/ documentation/ refactoring/
-inspections/ formatter/ generate/ hierarchy/ diagram/ debugger/` (E). The debugger's engine is platform-free
+`lang/ lexer/ parser/ psi/` + `src/main/grammar` (layer A) · `resolve/ types/ stubs/ index/ directives/` (B;
+`resolve/PascalFragmentHosts` is the hop from a debugger fragment to its host) · `project/` (C) · `toolchain/
+run/ debugger/mi debugger/gdb` (D; `gdb/GdbExceptions` for `fpc_raiseexception`, `gdb/GdbObjects` for a class
+name from the VMT) · `editor/ completion/ navigation/ documentation/ refactoring/ inspections/ formatter/
+generate/ hierarchy/ diagram/ debugger/` (E; `PascalExpressionFragments`, `PascalDebuggerEditorsProvider`,
+`PascalExceptionBreakpointType/Handler`). The debugger's engine is platform-free
 and tested on a stock JVM against `FakeGdb` and the real gdb (`GDB_EXECUTABLE`); the XDebugger adapters
 are thin and what they decide lives below them (ADR-0003). Details: `docs/ARCHITECTURE.md`; pipeline: `docs/RESOLUTION.md`;
 grammar decisions: `docs/GRAMMAR-DESIGN.md`; coverage: `docs/GRAMMAR-COVERAGE.md`; fixtures and harness

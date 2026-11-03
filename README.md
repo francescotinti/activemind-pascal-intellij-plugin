@@ -5,9 +5,9 @@ not an LSP wrapper and not a syntax highlighter. Free Pascal remains the final a
 compilation; the plugin provides the interactive IDE experience around it.
 
 - **Target IDE:** IntelliJ IDEA 2026.2.0.1 (build 262.8665.337), `since-build` 262
-- **Pascal toolchain:** Free Pascal 3.2.3 (minimum supported: 3.2.2)
+- **Pascal toolchain:** Free Pascal 3.2.3 (minimum supported: 3.2.2); GDB (18.1 in development) for debugging, Linux x86_64
 - **License:** Artistic License 2.0 (see `LICENSE`)
-- **Status:** 1.37.0, distributed as a ZIP for installation from disk (not yet on the Marketplace).
+- **Status:** 1.43.0, distributed as a ZIP for installation from disk (not yet on the Marketplace).
   See `CHANGELOG.md` for what it does and what it does not.
 
 ## What it does
@@ -113,14 +113,19 @@ files. A *Lazarus (lazbuild)* run configuration builds the project with `lazbuil
 diagnostics.
 
 **Debugging.** On Linux, with GDB: the *Debug* button on a *Free Pascal* configuration builds with debug
-information and stops on your breakpoints — on a condition written in Pascal, or where an exception is
-raised, with its class and message. Step over, into and out of your own code (the RTL is skipped), Run to
-Cursor, read the call stack and the variables of every frame (records, classes and arrays expand into their
-fields; scalars can be changed in place), evaluate expressions with properties and getters, type into the
-program's console. Set the GDB executable in the same settings page, or leave it empty for the one on PATH.
+information and stops on your breakpoints — on a condition written in Pascal, as a log or temporary
+breakpoint, or where an exception is raised (the *Pascal Exceptions* entry, on by default), with its class
+and message. Step over, into and out of your own code (the RTL is skipped), Run to Cursor, read the call stack
+and the locals, arguments and globals of every frame (records, classes and arrays expand into their fields,
+arrays a hundred elements at a time; scalars can be changed in place), evaluate expressions and watches with
+properties and getters, type into the program's console. Evaluate, watches and a breakpoint's Condition and
+Log fields complete and navigate in the scope of the frame or of the breakpoint's line. Set the GDB
+executable in the same settings page, or leave it empty for the one on PATH.
 
-Not yet: threads, exception filters by class, debugging on macOS and Windows. `ROADMAP.md` says what the
-next slices are and what a 2.0 would need.
+Not yet: threads, exception filters by class, debugging on macOS and Windows, hit counts on breakpoints,
+member completion after `Self.`, `Length`/`Count`/`Position` in Evaluate (they are not in the debug
+information), and RTL containers such as `TStringList` shown as their items (the next slice). `ROADMAP.md`
+says what the next slices are and what a 2.0 would need.
 
 ## Installing
 
@@ -154,11 +159,12 @@ Gradle itself is 9.5.0 and pinned by checksum.
 ./gradlew clean test verifyPluginProjectConfiguration verifyPluginStructure verifyPlugin buildPlugin
 ```
 
-The last line is the full gate every change must pass. One suite is opt-in, because the ordinary tests
-must not depend on software being installed:
+The last line is the full gate every change must pass; a release also runs the suite against the real RTL
+(`FPC_SOURCE_DIR=/usr/share/fpcsrc ./gradlew test`). The suites that need installed software are opt-in,
+because the ordinary tests must not depend on it:
 
 ```bash
-FPC_EXECUTABLE="$(command -v fpc)" ./gradlew fpcIntegrationTest   # differential tests vs a real fpc
+FPC_EXECUTABLE="$(command -v fpc)" GDB_EXECUTABLE="$(command -v gdb)" ./gradlew fpcIntegrationTest --rerun   # fpc differential tests and the debugger against a real gdb
 ```
 
 Generated lexer and parser sources live under `build/` and are never committed — they are reproduced

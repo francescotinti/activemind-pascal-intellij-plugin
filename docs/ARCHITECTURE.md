@@ -23,7 +23,7 @@ and **no feature may scan the project** — anything cross-file goes through an 
 |---|---|---|
 | **A — Syntax** | `src/main/grammar/` (`Pascal.flex`, `Pascal.bnf`), `parser/`, `src/main/java/…/parser/PascalParserUtil.java`, `lexer/`, `psi/`, `psi/impl/` | tokens, grammar, error recovery, PSI |
 | **B — Symbols & types** | `resolve/`, `types/`, `stubs/`, `index/`, `directives/` | scopes, visibility, inference, cross-file symbols, conditional compilation |
-| **C — Project model** | `project/`, and the settings half of `toolchain/` | defines, paths, main source |
+| **C — Project model** | `project/`, and the settings half of `toolchain/` | defines, paths, main source, the fpc and gdb executables |
 | **D — Toolchain** | `toolchain/`, `run/`, `debugger/mi/`, `debugger/gdb/` | finding fpc and gdb, building command lines, compiling, running, diagnostics; the GDB/MI protocol and client |
 | **E — IDE features** | `editor/`, `completion/`, `navigation/`, `documentation/`, `refactoring/`, `inspections/`, `formatter/`, `generate/`, `hierarchy/`, `diagram/`, `debugger/` (root) | everything the user touches — the XDebugger adapters included |
 
@@ -133,19 +133,25 @@ which appends `-g -gw3 -O-` *after* the user's extra arguments because fpc keeps
 
 ### The debugger (1.37.0, ADR-0003)
 
-Three packages, two layers. `debugger/mi` is the GDB/MI protocol: a value model (`MiValue`: const, tuple,
+Three packages, two layers, Linux x86_64 by decision (ADR-0003). `debugger/mi` is the GDB/MI protocol: a value model (`MiValue`: const, tuple,
 list) and a hand-written recursive-descent parser for one output line (`MiParser`), platform-free.
 `debugger/gdb` is the client and what it knows about fpc programs: `GdbClient` owns one thread ("Pascal
 GDB") that holds the command queue — one command in flight, numbered tokens to match answers,
 `*stopped`/`*running` delivered to a listener — over any `ProcessHandler` (a `KillableProcessHandler` on the
 real gdb, a `FakeGdb` in tests); `GdbStartup` is the ordered list of what gdb is told before `-exec-run`,
-shared with the integration test; `PascalGdbValues` turns `0x491088 'Rex\000'` into `Rex` and hides the
+shared with the integration test; `GdbModels` are the typed MI answers (breakpoints, frames, stop reasons);
+`GdbExecutable` resolves gdb from the settings field or the PATH; `GdbEvaluation` (1.41.1) evaluates a routine
+of another unit by file scope in GDB's C mode (`'classes.pp'::GetPosition(Stream)`), in one atomic batch that
+returns to `language pascal` (1.41.3); `GdbObjects` reads an object's class name from its VMT; `PascalGdbValues` turns `0x491088 'Rex\000'` into `Rex` and hides the
 compiler's `$highVALUES`; `PascalStepPolicy` decides that a stop in a file that is not a project file on
 disk is stepped out of; `PascalInferiorTty` gives the program a pseudo-terminal of its own through a
 holder process under `PtyCommandLine`, so output is live and `ReadLn` works. The root `debugger/` package
-is layer E: `PascalDebugRunner` (the Debug executor, builds then starts gdb under a modal progress),
-`PascalDebugProcess` (one MI command per user action, one suspend context per stop), the breakpoint type
-and handler, the frames, the values, the evaluator. Since 1.38.0 `PascalDebugExpressions` rewrites what
+is layer E: `PascalDebugRunner` (the Debug executor; builds, then `PascalDebugLauncher` starts gdb under a
+modal progress), `PascalDebugProcess` (one MI command per user action, one `PascalSuspendContext` per stop),
+`PascalDebugConsole` (the console attached to the pty holder's handler, 1.40.1), the two breakpoint types and
+their handlers (`PascalLineBreakpointType`/`PascalBreakpointHandler`, which also relocates a marker to the line
+GDB chose; `PascalExceptionBreakpointType`/`PascalExceptionBreakpointHandler`), `PascalStackFrame`, `PascalValue`,
+`PascalDebugEvaluator` and `PascalDebuggerEditorsProvider`. Since 1.38.0 `PascalDebugExpressions` rewrites what
 Evaluate sends through the PSI (properties to fields or getter calls, unsafe calls refused), and since
 1.39.0 `GdbValues` (layer D) answers structured values through variable objects that live one question
 each — every `PascalValue` holds the expression that reaches it, so the tree needs no state across stops —
@@ -156,13 +162,14 @@ text GDB prints, delegating every other fragment whole. `GdbExceptions` (layer D
 program stopped on in `fpc_raiseexception` — class from the VMT, message from `^EXCEPTION(addr)^.FMESSAGE` — for
 `PascalExceptionBreakpointType` and its handler, the one breakpoint without a line. `PascalExpressionFragments` (1.43.0)
 builds the code fragment behind Evaluate, watches and conditions — a `PascalFile` parsed from the `expr` rule, resolved
-through an explicit hop to its context (`docs/RESOLUTION.md`, "Debugger fragments"). Nothing in `mi` or `gdb` imports `com.intellij.xdebugger`
+through an explicit hop to its context, `resolve/PascalFragmentHosts.kt` (`hostElement()`/`hostFile()`;
+`docs/RESOLUTION.md`, "Debugger fragments"). Nothing in `mi` or `gdb` imports `com.intellij.xdebugger`
 or PSI, which is what makes them testable on a stock JVM.
 
 ## Layer E — IDE features
 
-Standard platform extension points, 35 of them, registered in `META-INF/plugin.xml` and grouped there by
-concern. Two patterns recur:
+Standard platform extension points — 48 of them (69 registrations) in `META-INF/plugin.xml`, grouped there by
+concern, plus `diagram.Provider` in the optional `META-INF/pascal-diagram.xml`. Two patterns recur:
 
 - **Inspections prefer silence.** `inspections/PascalInspectionGuards.kt` holds the conditions under
   which any inspection reasoning about *absence* must say nothing: a parse error (the parser has already
@@ -374,7 +381,9 @@ Responsabilità:
 - formatter;
 - inspections;
 - quick fixes;
-- refactoring.
+- refactoring;
+- debug: gli adattatori XDebugger — runner, breakpoint, frame, valori, console, campi delle espressioni
+  (`debugger/`, dalla 1.37.0).
 
 ---
 

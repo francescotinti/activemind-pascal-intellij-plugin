@@ -1,7 +1,8 @@
 # Mappa delle registrazioni `plugin.xml`
 
 Da `CLAUDE.md` Appendice A. Era una mappa progettuale, da aggiungere una extension alla volta; oggi
-il descriptor reale ne contiene 24 ed è la fonte autorevole. Questo file resta utile per capire
+il descriptor reale ne usa 48 (69 registrazioni), più `diagram.Provider` in `pascal-diagram.xml`, ed è la fonte
+autorevole. Questo file resta utile per capire
 *quale* extension point serve a una funzione, e per le note su quelli da non usare.
 
 > Numerazione storica: le sezioni conservano il numero che avevano in `CLAUDE.md`, perché
@@ -377,7 +378,7 @@ destinazione per noi; `doMove` serve il percorso da Project View con un file com
 è un `BaseRefactoringProcessor` proprio, come Change Signature (A. — nessun EP: `getChangeSignatureHandler`
 del `lang.refactoringSupport`).
 
-## A.13 Il debugger (1.37.0)
+## A.13 Il debugger (1.37.0, 1.42.0)
 
 ```xml
 <programRunner
@@ -385,6 +386,8 @@ del `lang.refactoringSupport`).
 
 <xdebugger.breakpointType
     implementation="com.activemind.intellij.pascal.debugger.PascalLineBreakpointType"/>
+<xdebugger.breakpointType
+    implementation="com.activemind.intellij.pascal.debugger.PascalExceptionBreakpointType"/>  <!-- 1.42.0 -->
 ```
 
 EP `com.intellij.programRunner` (interfaccia `com.intellij.execution.runners.ProgramRunner`, dichiarato in
@@ -397,10 +400,15 @@ l'overload a quattro argomenti, `ScheduledForRemoval` — compila, avvia gdb e a
 
 EP `com.intellij.xdebugger.breakpointType` (classe base `com.intellij.xdebugger.breakpoints.XBreakpointType`,
 dichiarato in `intellij.platform.debugger.content.xml` dentro `intellij.platform.debugger.jar`, parte di
-`com.intellij.modules.platform`): `PascalLineBreakpointType` con id `pascal-line`; `canPutAt` accetta le
-righe non vuote e non commento dei file Pascal, il resto lo decide gdb. Nessun nuovo `<depends>`.
+`com.intellij.modules.platform`): `PascalLineBreakpointType` con id `pascal-line` (`XLineBreakpointType`);
+`canPutAt` accetta le righe non vuote e non commento dei file Pascal, il resto lo decide gdb. Dalla 1.42.0 lo
+stesso EP registra `PascalExceptionBreakpointType` (id `pascal-exception`, `XBreakpointType` senza riga, con
+`createDefaultBreakpoint`: l'elemento *Pascal Exceptions*, abilitato). L'editor delle espressioni
+(`PascalDebuggerEditorsProvider`, frammento di codice dalla 1.43.0) non è un EP: lo restituisce
+`getEditorsProvider` dei tipi e del processo. Nessun nuovo `<depends>`.
 
-Il test (`PascalDebugRunnerTest`, `PascalLineBreakpointTypeTest`) ottiene entrambi dalla piattaforma —
+I test (`PascalDebugRunnerTest`, `PascalLineBreakpointTypeTest`, `PascalExceptionBreakpointTypeTest`) ottengono
+le tre registrazioni dalla piattaforma —
 `ProgramRunner.getRunner`, `XDebuggerUtil.findBreakpointType` — non per costruzione: una registrazione
 mancante è il difetto che un'istanza fatta a mano non vede.
 

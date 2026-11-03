@@ -2,14 +2,14 @@
 
 ## Active Mind Object Pascal — plugin linguistico nativo per IntelliJ IDEA
 
-**Stato:** 1.43.0 · milestone 0–10 consegnate · debugger Linux/GDB (milestone 12 in corso: breakpoint, step, stack, locali e globali, valori strutturati modificabili, Evaluate via PSI, condizioni, Run to Cursor, stop sulle eccezioni, campo delle espressioni con completamento) · 1211 test verdi  
+**Stato:** 1.43.0 · milestone 0–10 consegnate · debugger Linux/GDB (milestone 12 in corso: breakpoint, step, stack, locali e globali, valori strutturati modificabili, Evaluate via PSI, condizioni, breakpoint log e temporanei, Run to Cursor, stop sulle eccezioni, campo delle espressioni con completamento) · 1211 test verdi (12 opt-in saltati) · `fpcIntegrationTest` 12/12  
 **Target di compilazione:** IntelliJ IDEA 2026.2.0.1, build `262.8665.337`, `since-build 262`  
 **Verificato su:** `262.8665.337` **e** `262.11879.100` (2026.2.4, la build in uso) — entrambe
 `Compatible`  
 **Plugin ID:** `com.activemind.pascal` — **permanente dopo la pubblicazione**  
 **Package radice:** `com.activemind.intellij.pascal` · **Vendor:** Active Mind  
 **Licenza:** Artistic License 2.0  
-**Toolchain Pascal:** FPC 3.2.3 di sviluppo, **3.2.2 minima supportata** · Lazarus 4.8
+**Toolchain Pascal:** FPC 3.2.3 di sviluppo, **3.2.2 minima supportata** · Lazarus 4.8 · GDB (18.1 in sviluppo) per il debugger, `gdbExecutablePath` vuoto = PATH
 
 Questo file è il **contratto**: le regole e i vincoli che valgono per ogni modifica. Non contiene
 storia né lavoro da fare.
@@ -44,7 +44,7 @@ storia né lavoro da fare.
 
 ## Mappa delle sezioni storiche
 
-Circa 190 commenti nel codice citano sezioni per numero (`CLAUDE.md §15.2`, `§20.5`, …). La
+Circa 200 commenti nel codice citano sezioni per numero (`CLAUDE.md §15.2`, `§20.5`, …). La
 numerazione **non è cambiata**: le sezioni si sono solo spostate. Dove trovarle:
 
 | Sezioni | File |
@@ -65,7 +65,7 @@ numerazione **non è cambiata**: le sezioni si sono solo spostate. Dove trovarle
 | Appendice D | `docs/CONVENTIONS.md` |
 
 La numerazione di questo file resta quindi volutamente lacunosa (0, 0-bis, 2, 4, 5, 27, 29): è il
-prezzo di non invalidare 150 commenti.
+prezzo di non invalidare circa 200 commenti.
 
 ---
 
@@ -381,7 +381,9 @@ activemind-pascal-intellij-plugin/
 │   │   │   ├── resolve/ types/ stubs/ index/ directives/   # layer B — simboli e tipi
 │   │   │   ├── project/                                    # layer C — project model
 │   │   │   ├── toolchain/ run/                             # layer D — FPC
-│   │   │   ├── debugger/ (mi/, gdb/ = layer D; radice = E)  # GDB/MI, dalla 1.37.0 (ADR-0003)
+│   │   │   ├── debugger/ (mi/, gdb/ = layer D; radice = E)  # GDB/MI, dalla 1.37.0 (ADR-0003); eccezioni (gdb/GdbExceptions,
+│   │   │   │                                               #   PascalExceptionBreakpointType/Handler), frammenti (PascalExpressionFragments;
+│   │   │   │                                               #   il salto all'host in resolve/PascalFragmentHosts)
 │   │   │   ├── editor/ completion/ navigation/ documentation/
 │   │   │   ├── refactoring/ inspections/ formatter/        # layer E — funzioni IDE
 │   │   │   ├── generate/ hierarchy/                        # layer E — scrive codice, legge gerarchie
@@ -395,11 +397,13 @@ activemind-pascal-intellij-plugin/
 │   │       │   ├── pluginIcon.svg      # icona del PLUGIN (Marketplace, lista plugin)
 │   │       │   └── pluginIcon_dark.svg
 │   │       ├── messages/PascalBundle.properties
+│   │       ├── colorSchemes/ fileTemplates/ liveTemplates/ inspectionDescriptions/ intentionDescriptions/
 │   │       └── icons/pascal{,_dark}.svg   # icona del TIPO DI FILE, non del plugin
 │   └── test/kotlin/com/activemind/intellij/pascal/   # fixture inline: nessun testData/
 ├── .claude/
 │   ├── settings.json               # hook di progetto (versionato)
-│   └── hooks/                      # gli script che gli hook eseguono
+│   ├── hooks/                      # gli script che gli hook eseguono
+│   └── skills/activemind-pascal-workflow/   # il metodo del progetto (versionato)
 ├── CHANGELOG.md  CLAUDE.md  LICENSE  README.md  ROADMAP.md
 └── build.gradle.kts  gradle.properties  settings.gradle.kts
 ```
@@ -454,7 +458,7 @@ quella regola, pur scritta, è già stata violata una volta (1.10.1).
 ./gradlew test                             # suite completa
 ./gradlew test --tests '*StubVersion*'     # mirato
 ./gradlew generateParser generateLexer     # dopo una modifica alla grammatica
-FPC_EXECUTABLE=/usr/bin/fpc ./gradlew fpcIntegrationTest   # differenziali, opt-in
+FPC_EXECUTABLE=/usr/bin/fpc GDB_EXECUTABLE=/usr/bin/gdb ./gradlew fpcIntegrationTest --rerun   # differenziali fpc + debugger su gdb vero, opt-in; senza --rerun Gradle riusa il risultato
 FPC_SOURCE_DIR=/usr/share/fpcsrc ./gradlew test            # la suite con la RTL vera (PascalRtlIntegrationTest): il gate di ogni release
 PASCAL_CORPUS_DIR=/usr/share/fpcsrc ./gradlew corpusTest   # corpus reale, dopo OGNI modifica alla grammatica; i numeri si leggono e si confrontano, non si guardano solo verdi
 ./gradlew fetchCorpus && ./gradlew corpusTest              # lo stesso, in CI (in un checkout fresco serve prima `prepareTestSandbox`, §28.16)
@@ -469,8 +473,9 @@ PASCAL_CORPUS_DIR=/usr/share/fpcsrc ./gradlew corpusTest   # corpus reale, dopo 
 ./gradlew verifyPluginProjectConfiguration verifyPluginStructure verifyPlugin
 ```
 
-Gate obbligatori prima di una release — suite verde, `verifyPlugin` `Compatible`, `buildPlugin`, più
-`runIde` e installazione da ZIP. Procedura e checklist in `docs/RELEASE.md`, prerequisiti e
+Gate obbligatori prima di una release — `FPC_SOURCE_DIR=/usr/share/fpcsrc ./gradlew test` verde,
+`fpcIntegrationTest --rerun` verde con fpc e gdb veri, `verifyPlugin` `Compatible` su entrambe le build,
+`buildPlugin`, più `runIde` e installazione da ZIP. Procedura e checklist in `docs/RELEASE.md`, prerequisiti e
 installazione locale in `docs/BUILD.md`.
 
 Le inspection del DevKit vanno trattate come **bloccanti**: uso di API interne, registrazione errata
@@ -540,7 +545,7 @@ Una modifica va **respinta** quando:
 - aggiunge `@Suppress("UnstableApiUsage")` in modo globale;
 - imposta `until-build` arbitrariamente, senza strategia;
 - copia codice I-Pascal senza audit (nessuna licenza: **riuso non permesso**);
-- aggiunge il debugger prima che build e run siano stabili.
+- decide nel debugger dentro gli adapter XDebugger invece che nel motore testabile senza piattaforma (ADR-0003).
 
 Una modifica può essere **accettata** quando è piccola, deriva da una voce di `ROADMAP.md`, ha test,
 usa solo API pubbliche, conserva le prestazioni, documenta le scelte, passa build e verifier, e

@@ -71,3 +71,22 @@ attribute). Four facts shaped the design:
 - The release gate gains an opt-in integration test against the real gdb (`GDB_EXECUTABLE`), in the same
   Gradle task as the fpc differential tests. What stays manual, per release, is the `runIde` checklist in
   `docs/HISTORY.md`: gutter, Frames, Variables, console input, Stop.
+
+## Updates (1.38.0–1.43.0)
+
+The consequences above describe the first slice; the body is kept as written. What later slices changed:
+
+- 1.39.0: records, classes and arrays expand through variable objects that live one question each
+  (`GdbValues`); arrays are paged by index, never listed. 1.40.0: Set Value on scalars; the breakpoint marker
+  moves to the line GDB chose (`PascalBreakpointHandler.relocate`).
+- 1.38.0: properties are evaluated by the PSI rewriter (`PascalDebugExpressions`: a trivial getter becomes its
+  field, a getter with logic a call). 1.41.1: routines of other units are reached by file scope in GDB's C mode
+  (`GdbEvaluation`); 1.41.2: routines of library files are never called. Intrinsics (`Length`) and indexed
+  properties remain unevaluable — still a limit of the debug information.
+- 1.41.0: conditions, log and temporary breakpoints, Run to Cursor. 1.41.3: GDB's language is pinned to
+  Pascal at startup; in `auto` every condition registered before the run was parsed as C.
+- 1.42.0: stop on exceptions through a breakpoint on `fpc_raiseexception`. 1.43.0: the expression fields are
+  code fragments resolved in the frame's scope.
+- The integration test has five cases (conditions, C-mode calls, exceptions among them); run the task with
+  `--rerun`, or Gradle reports the previous result.
+
