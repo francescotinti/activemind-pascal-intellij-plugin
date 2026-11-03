@@ -60,6 +60,7 @@ il guard risulterebbe UP-TO-DATE e non girerebbe mai. Non rimuoverla.
 ./gradlew generateParser generateLexer
 ./gradlew test
 PASCAL_CORPUS_DIR=/usr/share/fpcsrc ./gradlew corpusTest   # sempre, dopo una modifica alla grammatica
+# i numeri si leggono in build/reports/corpus/summary.txt e si confrontano con ROADMAP "Where … stands"
 ```
 
 `PASCAL_CORPUS_DIR=/usr/share/fpcsrc ./gradlew corpusTest` è la rete che dice se una regola nuova ha fatto
@@ -73,6 +74,13 @@ ne conta cento (1.29.0, 1.31.0).
 - Il fixture del test si **compila con fpc** prima: `fpc -vew fixture.pas`. Un costrutto che fpc rifiuta non entra.
 - Dopo `./gradlew generateParser`, `PascalStubVersionTest` fallisce e stampa la nuova `GRAMMAR_FINGERPRINT`:
   si copia nel test, insieme al bump di `stubVersion`. Due passi, sempre entrambi.
+- Una fixture `.pas` con un ramo `{$IFDEF}` che la configurazione prova morto **non ha PSI in quel ramo**
+  (ADR-0002): per parsare entrambi i rami si usa un simbolo indecidibile in una fixture `.inc`, o si definisce
+  il simbolo nelle impostazioni (`PascalDeadBranchParsingTest`).
+- Una radice diversa dal file (il frammento del debugger, 1.43.0) **non si aggiunge al `.bnf`**: la grammatica
+  non usa `extraRoot`, e `parseLight` analizza sempre `pascalFile`. Si chiama la regola pubblica generata
+  (`PascalParser.expr(builder, 0)`) da `doParseContents`, replicando i passi di `parseLight`
+  (`adapt_builder_` con `EXTENDS_SETS_`, sezione radice `_COLLAPSE_`): niente bump di `stubVersion`, niente corpus.
 
 ## Tre trappole di Grammar-Kit, pagate
 
