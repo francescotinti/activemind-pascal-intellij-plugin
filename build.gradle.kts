@@ -108,7 +108,7 @@ intellijPlatform {
     }
 }
 
-// Generated lexer/parser sources live under build/ and are never versioned (CLAUDE.md §5.1).
+// Generated lexer/parser sources live under build/ and are never versioned (docs/REPOSITORY.md §5.1).
 // The two generator roots stay separate so cleaning one cannot delete the other's output.
 sourceSets {
     main {

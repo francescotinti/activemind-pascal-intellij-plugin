@@ -4,7 +4,7 @@ Da `CLAUDE.md` §1 e §3: a chi serve il plugin, quali dialetti e tipi di file c
 deve coprire il parser e cosa è stato deliberatamente escluso.
 
 Questo documento descrive l'**ambito**, non lo stato: cosa è implementato sta in
-`docs/GRAMMAR-COVERAGE.md`, cosa resta in `ROADMAP.md`.
+`docs/GRAMMAR-COVERAGE.md`, cosa resta in `docs/ROADMAP.md`.
 
 > Numerazione storica: le sezioni conservano il numero che avevano in `CLAUDE.md`, perché
 > circa 150 commenti nel codice le citano per numero. La mappa completa è in `CLAUDE.md`.
@@ -78,7 +78,7 @@ Da non promettere nella prima release:
 - supporto visuale DFM/LFM;
 - designer GUI;
 - debugger completo (dalla 1.37.0 c'è un debugger GDB su Linux x86_64; thread, filtri per classe delle
-  eccezioni, hit count, macOS e Windows non ancora — `ROADMAP.md`);
+  eccezioni, hit count, macOS e Windows non ancora — `docs/ROADMAP.md`);
 - cross-compilation guidata per ogni target;
 - parser binario di PPU;
 - compatibilità ISO Pascal completa e indipendente da FPC.

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # PreToolUse / Write|Edit: refuse to touch Grammar-Kit generated sources.
-# CLAUDE.md 5.1: generated code is never edited by hand and never versioned —
+# docs/REPOSITORY.md §5.1 (ex CLAUDE.md 5.1): generated code is never edited by hand and never versioned —
 # the fix belongs in Pascal.bnf, Pascal.flex, a Kotlin mixin or build.gradle.kts.
 set -uo pipefail
 

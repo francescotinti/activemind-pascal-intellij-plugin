@@ -37,7 +37,7 @@ internal class PascalTypeHierarchyBrowser(
     /**
      * Deletion is not offered.
      *
-     * The platform would wire up a Safe Delete that this plugin does not implement — `ROADMAP.md` lists
+     * The platform would wire up a Safe Delete that this plugin does not implement — `docs/ROADMAP.md` lists
      * it as unbuilt — and an action that deletes a type without finding its usages first is the kind of
      * help nobody asked for.
      */

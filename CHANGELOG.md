@@ -333,7 +333,7 @@ Engineering detail — decisions, verified facts and things deliberately left ou
   *inside* a construct — `array[0..{$ifdef CPU16}32766{$else}32767{$endif}]`,
   `QueryInterface({$IFDEF FPC_HAS_CONSTREF}constref{$ELSE}const{$ENDIF} IID: TGUID; …)` — where both branches
   reach the parser. `Exception`, `TStringList`, `TFileStream` and their methods therefore still have no
-  declaration to go to. This is a design decision, not a grammar fix (`ROADMAP.md`, open question 14).
+  declaration to go to. This is a design decision, not a grammar fix (`docs/ROADMAP.md`, open question 14).
 
 ## [1.29.0] — 2026-11-01
 

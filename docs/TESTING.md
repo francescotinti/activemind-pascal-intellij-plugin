@@ -38,7 +38,7 @@ process execution, FPC/lazbuild, GDB (the debugger's engine, opt-in).
   spec; it was never created. Every fixture is inline (`myFixture.configureByText`,
   `myFixture.addFileToProject`) and no test extends `ParsingTestCase`. The `*.after.pas` / `*.txt` /
   `*.expected` conventions above therefore describe *string* fixtures built in the test, not files on
-  disk. CLAUDE.md §5 is the authority and says the same thing.
+  disk. `docs/REPOSITORY.md` (ex CLAUDE.md §5) is the authority and says the same thing.
 
 ### What cannot be tested, and what that forces
 

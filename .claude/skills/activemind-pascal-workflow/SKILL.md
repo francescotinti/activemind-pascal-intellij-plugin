@@ -201,7 +201,7 @@ Order, never skipped:
    `./gradlew compileTestKotlin --rerun` (TROUBLESHOOTING §28.14).
 3. **Documents, in this order**: `CHANGELOG.md` (what a user notices; "Known limit" when something
    deliberately stays out), `docs/HISTORY.md` in append (symptom → cause → why this fix → what was not
-   run; annotate an earlier entry in place when a later finding falsifies it), `ROADMAP.md` ("Where
+   run; annotate an earlier entry in place when a later finding falsifies it), `docs/ROADMAP.md` ("Where
    X stands" with the numbers; strike delivered items; new faces), `docs/GRAMMAR-COVERAGE.md` rows,
    `docs/VERIFICATION.md` for any API checked, `CLAUDE.md` state line and any rule a decision made
    obsolete; the corpus floor in `PascalCorpusTest`. `docs/SPEC.md` is archive. Section numbers are
@@ -279,6 +279,13 @@ depend on the answer first.
 
 ## Where things live
 
+The tree is in `docs/REPOSITORY.md`. The contract (`CLAUDE.md`) states every rule in a line; the *detail* of the
+rules that matter only in one package lives in `.claude/rules/` and loads when a matching file is read or
+edited — `debugger.md`, `diagram-hierarchy.md`, `stubs-and-indices.md`, `tests.md` (the eight test-cycle traps).
+`src/main/grammar/CLAUDE.md` does the same for the grammar. Read them before touching those paths; a rule
+there is a guard that was paid for.
+
+
 `lang/ lexer/ parser/ psi/` + `src/main/grammar` (layer A) · `resolve/ types/ stubs/ index/ directives/` (B;
 `resolve/PascalFragmentHosts` is the hop from a debugger fragment to its host) · `project/` (C) · `toolchain/
 run/ debugger/mi debugger/gdb` (D; `gdb/GdbExceptions` for `fpc_raiseexception`, `gdb/GdbObjects` for a class
@@ -290,4 +297,4 @@ are thin and what they decide lives below them (ADR-0003). Details: `docs/ARCHIT
 grammar decisions: `docs/GRAMMAR-DESIGN.md`; coverage: `docs/GRAMMAR-COVERAGE.md`; fixtures and harness
 mechanics: `docs/TESTING.md`; symptoms: `docs/TROUBLESHOOTING.md` §28.x; API status:
 `docs/VERIFICATION.md`; extension points: `docs/PLUGIN-XML.md`; what is not planned and what is still
-open: `ROADMAP.md`.
+open: `docs/ROADMAP.md`.

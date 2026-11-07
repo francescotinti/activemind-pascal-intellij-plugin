@@ -151,7 +151,7 @@ FPC_EXECUTABLE="$(command -v fpc)" GDB_EXECUTABLE="$(command -v gdb)" ./gradlew 
 ```
 
 Il job deve stampare `fpc -iV` e `gdb --version`. Oggi `build.yml` installa solo fpc: i 5 test gdb in CI
-sono saltati e girano solo in locale (`ROADMAP.md`).
+sono saltati e girano solo in locale (`docs/ROADMAP.md`).
 
 ## 25.3 Compatibility workflow
 

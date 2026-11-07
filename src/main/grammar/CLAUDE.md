@@ -65,7 +65,7 @@ PASCAL_CORPUS_DIR=/usr/share/fpcsrc ./gradlew corpusTest   # sempre, dopo una mo
 
 `PASCAL_CORPUS_DIR=/usr/share/fpcsrc ./gradlew corpusTest` è la rete che dice se una regola nuova ha fatto
 regredire i numeri su codice vero: alla 1.36.0 il 62,4 % dei 7 595 file di FPC parsa senza error element, a
-6,17 per 1000 righe (`ROADMAP.md`, "Where … stands"). Un calo va spiegato, non accettato — e anche una
+6,17 per 1000 righe (`docs/ROADMAP.md`, "Where … stands"). Un calo va spiegato, non accettato — e anche una
 **salita** degli error element va letta: un file prima abbandonato in un errore solo e ora letto riga per riga
 ne conta cento (1.29.0, 1.31.0).
 

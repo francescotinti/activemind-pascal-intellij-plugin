@@ -5,7 +5,7 @@
 - **Context of decision:** Milestone 12 of `docs/SPEC.md` (§19), with its preconditions met — build, run,
   source mapping, toolchain configuration — and the owner's reason for wanting it: following the execution
   line by line to find errors that are not crashes.
-- **Relates to:** `ROADMAP.md` "The debugger"; `CLAUDE.md` §0-bis rule 5 (API status) and §27.1 (process
+- **Relates to:** `docs/ROADMAP.md` "The debugger"; `CLAUDE.md` §0-bis rule 5 (API status) and §27.1 (process
   arguments); `docs/VERIFICATION.md` §4.
 
 ## Context

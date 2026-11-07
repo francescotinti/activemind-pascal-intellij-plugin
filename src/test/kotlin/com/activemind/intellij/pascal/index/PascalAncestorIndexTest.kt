@@ -11,7 +11,7 @@ import com.intellij.testFramework.fixtures.BasePlatformTestCase
  * Until this index existed the relation was written to disk and unaskable: a type's stub has carried
  * `ancestorNames` all along, but `PascalTypeDeclStubFactory.extraKeys` emitted only the helper target,
  * so the only way to find subclasses was to enumerate every type and read each one's ancestors —
- * exactly the project-wide scan CLAUDE.md §0.1 forbids. `ROADMAP.md` records the same gap from the
+ * exactly the project-wide scan CLAUDE.md §0.1 forbids. `docs/ROADMAP.md` records the same gap from the
  * other side: "there is no interface→implementors index, so that navigation only works in one
  * direction".
  *

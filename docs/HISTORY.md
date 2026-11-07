@@ -4699,3 +4699,39 @@ sulle due build, annotazioni del membro e blocco di classe dopo il corpo.
 non eseguito: grammatica invariata. Prova nell'IDE 2026.3 fatta dall'owner il 2026-11-07 con lo ZIP installato:
 «funziona perfettamente» — classi e membri disegnati, nessun nuovo «Plugin to blame». Il canvas vuoto era quindi
 figlio delle stesse letture fuori lock: chiuso con la 1.44.1.
+
+## 2026-11-07 — Il contratto in 290 righe, le rules per percorso, `docs/ROADMAP.md`
+
+Richiesta dell'owner dopo la 1.44.1: valutare lo spostamento di `ROADMAP.md` e `CHANGELOG.md` in `docs/`, riscrivere
+`CLAUDE.md` in modo più sintetico, introdurre le *rules*, spostare la struttura del repository in un file dedicato.
+
+### Cosa è stato deciso, e perché
+
+- **`CHANGELOG.md` resta alla radice**: è la convenzione Keep a Changelog che dichiara, è un input del build
+  (`latestChangeNotes()` in `build.gradle.kts` lo legge per le note del Marketplace) e GitHub lo mostra dove un
+  utente lo cerca. **`ROADMAP.md` va in `docs/`** (deciso dall'owner): 20 riferimenti vivi aggiornati; i 7 in
+  `docs/HISTORY.md` e l'1 in `docs/SPEC.md` restano com'erano, perché sono archivio.
+- **`CLAUDE.md` da 614 righe (36,7 k caratteri) a 291 (20,9 k).** La documentazione di Claude Code (pagina
+  *memory*, letta il 2026-11-07) indica sotto 200 righe per file: oltre, il contesto cresce e l'aderenza cala. La
+  numerazione delle sezioni non cambia (circa 170 commenti del codice la citano); ogni regola 0-bis resta con il
+  suo numero in **una riga**, perché il codice cita 2, 3, 5, 6, 7, 8, 13, 14 per numero; il «perché» narrativo era
+  già in questo file e non si duplica più. Appendice E perde i criteri che ripetevano §4.4, §4.5 e §27.1. Il blocco
+  «Command output» (rtk) era una nota su uno strumento di questa macchina ed è andato in `.claude.local.md`.
+- **Rules per percorso** in `.claude/rules/`: `debugger.md` (0-bis 15–17), `diagram-hierarchy.md` (12, 13, 18),
+  `stubs-and-indices.md` (2, 9, 11, 14 e le regole di resolve/indici che prima stavano solo nella skill),
+  `tests.md` (le otto trappole del ciclo test). Un file con frontmatter `paths:` si carica solo quando Claude legge
+  o modifica un file che corrisponde al glob; senza `paths` si carica sempre come CLAUDE.md. Gli `@import` non
+  servono allo scopo: il file importato entra in contesto insieme a chi lo importa. `src/main/grammar/CLAUDE.md` è lo
+  stesso meccanismo per directory e resta.
+- **`docs/REPOSITORY.md`** riceve l'albero di §5 e §5.1; in `CLAUDE.md` restano tre righe di gotcha. Nessun commento
+  del codice cita §5; la mappa delle sezioni storiche indica il nuovo percorso.
+- **`AGENTS.md`** (specchio Codex, fermo alla 1.34.0, 538 righe) era alla radice ma ignorato da git: cancellato; la
+  riga in `.gitignore` resta, perché uno strumento che lo rigeneri non deve finire in un commit.
+- Il README indicizza `docs/REPOSITORY.md` e marca `docs/20260727_fable5.md` come archivio; la skill
+  `activemind-pascal-workflow` dice dove sono albero e rules.
+
+### Cosa non è stato verificato
+
+`/doctor prompt-audit` e `/context all` (strumenti di Claude Code dalla 2.1.283) non si eseguono da uno script:
+li esegue l'owner alla prossima sessione per vedere cosa viene caricato e se qualche istruzione contraddice
+un'altra. I tre commenti Kotlin che citavano `ROADMAP.md` sono stati ricompilati; nessun test tocca i documenti.

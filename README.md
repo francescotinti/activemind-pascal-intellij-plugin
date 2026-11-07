@@ -127,7 +127,7 @@ executable in the same settings page, or leave it empty for the one on PATH.
 Not yet: threads, exception filters by class, debugging on macOS and Windows, hit counts on breakpoints,
 member completion after `Self.`, `Length`/`Count`/`Position` in Evaluate (they are not in the debug
 information), and generic or dictionary containers (`TFPGList<T>`, `TDictionary`) shown as their items — the
-RTL's `TStringList` and object lists are. `ROADMAP.md` says what the next slices are and what a 2.0 would need.
+RTL's `TStringList` and object lists are. `docs/ROADMAP.md` says what the next slices are and what a 2.0 would need.
 
 ## Installing
 
@@ -180,7 +180,7 @@ Three files answer three different questions, and nothing else belongs in them:
 | Doc | Answers |
 |---|---|
 | `CLAUDE.md` | **The rules.** The contract every change is held to: constraints, workflow, testing and commit conventions. No history, no plans |
-| `ROADMAP.md` | **What is left.** The only forward-looking document: what a 2.0 would need, in what order, and what it would cost |
+| `docs/ROADMAP.md` | **What is left.** The only forward-looking document: what a 2.0 would need, in what order, and what it would cost |
 | `docs/HISTORY.md` | **What happened.** Append-only engineering log: how the current state was reached, which defects were found and why. The entry nearest the bottom is the current one |
 
 Everything else is reference, in `docs/`:
@@ -201,7 +201,8 @@ Everything else is reference, in `docs/`:
 | `docs/REFERENCES.md` | Official sources |
 | `docs/VERIFICATION.md` | Fact-check of versions, APIs and toolchain, with sources |
 | `docs/SPEC.md` | The original bootstrap and milestone specification (archive) |
-| `docs/20260727_fable5.md` | Project analysis and the prescriptive road to 1.0 |
+| `docs/REPOSITORY.md` | The repository tree, layer by layer, and where the method lives (ex `CLAUDE.md` §5) |
+| `docs/20260727_fable5.md` | Project analysis and the prescriptive road to 1.0 (2026-07-27; archive, like `docs/SPEC.md`) |
 | `docs/decisions/` | Architecture decision records |
 | `CHANGELOG.md` | What a user would notice, per release |
 

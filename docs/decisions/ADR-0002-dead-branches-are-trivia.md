@@ -5,7 +5,7 @@
 - **Context of decision:** after 1.26.0–1.30.0, with the conditional evaluator, the configuration and the
   stub-less dead branches already in place.
 - **Supersedes / relates to:** amends `docs/GRAMMAR-DESIGN.md` decision 2 ("directives are skippable
-  tokens; both branches are parsed"); `ROADMAP.md` open question 14; `CLAUDE.md` §0-bis rule 14.
+  tokens; both branches are parsed"); `docs/ROADMAP.md` open question 14; `CLAUDE.md` §0-bis rule 14.
 
 ## Context
 

@@ -143,7 +143,7 @@ class PascalMemberIndex : StringStubIndexExtension<PsiElement>() {
  * The inverse of what a type's own stub already knows. `PascalDeclarationStub.ancestorNames` has
  * carried the heritage clause since stubs existed, but it was only ever readable *from* a type, so
  * "which types derive from this one?" had no answer short of enumerating every type in the project and
- * reading each one's ancestors — the project-wide scan §0.1 forbids. `ROADMAP.md` names the same gap
+ * reading each one's ancestors — the project-wide scan §0.1 forbids. `docs/ROADMAP.md` names the same gap
  * from the interface side: implementors were unreachable, so that navigation only worked downwards.
  *
  * Base classes and interfaces share one key space, because `classHeritage` does not distinguish them
