@@ -11,6 +11,7 @@ import com.intellij.diagram.AbstractDiagramElementManager
 import com.intellij.diagram.DiagramBuilder
 import com.intellij.openapi.actionSystem.CommonDataKeys
 import com.intellij.openapi.actionSystem.DataContext
+import com.intellij.openapi.application.ReadAction
 import com.intellij.psi.PsiElement
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.ui.SimpleColoredText
@@ -29,6 +30,12 @@ import javax.swing.Icon
  * ancestor's members in every node would say the same thing in a dozen places and hide what each class
  * actually adds — which is the question a hierarchy diagram is for. The inheritance arrow already says
  * where the rest comes from.
+ *
+ * Two kinds of method live here. The ones that take a `DiagramBuilder` are called by the canvas **while it
+ * paints** (2026.3 forbids the lock there) and answer from the model's [PascalDiagramPresentation] through
+ * `builder.dataModel`, exactly as JetBrains' `JavaUmlElementManager` reads `JavaUmlDataModel`. The ones
+ * without a builder — [getNodeItems], [labelFor], [iconFor], [getElementTitle] — are the live computation:
+ * what the cache is filled from, and what the tests check.
  */
 internal class PascalDiagramElementManager : AbstractDiagramElementManager<PsiElement>() {
 
@@ -52,12 +59,20 @@ internal class PascalDiagramElementManager : AbstractDiagramElementManager<PsiEl
         return PascalClassGraph.getInstance(declaration.project).isClassLike(declaration)
     }
 
-    override fun getNodeItems(parent: PsiElement?): Array<Any> {
-        val body = (parent as? PascalTypeDecl)?.typeRef?.classType ?: return emptyArray()
-        return PascalMembers.declaredMembersOf(body).toTypedArray()
-    }
+    override fun getNodeItems(parent: PsiElement?): Array<Any> = liveNodeItems(parent).toTypedArray<Any>()
+
+    /** The paint-time form: the members the model recorded, never a walk of the body. */
+    override fun getNodeItems(parent: PsiElement?, builder: DiagramBuilder): Array<Any> =
+        cacheOf(builder)?.nodeOf(parent)?.items?.toTypedArray<Any>()
+            ?: PascalDiagramPresentation.whenReadable { getNodeItems(parent) }
+            ?: emptyArray()
 
     override fun getElementTitle(element: PsiElement?): String? = (element as? PascalNamedElement)?.name
+
+    /** The paint-time form, reached from `DiagramNodeBase.computePresentableTitle`. */
+    override fun getElementTitle(element: PsiElement?, builder: DiagramBuilder): String? =
+        cacheOf(builder)?.nodeOf(element)?.name
+            ?: PascalDiagramPresentation.whenReadable { getElementTitle(element) }
 
     /**
      * Called with whatever the mouse is over, which is usually a **member** and not the node's type.
@@ -65,19 +80,29 @@ internal class PascalDiagramElementManager : AbstractDiagramElementManager<PsiEl
      * `DiagramNodeQuickDocHintManager` reaches this through the erased interface, so a type declaration
      * is only one of the things that arrive. A member gets the label the canvas already draws for it;
      * only a type gets the qualified name, because only a type has one.
+     *
+     * Under its own read action: the platform asks on `mouseMoved`, an AWT handler that holds no lock
+     * since 2026.1 (CLAUDE.md 0-bis 5), and on 2026.3 the stub index read inside `fqnOf` threw out of the
+     * mouse handler — «Unhandled exception in ExecutionInitiator(USER)», twice per hover. A hover is not a
+     * paint, so taking the lock here is allowed; `PsiDiagramNode.getElement` does the same.
      */
-    override fun getNodeTooltip(element: PsiElement?): String? = when (element) {
-        null -> null
-        is PascalTypeDecl -> PascalClassGraph.getInstance(element.project).fqnOf(element)
-        else -> labelFor(element)
+    override fun getNodeTooltip(element: PsiElement?): String? = ReadAction.computeBlocking<String?, RuntimeException> {
+        when (element) {
+            null -> null
+            is PascalTypeDecl -> PascalClassGraph.getInstance(element.project).fqnOf(element)
+            else -> labelFor(element)
+        }
     }
 
     override fun getItemName(
         nodeElement: PsiElement?,
         item: Any?,
         builder: DiagramBuilder,
-    ): SimpleColoredText? = labelFor(item)?.let {
-        SimpleColoredText(it, SimpleTextAttributes.REGULAR_ATTRIBUTES)
+    ): SimpleColoredText? {
+        val label = cacheOf(builder)?.itemOf(item)?.label
+            ?: PascalDiagramPresentation.whenReadable { labelFor(item) }
+            ?: return null
+        return SimpleColoredText(label, SimpleTextAttributes.REGULAR_ATTRIBUTES)
     }
 
     /**
@@ -110,7 +135,8 @@ internal class PascalDiagramElementManager : AbstractDiagramElementManager<PsiEl
         nodeElement: PsiElement?,
         item: Any?,
         builder: DiagramBuilder?,
-    ): Icon? = iconFor(item)
+    ): Icon? = cacheOf(builder)?.itemOf(item)?.icon
+        ?: PascalDiagramPresentation.whenReadable { iconFor(item) }
 
     /** The documentation popup on a member goes to the member, which is a PSI element already. */
     override fun getItemDocOwner(element: Any?, builder: DiagramBuilder): PsiElement? = element as? PsiElement
@@ -125,6 +151,10 @@ internal class PascalDiagramElementManager : AbstractDiagramElementManager<PsiEl
     override fun canCollapse(element: PsiElement?): Boolean = false
 
     override fun isContainerFor(container: PsiElement?, element: PsiElement?): Boolean = false
+
+    /** The cache of the diagram being drawn, or null when there is no builder or it is not ours. */
+    private fun cacheOf(builder: DiagramBuilder?): PascalDiagramPresentation? =
+        (builder?.dataModel as? PascalDiagramDataModel)?.presentation
 
     private fun typeOf(element: PsiElement?): PascalTypeDecl? {
         if (element == null) return null
@@ -142,4 +172,15 @@ internal class PascalDiagramElementManager : AbstractDiagramElementManager<PsiEl
      */
     private fun firstClassOf(file: PascalFile): PascalTypeDecl? =
         PsiTreeUtil.findChildrenOfType(file, PascalTypeDecl::class.java).firstOrNull { isAcceptableAsNode(it) }
+
+    companion object {
+        /**
+         * The members a node shows, computed from the body: the one definition, used by the live
+         * [getNodeItems] and by [PascalDiagramPresentation.record]. Needs read access.
+         */
+        fun liveNodeItems(parent: PsiElement?): List<PsiElement> {
+            val body = (parent as? PascalTypeDecl)?.typeRef?.classType ?: return emptyList()
+            return PascalMembers.declaredMembersOf(body)
+        }
+    }
 }

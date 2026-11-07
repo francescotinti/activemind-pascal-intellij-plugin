@@ -4605,3 +4605,97 @@ Il gruppo *Fields* e la paginazione vivono in `PascalValue`: `runIde`, l'owner.
 1224 test, 0 failures (RTL reale 7/7; `fpcIntegrationTest` 13/13 con fpc e gdb veri, `--rerun`); `verifyPlugin`
 `Compatible` su `262.8665.337` e `262.11879.100`, nessuna riga "usages of"; `buildPlugin`. Corpus non eseguito:
 grammatica invariata.
+
+## 1.44.1 — Il diagramma delle classi sulla 2026.3
+
+Primo avvio del plugin su IntelliJ IDEA 2026.3 (`IU-263.7307.200`, 2026-11-06). Segnalazione dell'owner: avvisi al
+caricamento, e aprendo il diagramma UML errori e classi non visualizzate.
+
+### Cosa diceva il log
+
+- L'avviso al caricamento era «Cannot upload plugin. Unable to identify where Active Mind Object Pascal was installed
+  from. Choose where it came from to receive updates»: `PluginUpdateSourceInitializer … not found in custom
+  repositories and is not in the safe list`. La 2026.3 chiede una sorgente di aggiornamento a ogni plugin fuori
+  Marketplace. Non è un difetto: si risponde *installed from disk*; la cura (custom plugin repository o Marketplace)
+  è in ROADMAP. L'altro avviso elencava otto plugin JetBrains della 2026.2 incompatibili con la 263.
+- Il diagramma: oltre cento `SEVERE` «Plugin to blame: Active Mind Object Pascal», `Last Action: ShowUmlDiagram`, in
+  tre famiglie. (1) «Attempt to take read lock was reported — The Read/Write lock is disallowed during paint»
+  (`LockAccessDisallowed`, logger di `EditorTabbedContainer`) da `PascalDiagramNode.getIcon` →
+  `PsiDiagramNode.getElement` → `ReadAction.computeBlocking`. (2) «This thread requested read access, but it does not
+  have permission to use locks» da `PascalDiagramDataModel.isCollapsed` → `PascalClassGraph.fqnOf` → `getName()`
+  (green stub) e `PascalUnitProvider.declaringUnitName` → `StubIndex.getElements`, e da
+  `PascalDiagramElementManager.getItemIcon` → `PascalStructureIcons.forRoutine` → `getParentOfType` (green stub),
+  tutti sotto `DiagramNodeContainer.<init>` dentro `UmlGraphZoomableViewport.paint`. (3) Nella seconda sessione
+  (00:33) l'hover: `getNodeTooltip` → `fqnOf` → indice **senza read action** → «Read access is allowed from inside
+  read-action only» e due «Unhandled exception in ExecutionInitiator(USER)» lanciate dal `mouseMoved`/`mousePressed`
+  di yFiles.
+
+### La causa, letta nel bytecode
+
+`uml-support.jar` è identico in 262 e 263: non è cambiata l'API Diagrams, è cambiata la piattaforma. La 2026.3 avvolge
+il paint in `withLocksSoftlyProhibited`: `NestedLocksThreadingSupport.handleLockAccess` costruisce l'eccezione, la
+passa al logger della prohibition e **ritorna**, così la read action gira senza lock; dentro, ogni
+`PsiFileImpl.assertReadAccessAllowed` diventa `trySoftAssertReadAccessWhenLocksAreForbidden` → `LOG.error`. Il
+Diagrams plugin costruisce i componenti dei nodi dentro il paint (`DefaultUmlRenderer.tuneNode →
+DiagramExtras.createNodeComponent → DiagramNodeContainer.<init>`), e da lì chiama il provider: `getIcon`,
+`getPresentableTitle`, `getNodeItems(element, builder)`, `isInCategory`, il livello di visibilità,
+`getItemIcon/Name(…, builder)`. In 2026.2 le stesse chiamate prendevano il lock e tacevano. L'hover è un caso diverso:
+`EditModePeerImpl.getNodeTip` chiama `getNodeTooltip` nel `mouseMoved` senza read action né divieto, quindi
+`ensureUpToDate → getUncommittedDocuments → assertReadAccess` lancia davvero.
+
+Come fa JetBrains (`intellij.diagram.java.jar`): `JavaUmlNode` tiene l'icona in un `NullableLazyValue`;
+`JavaUmlDataModel` precalcola in `refreshDataModel` una `JavaUmlNodeItems` per nodo (nome, tipo e icona di ogni
+membro, `forcePresentationEvaluation`), e `JavaUmlElementManager.getNodeItems/getItemIcon/getItemName(element,
+builder)` leggono `builder.getDataModel()`; `JavaUmlCategoryManager.isInCategory` è solo `instanceof`.
+`DiagramNodeBase.precachePresentation()` scalda icona, FQN, titolo e visibilità, ma il primo paint non la aspetta.
+
+### Forma
+
+`PascalDiagramPresentation` (layer E): un `Node` per classe (fqn, nome, icona, visibilità, membri) e un `Item` per
+membro (label, icona, categoria, visibilità), in due `IdentityHashMap` sulla PSI; `record(declaration, fqn)` calcola
+con le funzioni esistenti (`PascalStructureIcons`, `PascalStructureText`, `PascalVisibility`,
+`PascalDiagramElementManager.liveNodeItems`) sotto la read action che il modello ha in `rebuild()`;
+`nodeOf`/`itemOf` sono lookup. `PascalDiagramNode` nasce con il suo `Node` e risponde da lì (`getIcon`,
+`getTooltip`, `getQualifiedName`): `getIdentifyingElement()` nel paint sarebbe già una read action.
+`PascalDiagramDataModel.rebuild()` svuota e riempie la cache; `isCollapsed`/`setCollapsed`/`getNodeName` leggono il
+fqn dalla cache; il modello consegna la cache al suo `PascalDiagramVisibilityManager` (creato per modello dal
+provider). `PascalDiagramElementManager` sovrascrive le forme con `DiagramBuilder` — `getNodeItems`,
+`getElementTitle`, `getItemIcon`, `getItemName` — leggendo `builder.dataModel`; le forme senza builder restano il
+calcolo live, da cui la cache è riempita e che i test controllano. Un miss è risposto live solo dove
+`isReadAccessAllowed` (`whenReadable`), altrimenti null, come `JavaUmlDataModel.getItemIcon`. `getNodeTooltip`
+prende la sua read action (`ReadAction.computeBlocking`, pulita in 262 e 263; `ReadAction.compute` è deprecata).
+La matrice del verifier diventa `platformVerifyVersions=2026.2.4,2026.3` (deciso dall'owner).
+
+### Test
+
+`PascalDiagramPaintPathTest` (8): il percorso del paint eseguito su un pooled thread **senza** read action, dove ogni
+lettura PSI è un `LOG.error` e quindi un fallimento — `ApplicationEx.withLocksProhibited` è `@Internal` e non si usa
+nemmeno nei test. Rossi prima della fix con il messaggio esatto della produzione («Read access is allowed from
+inside read-action only»): icona/tooltip/FQN/nome del nodo, `isCollapsed`+`isInCategory`, livelli di visibilità,
+tooltip; verde già prima l'icona dell'interfaccia (AST caricato nel test: il rosso delle icone dipende dallo stato
+dell'albero, quello dei nomi no perché `getName()` passa dal green stub che asserisce sempre). Parità cache/live su
+ogni membro; cache rifatta dopo `refreshDataModel`; una dichiarazione mai registrata non è letta fuori lock.
+Mutation check: `fqnOf` riportato al calcolo live → `testCollapseStateIsReadOffTheLock` rosso (il primo giro aveva
+detto verde leggendo un XML stantio di un build fallito in compilazione: i file dei risultati si cancellano prima).
+I 42 test preesistenti del diagramma restano verdi (manager costruiti a mano con read access → fallback live). Il
+`NoSuchMethodError` sul costruttore del nodo dopo il cambio di firma era la compilazione incrementale (§28.14).
+
+Residuo per l'IDE (l'owner, 2026.3): classi e membri disegnati, nessun «Plugin to blame» nuovo nel log, hover su
+nodo e membro, collapse/expand, menu Generate, riapertura di un `.uml`. Il log registra le letture fuori lock, non il
+motivo per cui il canvas era vuoto: se resta vuoto con la 1.44.1, il paint ora tace e la causa residua è leggibile.
+
+### Gate
+
+Il primo giro del verifier sulla 263 ha detto «Compatible. 2 usages of deprecated API»: `DynamicBundle(String)`
+(costruttore di `PascalBundle`) e `FileEditorManager.openFile(VirtualFile, boolean)` (`PascalGeneratedFileOpener`),
+entrambi puliti nella 262 e deprecati nella 263 — la riga è un fallimento (Recipe 6). Sostituiti, in un commit a
+parte, con `DynamicBundle(Class, String)` e `OpenFileDescriptor(project, file).navigate(true)`: le sole alternative
+presenti nella 262 e non deprecate nella 263 (il rimpiazzo nativo di `openFile` è una `suspend fun` con
+`FileEditorOpenRequest` che la 262 non ha; `openTextEditor` è deprecato anch'esso nella 263). Letto con `javap -v`
+sulle due build, annotazioni del membro e blocco di classe dopo il corpo.
+
+1232 test, 0 failures (RTL reale 7/7; `fpcIntegrationTest` 13/13 con fpc e gdb veri, `--rerun`); `verifyPlugin`
+`Compatible` su `262.8665.337`, `262.11879.100` e `263.7307.200`, nessuna riga "usages of"; `buildPlugin`. Corpus
+non eseguito: grammatica invariata. Prova nell'IDE 2026.3 fatta dall'owner il 2026-11-07 con lo ZIP installato:
+«funziona perfettamente» — classi e membri disegnati, nessun nuovo «Plugin to blame». Il canvas vuoto era quindi
+figlio delle stesse letture fuori lock: chiuso con la 1.44.1.

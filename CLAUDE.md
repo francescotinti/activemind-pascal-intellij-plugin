@@ -2,9 +2,9 @@
 
 ## Active Mind Object Pascal — plugin linguistico nativo per IntelliJ IDEA
 
-**Stato:** 1.44.0 · milestone 0–10 consegnate · debugger Linux/GDB (milestone 12 in corso: breakpoint, step, stack, locali e globali, valori strutturati modificabili, Evaluate via PSI, condizioni, breakpoint log e temporanei, Run to Cursor, stop sulle eccezioni, campo delle espressioni con completamento, contenitori della RTL come contenuto) · 1224 test verdi (13 opt-in saltati) · `fpcIntegrationTest` 13/13  
+**Stato:** 1.44.1 · milestone 0–10 consegnate · debugger Linux/GDB (milestone 12 in corso: breakpoint, step, stack, locali e globali, valori strutturati modificabili, Evaluate via PSI, condizioni, breakpoint log e temporanei, Run to Cursor, stop sulle eccezioni, campo delle espressioni con completamento, contenitori della RTL come contenuto) · diagramma senza lock nel paint (2026.3) · 1232 test verdi (13 opt-in saltati) · `fpcIntegrationTest` 13/13  
 **Target di compilazione:** IntelliJ IDEA 2026.2.0.1, build `262.8665.337`, `since-build 262`  
-**Verificato su:** `262.8665.337` **e** `262.11879.100` (2026.2.4, la build in uso) — entrambe
+**Verificato su:** `262.8665.337`, `262.11879.100` (2026.2.4) **e** `263.7307.200` (2026.3, la build in uso) — tutte
 `Compatible`  
 **Plugin ID:** `com.activemind.pascal` — **permanente dopo la pubblicazione**  
 **Package radice:** `com.activemind.intellij.pascal` · **Vendor:** Active Mind  
@@ -288,6 +288,16 @@ vincola il codice.
     (`resolve/PascalFragmentHosts`), altrimenti il campo Evaluate non lo vede (1.43.0). Nel frammento si saltano
     i contributor il cui insert handler scrive nel file (`uses`).
 
+18. **Il Diagrams plugin costruisce i componenti dei nodi dentro `paint()`, e dalla 2026.3 lì il R/W lock è
+    vietato.** `DiagramNodeContainer` nasce in `DefaultUmlRenderer.tuneNode` durante il paint e da lì chiama
+    `getIcon`, `getQualifiedName`, `getPresentableTitle`, `isInCategory`, `getVisibilityLevel`, `getNodeItems`,
+    `getItemIcon/Name` del provider; una `ReadAction` presa lì viene *riportata* e gira senza lock
+    (`withLocksSoftlyProhibited`), e ogni lettura di PSI, stub o indice dentro è un `SEVERE` «Plugin to blame».
+    Ogni risposta che il paint chiede si calcola in `rebuild()` del data model e si legge da
+    `PascalDiagramPresentation` (è lo schema di `JavaUmlDataModel`); un `PsiDiagramNode.getIdentifyingElement()`
+    nel paint è già una read action. L'hover (`getNodeTooltip`, `mouseMoved`) non è paint ma non ha read action:
+    la prende da sé, oppure lancia fuori dal mouse handler (1.44.1).
+
 **Vincolo d'ambiente:** una sessione remota non raggiunge `*.jetbrains.com`, quindi i task che
 scaricano la piattaforma girano solo in locale. Conseguenza imparata: i difetti che solo il Plugin
 Verifier può scoprire vanno cercati con una run locale prima di ogni release.
@@ -301,7 +311,7 @@ Verifier può scoprire vanno cercati con una run locale prima di ogni release.
 | Componente | Versione | Nota |
 |---|---:|---|
 | IntelliJ IDEA (compilazione) | `2026.2.0.1` | build `262.8665.337` |
-| IntelliJ IDEA (verifier) | `2026.2.0.1` **e** `2026.2.4` | `platformVerifyVersion`; vedi §2.2 |
+| IntelliJ IDEA (verifier) | `2026.2.0.1`, `2026.2.4` **e** `2026.3` | `platformVerifyVersions`; vedi §2.2 |
 | `since-build` | `262` | `until-build` non specificato — vedi §2.2 |
 | Java toolchain | `25` | richiesta da IntelliJ Platform 2026.2+ |
 | Gradle Wrapper | `9.5.0` | vedi §2.2 |
@@ -319,11 +329,13 @@ Verifier può scoprire vanno cercati con una run locale prima di ogni release.
   supporta e la suite non è verde.
 - Ogni aggiornamento di toolchain in una **PR dedicata**, e prima: leggere le API changes JetBrains,
   eseguire tutti i test, eseguire il Plugin Verifier, fare uno smoke test in sandbox pulita.
-- **Si compila contro la build più vecchia supportata e si verifica contro entrambi gli estremi.**
-  `until-build` non è specificato, quindi il plugin dichiara compatibilità con ogni IDE del branch:
+- **Si compila contro la build più vecchia supportata e si verifica contro ogni IDE su cui il plugin gira.**
+  `until-build` non è specificato, quindi il plugin dichiara compatibilità con ogni IDE successivo:
   una matrice del verifier con una sola build renderebbe quella dichiarazione non verificata.
-  `platformVerifyVersion` tiene il secondo estremo allineato alla patch 2026.2 realmente in uso.
-  Aggiornando l'IDE di sviluppo, aggiornare quella proprietà e rieseguire `verifyPlugin`.
+  `platformVerifyVersions` (lista, virgole) tiene gli altri estremi allineati alle build realmente in uso:
+  l'ultima patch 2026.2 e la 2026.3 dal 2026-11-06. Aggiornando l'IDE di sviluppo, aggiungere la versione e
+  rieseguire `verifyPlugin`. Il verifier **non** vede i vincoli di threading a run time (il divieto di lock
+  nel paint della 2026.3 lo ha mostrato solo l'IDE installato, 1.44.1): una build nuova si prova anche a mano.
 - Non spostare `platformVersion` su una patch più recente solo perché l'IDE locale è stato
   aggiornato: compilare contro un SDK più nuovo può introdurre riferimenti assenti nelle patch
   precedenti dello stesso branch, che `since-build 262` continua a promettere.

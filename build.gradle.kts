@@ -24,7 +24,7 @@ group = providers.gradleProperty("pluginGroup").get()
 version = providers.gradleProperty("pluginVersion").get()
 
 val platformVersion = providers.gradleProperty("platformVersion")
-val platformVerifyVersion = providers.gradleProperty("platformVerifyVersion")
+val platformVerifyVersions = providers.gradleProperty("platformVerifyVersions").map { it.split(',').map(String::trim).filter(String::isNotEmpty) }
 val pluginId = providers.gradleProperty("pluginId")
 val pluginName = providers.gradleProperty("pluginName")
 val pluginVendor = providers.gradleProperty("pluginVendor")
@@ -98,11 +98,12 @@ intellijPlatform {
     }
 
     pluginVerification {
-        // Both ends of the supported range, not just the compile target: `until-build` is
-        // unspecified, so a single-build matrix would let the plugin promise what nothing checks.
+        // Every IDE the plugin runs on, not just the compile target: `until-build` is unspecified, so
+        // a single-build matrix would let the plugin promise what nothing checks. The 2026.3 entry is
+        // what found the paint-time lock prohibition only an installed IDE had shown before (1.44.1).
         ides {
             create(IntelliJPlatformType.IntellijIdea, platformVersion)
-            create(IntelliJPlatformType.IntellijIdea, platformVerifyVersion)
+            platformVerifyVersions.get().forEach { create(IntelliJPlatformType.IntellijIdea, it) }
         }
     }
 }

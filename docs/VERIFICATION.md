@@ -345,3 +345,67 @@ previsto, non un aggiramento. Riguarda ogni metodo tipato su `T`, non solo `getN
 deadlock` (`StubIndexEx.processElements:158`): the key enumerator is still iterating under its own read
 lock. Keys must be materialised with `getAllKeys` first. The streaming form is correct only where the
 platform drives both phases itself, as it does for `ChooseByNameContributorEx`.
+
+### 8.4 Il paint della 2026.3 e il Diagrams plugin — VERIFIED (2026-11-07, per 1.44.1)
+
+Letto con `javap -c -p` sui jar dell'IDE installato (`IU-263.7307.200`, `lib/intellij.platform.locking.impl.jar`,
+`plugins/uml/lib/uml-support.jar`, `plugins/uml/lib/modules/intellij.diagram.java.jar`) e confrontato con
+`idea-2026.2.0.1`.
+
+- **`uml-support.jar` è identico in 262 e 263** (stesse classi, stesse dimensioni): è cambiata la piattaforma.
+- **`NestedLocksThreadingSupport.handleLockAccess`**: legge la `LockingProhibition` thread-local; se ha un
+  `logger` costruisce `LockAccessDisallowed("Attempt to take read lock was reported …")`, lo passa al logger e
+  **ritorna** (la read action gira senza lock); senza logger il messaggio dice `prevented` e l'eccezione è
+  lanciata. Il paint usa la forma soffice (`withLocksSoftlyProhibited`); il logger è quello di
+  `EditorTabbedContainer`, da cui il `SEVERE` con quel nome. Dentro, `PsiFileImpl.assertReadAccessAllowed` →
+  `ThreadingAssertions.softAssertReadAccess` → `trySoftAssertReadAccessWhenLocksAreForbidden` → `LOG.error`
+  «This thread requested read access, but it does not have permission to use locks»; anche
+  `assertReadAccess` (duro) degrada a soffice quando il lock è vietato.
+- **Chi chiama il provider nel paint**: `DefaultUmlRenderer.tuneNode` → `DiagramExtras.createNodeComponent` →
+  `DiagramNodeContainer.<init>` → `DiagramNodeHeaderComponent.createLabel` →
+  `DiagramNodeDeferredIconsEvaluator.registerEvaluationOrGetReadyIcon(Iconable, …)` → `node.getIcon(0)` →
+  `getIcon()`; `DiagramNodeBodyComponent.getNodeItems` → `ReadAction.computeBlocking` →
+  `DiagramElementManager.getNodeItemsAccordingToCurrentContentSettings(node, builder)` →
+  `node.getIdentifyingElement()`, `elementManager.getNodeItems(element, builder)`, per ogni elemento
+  `contentManager.isInCategory(element, item, category, builder)` e il livello di visibilità;
+  `DiagramNodeBodyComponent.getListCellRendererComponent` → `DiagramNodeItemComponent.setUp` →
+  `elementManager.getItemIcon(element, item, builder)`. `DiagramNodeBase.computePresentableTitle` →
+  `elementManager.getPresentableElementTitle(element, builder)` → `getElementTitle(element, builder)` →
+  `getElementTitle(element)`. `registerEvaluationOrGetReadyIcon` valuta subito un'icona non differita
+  (`DiagramIconUtil.isDeferred`), quindi un'icona già calcolata non costa nulla.
+- **`PsiDiagramNode.getElement()`** è `ReadAction.computeBlocking(() -> myPointer.getElement())` con
+  `lastGoodPsiElement` di riserva: `getIdentifyingElement()` nel paint è di per sé una read action.
+- **`DiagramNodeBase.precachePresentation()`** (chiamato da `DiagramDataModel.updateNodePresentations`) scalda
+  `getFQN`, `getVisibilityLevel`, `getIcon` (anche in user data) e `getPresentableTitle`; `getQualifiedName`,
+  `getPresentableTitle` e `getVisibilityLevel` sono `nullableLazyValue` in user data. Non basta: il primo paint
+  non aspetta la precache.
+- **Il modello JetBrains**: `JavaUmlNode` tiene l'icona in `NullableLazyValue<Icon>`; `JavaUmlDataModel` ha
+  `Map<SmartPsiElementPointer, JavaUmlNodeItems> myNodesItems` riempita in `refreshDataModel`
+  (`updateNodesItems`, `updateNodesItemsPresentation` → `forcePresentationEvaluation()`), e
+  `JavaUmlElementManager.getNodeItems/getItemIcon/getItemName(element, builder)` leggono
+  `builder.getDataModel()` (`getItemsOf`, `getItemIcon`: null se il nodo non è in cache);
+  `JavaUmlCategoryManager.isInCategory` è una catena di `instanceof`. `PascalDiagramPresentation` è la stessa
+  forma con l'identità PSI come chiave.
+- **API usate, pulite in 262 e 263** (annotazioni del membro e attributo `Deprecated`):
+  `DiagramElementManager.getNodeItems(T, DiagramBuilder)`, `getElementTitle(T, DiagramBuilder)`,
+  `getPresentableElementTitle(T, DiagramBuilder)`, `getItemIcon(T, Object, DiagramBuilder)`,
+  `getItemName(T, Object, DiagramBuilder)`, `DiagramDataModel.getVisibilityManager()`,
+  `getNodeContentManager()`, `DiagramNode.precachePresentation()`, `ReadAction.computeBlocking`,
+  `Application.isReadAccessAllowed`. **Deprecate**: `ReadAction.compute`, `DiagramElementManager.getItemName(Object,
+  DiagramBuilder)` (2 arg), `getItemType(Object)`, `getItemIcon/getItemName(Object, DiagramState)`.
+  **`@ApiStatus.Internal`**: `ApplicationEx.withLocksProhibited`, `Application.getLockProhibitedAdvice`,
+  `ThreadingSupport` — quindi un test non può vietare il lock: `PascalDiagramPaintPathTest` esegue il percorso
+  del paint su un pooled thread **senza** read action, dove ogni lettura PSI è un `LOG.error` e quindi un
+  fallimento.
+- **L'hover non è paint**: `DiagramPresentationModelImpl.getNodeTooltip` → `elementManager.getNodeTooltip(element)`
+  è chiamato da `EditModePeerImpl.getNodeTip` dentro `mouseMoved` senza read action; una lettura dell'indice lì
+  (`StubIndex.getElements` → `ensureUpToDate` → `PsiDocumentManagerBase.getUncommittedDocuments` →
+  `assertReadAccess`) **lancia** («Unhandled exception in ExecutionInitiator(USER)»).
+- **Deprecate nella 263, pulite nella 262** (trovate dal verifier al primo giro su `263.7307.200`):
+  `DynamicBundle(String)` → `DynamicBundle(Class<?>, String)`; `FileEditorManager.openFile(VirtualFile, boolean)`,
+  `openFile(VirtualFile)`, `openFile(VirtualFile, boolean, boolean)` e `openTextEditor(OpenFileDescriptor, boolean)` →
+  `OpenFileDescriptor(Project, VirtualFile).navigate(boolean)` (il rimpiazzo nativo, `suspend openFile(VirtualFile,
+  FileEditorOpenRequest)`, esiste solo nella 263). `OpenFileDescriptor` e `DynamicBundle` non hanno annotazioni di
+  classe in nessuna delle due build: le `ApiStatus$…` nel loro constant pool sono voci `InnerClasses`, non
+  annotazioni (lo stesso falso positivo di §8).
+

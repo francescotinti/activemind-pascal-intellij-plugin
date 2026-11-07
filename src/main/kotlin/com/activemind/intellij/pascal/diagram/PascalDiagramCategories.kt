@@ -89,6 +89,8 @@ internal class PascalDiagramNodeContentManager : AbstractDiagramNodeContentManag
         // from `builder.dataModel` and passes that same builder in, so asking the builder is asking the
         // diagram being drawn — rather than trusting that this instance had `setDataModel` called on it,
         // which depends on how the provider hands content managers out.
+        // Both checks are lookups: `isCollapsed` reads the model's presentation cache and `categoryOf` is an
+        // `is` chain. This runs inside `paint()` for every row, where 2026.3 forbids the lock.
         val model = (builder?.dataModel ?: dataModel) as? PascalDiagramDataModel
         if (model != null && model.isCollapsed(nodeElement as? PsiElement)) return false
         return PascalDiagramCategories.categoryOf(item) == category
@@ -119,29 +121,45 @@ internal class PascalDiagramNodeContentManager : AbstractDiagramNodeContentManag
  */
 internal class PascalDiagramVisibilityManager : AbstractUmlVisibilityManager() {
 
+    /**
+     * The model's cache, handed over by [PascalDiagramDataModel] when it is built.
+     *
+     * The platform asks this manager for a member's level while it paints a node, where the PSI may not be
+     * read (2026.3). With a cache the answer is a map lookup; without one — a manager built by hand, as the
+     * tests do — the level is computed live, and only where a read is allowed.
+     */
+    var presentation: PascalDiagramPresentation? = null
+
     override fun getVisibilityLevels(): Array<VisibilityLevel> = LEVELS
 
     override fun getVisibilityLevel(item: Any?): VisibilityLevel? {
-        val member = item as? PsiElement ?: return null
-        return when (PascalVisibility.of(member)) {
-            PascalVisibility.STRICT_PRIVATE, PascalVisibility.PRIVATE -> PRIVATE
-            PascalVisibility.STRICT_PROTECTED, PascalVisibility.PROTECTED -> PROTECTED
-            PascalVisibility.PUBLIC, PascalVisibility.PUBLISHED, PascalVisibility.AUTOMATED -> PUBLIC
+        presentation?.let { cache ->
+            cache.itemOf(item)?.let { return it.visibility }
+            cache.nodeOf(item)?.let { return it.visibility }
         }
+        val member = item as? PsiElement ?: return null
+        return PascalDiagramPresentation.whenReadable { levelOf(PascalVisibility.of(member)) }
     }
 
     override fun getComparator(): Comparator<VisibilityLevel> = COMPARATOR
 
-    private companion object {
-        val PRIVATE = VisibilityLevel("private") { PascalBundle.message("diagram.visibility.private") }
-        val PROTECTED = VisibilityLevel("protected") { PascalBundle.message("diagram.visibility.protected") }
-        val PUBLIC = VisibilityLevel("public") { PascalBundle.message("diagram.visibility.public") }
+    companion object {
+        private val PRIVATE = VisibilityLevel("private") { PascalBundle.message("diagram.visibility.private") }
+        private val PROTECTED = VisibilityLevel("protected") { PascalBundle.message("diagram.visibility.protected") }
+        private val PUBLIC = VisibilityLevel("public") { PascalBundle.message("diagram.visibility.public") }
 
         /** Least visible first, which is the order the levels widen in. */
-        val LEVELS = arrayOf(PRIVATE, PROTECTED, PUBLIC)
+        private val LEVELS = arrayOf(PRIVATE, PROTECTED, PUBLIC)
 
-        val COMPARATOR: Comparator<VisibilityLevel> = Comparator { a, b ->
+        private val COMPARATOR: Comparator<VisibilityLevel> = Comparator { a, b ->
             LEVELS.indexOfFirst { it.name == a?.name } - LEVELS.indexOfFirst { it.name == b?.name }
+        }
+
+        /** The three diagram levels the seven Pascal visibilities collapse into — see the class comment. */
+        fun levelOf(visibility: PascalVisibility): VisibilityLevel = when (visibility) {
+            PascalVisibility.STRICT_PRIVATE, PascalVisibility.PRIVATE -> PRIVATE
+            PascalVisibility.STRICT_PROTECTED, PascalVisibility.PROTECTED -> PROTECTED
+            PascalVisibility.PUBLIC, PascalVisibility.PUBLISHED, PascalVisibility.AUTOMATED -> PUBLIC
         }
     }
 }

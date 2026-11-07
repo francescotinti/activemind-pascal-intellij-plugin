@@ -7,7 +7,8 @@ compilation; the plugin provides the interactive IDE experience around it.
 - **Target IDE:** IntelliJ IDEA 2026.2.0.1 (build 262.8665.337), `since-build` 262
 - **Pascal toolchain:** Free Pascal 3.2.3 (minimum supported: 3.2.2); GDB (18.1 in development) for debugging, Linux x86_64
 - **License:** Artistic License 2.0 (see `LICENSE`)
-- **Status:** 1.43.0, distributed as a ZIP for installation from disk (not yet on the Marketplace).
+- **Status:** 1.44.1, distributed as a ZIP for installation from disk (not yet on the Marketplace). Verified on
+  IntelliJ IDEA 2026.2 and 2026.3.
   See `CHANGELOG.md` for what it does and what it does not.
 
 ## What it does
@@ -139,7 +140,8 @@ The plugin is distributed as a ZIP, built from source or downloaded from a CI ru
 Then in IntelliJ IDEA 2026.2.0.1 or newer:
 
 **Settings → Plugins → ⚙ → Install Plugin from Disk…** → select the **ZIP** (do not extract it) →
-confirm → restart the IDE.
+confirm → restart the IDE. IntelliJ IDEA 2026.3 then asks where the plugin was installed from, so it can look
+for updates: answer *installed from disk* (there is no update source yet).
 
 After restarting, open a `.pas` file to confirm the language is recognised, then set the compiler path
 in **Settings → Tools → Free Pascal** and press *Test toolchain*; it should report the detected

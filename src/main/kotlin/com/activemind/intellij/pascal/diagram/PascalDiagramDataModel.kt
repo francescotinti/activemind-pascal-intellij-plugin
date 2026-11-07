@@ -39,6 +39,14 @@ internal class PascalDiagramDataModel(
     private val edges = mutableListOf<PascalDiagramEdge>()
 
     /**
+     * What the canvas reads while it paints, filled by [rebuild] under the read action the platform holds
+     * then, and never computed at paint time — see [PascalDiagramPresentation] for why that matters on
+     * 2026.3. The element manager reaches it through `builder.dataModel`, the visibility manager is handed
+     * it below, the content manager asks [isCollapsed].
+     */
+    val presentation = PascalDiagramPresentation()
+
+    /**
      * Classes whose members are hidden, by fully qualified name.
      *
      * Keyed by name and not by node so the choice survives [rebuild], which throws every node away and
@@ -56,19 +64,35 @@ internal class PascalDiagramDataModel(
     private var collapseByDefault = false
 
     init {
+        // The visibility manager is created per model by the platform (`provider.createVisibilityManager()`)
+        // and asked for a member's level inside the paint; the same hand-over the platform does for the
+        // content manager with `setDataModel`.
+        (visibilityManager as? PascalDiagramVisibilityManager)?.presentation = presentation
         rebuild()
     }
 
     /** Whether [element]'s members are currently hidden. */
     fun isCollapsed(element: PsiElement?): Boolean {
-        val declaration = element as? PascalTypeDecl ?: return false
-        return graph().fqnOf(declaration) in collapsed
+        val fqn = fqnOf(element) ?: return false
+        return fqn in collapsed
     }
 
     fun setCollapsed(element: PsiElement?, value: Boolean) {
-        val declaration = element as? PascalTypeDecl ?: return
-        val fqn = graph().fqnOf(declaration)
+        val fqn = fqnOf(element) ?: return
         if (value) collapsed += fqn else collapsed -= fqn
+    }
+
+    /**
+     * The qualified name the canvas is asking about, **from the cache**.
+     *
+     * `isInCategory` reaches here from inside `paint()` for every row of every node; computing the name
+     * there reads a stub and an index without the lock, which is the 2026.3 error storm. A declaration the
+     * model never recorded is answered live only where a read is allowed.
+     */
+    private fun fqnOf(element: PsiElement?): String? {
+        val declaration = element as? PascalTypeDecl ?: return null
+        presentation.nodeOf(declaration)?.let { return it.fqn }
+        return PascalDiagramPresentation.whenReadable { graph().fqnOf(declaration) }
     }
 
     fun collapseAll() {
@@ -90,7 +114,8 @@ internal class PascalDiagramDataModel(
     override fun getEdges(): Collection<DiagramEdge<PsiElement>> = edges
 
     override fun getNodeName(node: DiagramNode<PsiElement>): String =
-        (node.identifyingElement as? PascalNamedElement)?.name.orEmpty()
+        (node as? PascalDiagramNode)?.name
+            ?: PascalDiagramPresentation.whenReadable { (node.identifyingElement as? PascalNamedElement)?.name }.orEmpty()
 
     /**
      * Only a class-like type declaration becomes a node, whatever is dropped on the canvas.
@@ -126,6 +151,7 @@ internal class PascalDiagramDataModel(
     private fun rebuild() {
         nodes.clear()
         edges.clear()
+        presentation.clear()
         if (DumbService.isDumb(project)) return
 
         val graph = graph()
@@ -150,7 +176,7 @@ internal class PascalDiagramDataModel(
     private fun nodeFor(declaration: PascalTypeDecl): PascalDiagramNode {
         val fqn = graph().fqnOf(declaration)
         if (collapseByDefault) collapsed += fqn
-        return nodes.getOrPut(fqn) { PascalDiagramNode(declaration, provider) }
+        return nodes.getOrPut(fqn) { PascalDiagramNode(declaration, provider, presentation.record(declaration, fqn)) }
     }
 
     private fun graph(): PascalClassGraph = PascalClassGraph.getInstance(project)

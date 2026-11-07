@@ -409,3 +409,22 @@ non è leggibile (lista non ancora creata: `nil` è mostrato come tale). Una dat
 che non si chiama `TDateTime`/`TDate`/`TTime` nel DWARF (un alias dell'utente, un `Double`): è il nome del tipo a
 decidere, letto da `-var-create`. Un elemento di una object list che si mostra come puntatore ha una VMT
 illeggibile (oggetto liberato) o un nome di classe non identificatore.
+
+## 28.28 Diagramma: «Plugin to blame … The Read/Write lock is disallowed during paint», hover che lancia, canvas vuoto (2026.3)
+
+Dalla 2026.3 il R/W lock è vietato dentro `paint()` e il Diagrams plugin costruisce i nodi proprio lì (CLAUDE.md
+0-bis 18). Il sintomo nel log è una raffica di `SEVERE` «This thread requested read access, but it does not have
+permission to use locks» con frame del plugin in `getIcon`, `isInCategory`, `getItemIcon`, `getName`, e due
+«Unhandled exception in ExecutionInitiator(USER)» da `getNodeTooltip` nel `mouseMoved`. Dalla 1.44.1 tutto ciò che
+il paint legge viene da `PascalDiagramPresentation`, riempita in `rebuild()`, e il tooltip prende la sua read
+action. Se ricompare: cercare nel trace il metodo nostro più in alto — è un hook del paint che calcola invece di
+leggere la cache — e il test da estendere è `PascalDiagramPaintPathTest` (pooled thread senza read action). Un
+«Attempt to take read lock was reported» loggato da `EditorTabbedContainer` con un nostro frame sotto dice che
+qualcuno ha chiamato `getIdentifyingElement()` (è una `ReadAction`) nel paint.
+
+Non c'entra con il plugin, ma arriva nello stesso momento: all'avvio della 2026.3 l'IDE chiede «Cannot upload
+plugin. Unable to identify where Active Mind Object Pascal was installed from. Choose where it came from to
+receive updates» (log: `PluginUpdateSourceInitializer … not found in custom repositories and is not in the safe
+list`). È la richiesta di una sorgente di aggiornamento per un plugin fuori Marketplace: rispondere *installed
+from disk*. La soluzione definitiva è in ROADMAP (custom plugin repository o Marketplace).
+

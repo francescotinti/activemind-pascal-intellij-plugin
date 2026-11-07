@@ -33,7 +33,8 @@ inoltre `runIde` (con la checklist del debugger, C.7) e installazione from disk.
 
 ## 24.2 Plugin Verifier
 
-Target di build `2026.2.0.1`; Plugin Verifier su `2026.2.0.1` e `2026.2.4` (`platformVerifyVersion`, CLAUDE.md §2.2).
+Target di build `2026.2.0.1`; Plugin Verifier su `2026.2.0.1`, `2026.2.4` e `2026.3` (`platformVerifyVersions`, lista a
+virgole, CLAUDE.md §2.2). La prima esecuzione scarica ogni IDE della matrice: serve rete verso `*.jetbrains.com`.
 
 Quando si decide di supportare una versione successiva:
 

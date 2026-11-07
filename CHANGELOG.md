@@ -7,6 +7,24 @@ All notable, user-visible changes to the Object Pascal plugin. Format based on
 Engineering detail — decisions, verified facts and things deliberately left out — lives in
 `docs/HISTORY.md`. This file records only what a user of the plugin would notice.
 
+## [1.44.1] — 2026-11-07
+
+### Fixed
+- **The class diagram on IntelliJ IDEA 2026.3.** Opening a diagram filled the log with «Plugin to blame: Active
+  Mind Object Pascal» threading errors, hovering a node threw out of the mouse handler, and the canvas could
+  come up empty. 2026.3 forbids the read/write lock while a component paints, and the Diagrams plugin builds its
+  nodes inside the paint: the node's icon and title, every member's label, icon, category and visibility are now
+  computed when the diagram model is built and only read while drawing; the tooltip takes its own read action.
+  Nothing changes on 2026.2.
+
+### Changed
+- The Plugin Verifier matrix now includes 2026.3 (`platformVerifyVersions`), next to 2026.2.0.1 and 2026.2.4.
+
+### Known limits
+- On 2026.3 the IDE asks, for every plugin installed from disk, «Unable to identify where … was installed from.
+  Choose where it came from to receive updates». That is the IDE's update-source check, not a plugin fault:
+  answer *installed from disk*. A custom plugin repository that removes the question is on the roadmap.
+
 ## [1.44.0] — 2026-11-03
 
 ### Added

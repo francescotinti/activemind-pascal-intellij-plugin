@@ -1,13 +1,13 @@
 # Roadmap
 
-What a 2.0 would need, why, and what it would cost. Written 2026-07-28; last revised 2026-11-03, with
-1.44.0 shipped.
+What a 2.0 would need, why, and what it would cost. Written 2026-07-28; last revised 2026-11-07, with
+1.44.1 shipped.
 
 `CHANGELOG.md` records what a user would notice in each release; `docs/HISTORY.md` records how the current
 state was reached and what remains unproven. This file is the only forward-looking document, and it is
 opinionated on purpose: a list of everything possible would help nobody choose.
 
-## Where 1.44.0 stands
+## Where 1.44.1 stands
 
 - **The debugger exists** (1.37.0, ADR-0003): Linux x86_64 with GDB/MI — breakpoints, continue/pause/stop,
   step over/into/out (into stays in the project's code), call stack, locals and arguments with strings as
@@ -22,9 +22,14 @@ opinionated on purpose: a list of everything possible would help nobody choose.
   an exception is raised, with its class and message; since 1.43.0 Evaluate, watches and conditions are code
   fragments completed and resolved in the frame's scope; since 1.44.0 the RTL's lists show their items and dates
   and currencies read as such. What it does not do yet is listed under "The debugger" below.
-- 1224 tests green (13 opt-in platform tests skipped without their environment), `fpcIntegrationTest` 13/13
-  against real fpc and gdb (7 compiler, 6 debugger); Plugin Verifier reports `Compatible` against both `262.8665.337` (the compile target)
-  and `262.11879.100` (2026.2.4), with no deprecated, experimental or internal API.
+- **The class diagram works on IntelliJ IDEA 2026.3** (1.44.1): everything the canvas reads while it paints
+  comes from a presentation cache the data model fills under its own read action, because 2026.3 forbids the
+  lock inside `paint()` and the Diagrams plugin builds its nodes there. The first release run on 2026.3, confirmed
+  by the owner in the installed IDE on 2026-11-07.
+- 1232 tests green (13 opt-in platform tests skipped without their environment), `fpcIntegrationTest` 13/13
+  against real fpc and gdb (7 compiler, 6 debugger); Plugin Verifier reports `Compatible` against `262.8665.337`
+  (the compile target), `262.11879.100` (2026.2.4) and `263.7307.200` (2026.3), with no deprecated, experimental
+  or internal API.
 - Corpus: **62.4 % of Free Pascal's own 7 595 source files parse with zero error elements** (4 742 files),
   at **6.17 error elements per 1000 lines** (18 878 elements) over 3.06 M lines, zero exceptions, zero files
   abandoned. Measured at 1.36.0 (`PASCAL_CORPUS_DIR=/usr/share/fpcsrc`); 1.32.0 was 52.8 % and 9.73. What is
@@ -294,8 +299,15 @@ a line is not.
   shipped in 1.17.0, **Safe Delete** in 1.19.0 and **Move declaration** — between the two sections of a
   unit — in 1.20.0, **Change Signature** in 1.23.0, **Extract Routine** in 1.24.0 and **Move to another
   unit** in 1.25.0. §14.4 is complete.
-- **Keep `platformVerifyVersion` honest.** It names the newest 2026.2 patch in use. An IDE upgrade
-  that nobody reflects there silently narrows the matrix back to one build.
+- **Keep `platformVerifyVersions` honest.** It names every IDE build in use beside the compile target
+  (2026.2.4 and 2026.3 today). An IDE upgrade that nobody reflects there silently narrows the matrix — and
+  the verifier does not see run-time threading rules anyway: 2026.3's paint-time lock prohibition was found
+  by installing the ZIP, not by `verifyPlugin`. A new build gets a manual pass too.
+- **An update source for the plugin.** Since 2026.3 the IDE asks, for a plugin installed from disk, «Unable
+  to identify where … was installed from. Choose where it came from to receive updates». Two ways out: the
+  Marketplace, or a custom plugin repository — an `updatePlugins.xml` served from the GitHub repository
+  (Pages or Releases) that the user adds once under *Manage Plugin Repositories*. The second is a day's work
+  and does not depend on the Marketplace review; it also gives the ZIP installs an upgrade path.
 - **Cross-platform.** Toolchain detection, run configuration, path handling and the debugger (GDB/MI,
   Linux x86_64 by decision) are exercised on Linux only. §22.7 asks for Windows and macOS, which differ in separators, executable suffixes and conventions.
 - **A corpus baseline in CI**, so a grammar change cannot quietly regress the numbers. They are measured

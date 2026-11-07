@@ -231,6 +231,20 @@ model and the tree structures directly.
 identically where that plugin is absent or unlicensed. `hierarchy/` needs nothing beyond platform-lang
 and is always available, which is the reason the two are separate packages rather than one.
 
+The diagram has one more rule since 1.44.1, imposed by IntelliJ IDEA 2026.3: **the canvas reads, it never
+computes.** The Diagrams plugin builds its node components inside `paint()`, where 2026.3 forbids the
+read/write lock, and from there it asks the provider for the node's icon and title and for each member's
+label, icon, category and visibility. `PascalDiagramDataModel.rebuild()` therefore fills a
+`PascalDiagramPresentation` — one `Node` per class, one `Item` per member, keyed by PSI identity — under the
+read action the platform holds while the model is built, and every paint-time hook answers from it:
+`PascalDiagramNode` from the `Node` it was constructed with, `PascalDiagramElementManager` through
+`builder.dataModel` (the `DiagramBuilder`-taking overloads), `PascalDiagramVisibilityManager` through the
+cache the model hands it, the content manager through `isCollapsed`. The live computations stay in one
+place each (`PascalStructureIcons`, `PascalStructureText`, `PascalVisibility`, `liveNodeItems`) and are what
+the cache is filled from and what the tests check; a cache miss is answered live only where a read is
+allowed. The hover (`getNodeTooltip`) is not paint but has no read action either, so it takes its own.
+This is the shape of JetBrains' `JavaUmlDataModel`/`JavaUmlNodeItems`, read from the 2026.3 bytecode.
+
 ## Threading
 
 External processes are never *waited for* on the EDT. The toolchain probe goes through
