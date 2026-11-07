@@ -520,9 +520,10 @@ PASCAL_CORPUS_DIR=/usr/share/fpcsrc ./gradlew corpusTest   # corpus reale, dopo 
 ```
 
 Gate obbligatori prima di una release — `FPC_SOURCE_DIR=/usr/share/fpcsrc ./gradlew test` verde,
-`fpcIntegrationTest --rerun` verde con fpc e gdb veri, `verifyPlugin` `Compatible` su entrambe le build,
-`buildPlugin`, più `runIde` e installazione da ZIP. Procedura e checklist in `docs/RELEASE.md`, prerequisiti e
-installazione locale in `docs/BUILD.md`.
+`fpcIntegrationTest --rerun` verde con fpc e gdb veri, `verifyPlugin` `Compatible` su ogni build della matrice
+(§2.1) senza righe «usages of», `buildPlugin`, più `runIde` e l'installazione da ZIP **nell'IDE in uso**: il
+verifier non vede i vincoli a run time, e dopo l'installazione `grep -c "Plugin to blame" idea.log` non deve
+crescere (1.44.1). Procedura e checklist in `docs/RELEASE.md`, prerequisiti e installazione locale in `docs/BUILD.md`.
 
 Le inspection del DevKit vanno trattate come **bloccanti**: uso di API interne, registrazione errata
 di extension, classi non istanziabili, violazioni di threading, problemi di `plugin.xml`, chiavi
