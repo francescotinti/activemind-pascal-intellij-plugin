@@ -4747,3 +4747,8 @@ segnalazioni, che erano già falsi. Lasciati come `flag`: le citazioni di versio
 puntatore alla ragione), la skill utente `intellij-plugin-development` (57 k caratteri: oltre il limite per file dei
 caricamenti a richiesta su una finestra da 200K), i duplicati concordi fra il `CLAUDE.md` della grammatica e
 `stubs-and-indices.md`.
+Esecuzione dei finding (richiesta dell'owner): 1–3 applicati (commit `f5ba1a5`); 4 lasciato com'è per scelta (le citazioni
+restano); 5 eseguito fuori dal repository: la skill utente `intellij-plugin-development` è ora un indice di 15 k caratteri
+(`SKILL.md`: le due regole, setup e gate, threading, test, Gradle, più l'elenco dei riferimenti) e sei file in
+`references/` (parser e grammatica, stub e indici, funzioni dell'editor, gerarchia e diagrammi, refactoring, debugger),
+ciascuno sotto i 40 k; 6 nessuna azione (i duplicati concordano).
