@@ -3,7 +3,7 @@ package com.activemind.intellij.pascal.project
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
-import com.intellij.openapi.fileEditor.FileEditorManager
+import com.intellij.openapi.fileEditor.OpenFileDescriptor
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.startup.ProjectActivity
 import com.intellij.openapi.vfs.LocalFileSystem
@@ -64,7 +64,10 @@ class PascalGeneratedFileOpener : ProjectActivity {
         val file = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(path) ?: return
         withContext(Dispatchers.EDT) {
             if (!project.isDisposed) {
-                FileEditorManager.getInstance(project).openFile(file, true)
+                // `FileEditorManager.openFile(file, focus)` and its siblings are deprecated in 2026.3 and the
+                // replacement there is a suspend overload the 2026.2 SDK does not have. `OpenFileDescriptor`
+                // navigates through the platform's own `FileNavigator` on both.
+                OpenFileDescriptor(project, file).navigate(true)
             }
         }
     }
