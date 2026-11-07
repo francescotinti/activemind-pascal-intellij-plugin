@@ -4735,3 +4735,15 @@ Richiesta dell'owner dopo la 1.44.1: valutare lo spostamento di `ROADMAP.md` e `
 `/doctor prompt-audit` e `/context all` (strumenti di Claude Code dalla 2.1.283) non si eseguono da uno script:
 li esegue l'owner alla prossima sessione per vedere cosa viene caricato e se qualche istruzione contraddice
 un'altra. I tre commenti Kotlin che citavano `ROADMAP.md` sono stati ricompilati; nessun test tocca i documenti.
+
+### Prompt audit (stessa data)
+
+`/doctor prompt-audit` sui file di istruzioni: testo per il modello pulito (nessuna pressione in maiuscole, nessuno
+scaffold, nessun fossile); tre fatti stantii corretti. Il più pesante: `.claude.local.md` non è un nome che Claude Code
+carica (`CLAUDE.local.md` lo è, e `/context all` lo confermava elencando solo `CLAUDE.md` e `MEMORY.md`), quindi i
+percorsi di `javap`, SDK e IDE promessi dal contratto non erano mai in contesto. Rinominato, `.gitignore` e i due
+riferimenti aggiornati. Nella skill: `PascalGdbIntegrationTest` 5 → 6, e la descrizione senza i conteggi di release e
+segnalazioni, che erano già falsi. Lasciati come `flag`: le citazioni di versione accanto alle regole (sono il
+puntatore alla ragione), la skill utente `intellij-plugin-development` (57 k caratteri: oltre il limite per file dei
+caricamenti a richiesta su una finestra da 200K), i duplicati concordi fra il `CLAUDE.md` della grammatica e
+`stubs-and-indices.md`.

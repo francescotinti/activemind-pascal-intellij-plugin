@@ -50,7 +50,7 @@ di questo file è quindi volutamente lacunosa.
 3. non modificare file generati sotto `build/generated/sources/grammarkit-*` (un hook lo rifiuta);
 4. non introdurre API IntelliJ `@ApiStatus.Internal`, `@IntellijInternalApi`, `@Experimental`,
    `@ScheduledForRemoval`, `@Deprecated(forRemoval = true)`. Si verifica con `javap -v -p` **su ogni build della
-   matrice** (jar dello SDK nella cache Gradle e dell'IDE installato, percorsi in `.claude.local.md`) leggendo le
+   matrice** (jar dello SDK nella cache Gradle e dell'IDE installato, percorsi in `CLAUDE.local.md`) leggendo le
    annotazioni **del membro usato** — un `@Internal` nel constant pool può essere di `EP_NAME` — **e** l'attributo
    `Deprecated: true`, che un grep delle sole `ApiStatus` non vede (`XDebuggerManager.startSession`, 1.37.0;
    `DynamicBundle(String)` pulito nella 262 e deprecato nella 263, 1.44.1);

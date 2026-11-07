@@ -1,6 +1,6 @@
 ---
 name: activemind-pascal-workflow
-description: Use for any work in the Active Mind Object Pascal IntelliJ plugin repository — a user report, a grammar change, a resolution or completion feature, a test that will not pass, the release gate, a product decision. The project's own method, distilled from 43 minor releases (65 tags) and sixteen closed reports — how things are done here, with the commands; the rules themselves live in CLAUDE.md.
+description: Use for any work in the Active Mind Object Pascal IntelliJ plugin repository — a user report, a grammar change, a resolution or completion feature, a test that will not pass, the release gate, a product decision. The project's own method, distilled from every release and closed report since 1.0 — how things are done here, with the commands; the rules themselves live in CLAUDE.md.
 ---
 
 # Working on the Active Mind Object Pascal plugin
@@ -182,7 +182,7 @@ Order, never skipped:
   `--rerun` for a mutation check: without it Gradle reuses the result and says BUILD SUCCESSFUL in 2 s.
 - **Opt-in suites**: `FPC_EXECUTABLE=/usr/bin/fpc GDB_EXECUTABLE=/usr/bin/gdb ./gradlew fpcIntegrationTest --rerun`
   (differential, both directions against the compiler's own tables, plus the debugger against a real gdb:
-  `PascalFpcIntegrationTest` 7, `PascalGdbIntegrationTest` 5; with both variables `test` also runs
+  `PascalFpcIntegrationTest` 7, `PascalGdbIntegrationTest` 6; with both variables `test` also runs
   `PascalDebugLauncherTest`), `FPC_SOURCE_DIR=… ./gradlew test` (real RTL),
   `PASCAL_CORPUS_DIR=… ./gradlew corpusTest` (in a fresh checkout: `prepareTestSandbox` first).
 
@@ -220,7 +220,7 @@ Order, never skipped:
 
 ## Recipe 7 — Verifying a platform API
 
-`javap -v -p -cp "<platform jars>" <class>` (paths in `.claude.local.md`): read the annotations of the
+`javap -v -p -cp "<platform jars>" <class>` (paths in `CLAUDE.local.md`): read the annotations of the
 **member you use** and the class-level block after the body; a `@Internal` in the constant pool may
 belong to `EP_NAME` only. Read the member's **`Deprecated: true` attribute too** — Java's `@Deprecated`
 is an attribute, not an `ApiStatus` annotation, and a grep for `ApiStatus` alone called
