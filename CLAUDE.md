@@ -77,7 +77,9 @@ prezzo di non invalidare circa 200 commenti.
 4. non modificare manualmente file generati sotto `build/generated/sources/grammarkit-*`;
 5. non introdurre API IntelliJ marcate `@ApiStatus.Internal`, `@IntellijInternalApi`,
    `@Experimental`, `@ScheduledForRemoval` o `@Deprecated(forRemoval = true)`; si verifica con `javap -v -p`
-   (JDK del toolchain Gradle, jar della piattaforma nella cache Gradle: percorsi in `.claude.local.md`) leggendo
+   **su ogni build della matrice** (JDK del toolchain Gradle; jar dello SDK nella cache Gradle e dell'IDE installato per
+   le build che Gradle non ha, percorsi in `.claude.local.md`: `DynamicBundle(String)` era pulito nella 262 e deprecato
+   nella 263, 1.44.1) leggendo
    le `RuntimeInvisibleAnnotations` **del membro usato** — un `@Internal` nel constant pool può appartenere a un
    altro membro, tipicamente `EP_NAME` — **e l'attributo `Deprecated: true`** del membro, che una ricerca delle
    sole annotazioni `ApiStatus` non vede (`XDebuggerManager.startSession` era deprecato e il primo grep lo
@@ -469,7 +471,7 @@ cui una correzione non si riapre.
 **Non eseguire FPC per ogni inspection, hover o completamento.** FPC è l'autorità sulla
 compilazione, non un servizio interattivo.
 
-**Sei trappole del ciclo test, pagate:**
+**Otto trappole del ciclo test, pagate:**
 
 - un test JUnit 3 con corpo a espressione che **restituisce un valore** (`fun testX() = helper(...)`) non è
   un test: viene saltato in silenzio. Corpo a blocco;
@@ -486,6 +488,12 @@ compilazione, non un servizio interattivo.
   1.41.0 era verde con il difetto dentro;
 - nelle raw string Kotlin dei test `$` è un template (`$rdi`, `_vptr$TOBJECT` → `${'$'}`) e nei pattern di
   `FakeGdb` è un'ancora regex (`\$`): tre compilazioni fallite in una sessione.
+- un build che fallisce in **compilazione** lascia al suo posto l'XML del giro precedente: un mutation check letto da
+  `build/test-results` ha detto verde con la mutazione dentro (1.44.1). Cancellare l'XML della classe prima, e leggere
+  l'exit code insieme al report;
+- un hook che la piattaforma chiama nel `paint()` o in un handler AWT si testa su un **pooled thread senza read
+  action** (`executeOnPooledThread`, con `assertFalse(isReadAccessAllowed)` dentro): ogni lettura PSI lì è un
+  `LOG.error`, quindi rosso. `withLocksProhibited` è `@Internal` e non si usa nemmeno nei test (1.44.1).
 
 **Due regole sono imposte da hook**, non sperate (`.claude/settings.json`, script in
 `.claude/hooks/`): una scrittura sotto `build/generated/` viene **rifiutata**, e modificando

@@ -28,6 +28,9 @@ Three ideas run through everything:
 2. **Read `idea.log` first** (Help → Show Log; grep the plugin ID, `PluginException`, `Stub count`,
    `Cannot find module entity`, `IndexNotReadyException`). It twice named the cause verbatim while the
    report pointed elsewhere (1.10.1, 1.10.3).
+   Read it **whole**: `grep -n "IDE STARTED"` splits the sessions, and the owner's second session can hold a
+   different failure (the hover, 1.44.1). «Suppressed a frequent exception» dedupes by *message*, so the traces
+   shown are a sample: `grep "at com.activemind" | sort | uniq -c` lists every hook involved.
 3. **Reproduce in a fixture with the real RTL and the user's files.** Pattern: `PascalRtlIntegrationTest`
    (opt-in, `FPC_SOURCE_DIR=/usr/share/fpcsrc`) mounts `rtl/unix/*.pp` + `rtl/objpas/**/*.inc` +
    `rtl/inc` + `rtl/linux` as project files; add the user's units with `addFileToProject`; insert the
