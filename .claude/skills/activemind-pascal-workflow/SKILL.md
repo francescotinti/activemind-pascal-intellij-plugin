@@ -23,7 +23,8 @@ Three ideas run through everything:
 ## Recipe 1 — A user report arrives
 
 1. **Which build is installed?** More than one report dissolved because the IDE ran an older plugin
-   (1.9.x, 1.13.1, 2026-10-31). `ls ~/.local/share/JetBrains/<IDE>/plugins/` or the plugin list; a version
+   (1.9.x, 1.13.1, 2026-10-31). `ls ~/.local/share/JetBrains/<IDE><version>/` — the plugin directory sits
+   directly there, no `plugins/` level (path in `CLAUDE.local.md`) — or the plugin list; a version
    already on someone's machine is never reused — fix forward with a patch (1.13.1, 1.15.1).
 2. **Read `idea.log` first** (Help → Show Log; grep the plugin ID, `PluginException`, `Stub count`,
    `Cannot find module entity`, `IndexNotReadyException`). It twice named the cause verbatim while the
@@ -197,8 +198,13 @@ Order, never skipped:
    PASCAL_CORPUS_DIR=/usr/share/fpcsrc ./gradlew corpusTest      # only when the grammar changed
    ```
    The verifier verdict must read `Compatible` with **no** "usages of deprecated/experimental/internal
-   API" line — that line is a failure (1.5.0, 1.10.2, 1.27.0). `NoSuchMethodError` surviving `clean` →
-   `./gradlew compileTestKotlin --rerun` (TROUBLESHOOTING §28.14).
+   API" line — that line is a failure (1.5.0, 1.10.2, 1.27.0) — on **every** build of
+   `platformVerifyVersions`: the matrix follows the IDEs in use, and a new IDE build is added there first.
+   `NoSuchMethodError` surviving `clean` → `./gradlew compileTestKotlin --rerun` (TROUBLESHOOTING §28.14).
+   The verifier does not see run-time threading rules (the 2026.3 paint-lock ban showed only in the installed
+   IDE), so the gate ends in the IDE in use: install the ZIP from `build/distributions/`, exercise the change,
+   and check that `grep -c "Plugin to blame" idea.log` has not grown (paths in `CLAUDE.local.md`). That pass
+   is the owner's; when it has not run yet, say so (step 5).
 3. **Documents, in this order**: `CHANGELOG.md` (what a user notices; "Known limit" when something
    deliberately stays out), `docs/HISTORY.md` in append (symptom → cause → why this fix → what was not
    run; annotate an earlier entry in place when a later finding falsifies it), `docs/ROADMAP.md` ("Where
@@ -213,8 +219,8 @@ Order, never skipped:
    real cause, why this fix, what was not verified). Then `git push -u origin <branch>`,
    `git push origin HEAD:main && git branch -f main HEAD`, annotated tag `vX.Y.Z` with message
    `X.Y.Z — …`, `git push origin vX.Y.Z`. Push and tags only when the owner asked (they do, per release).
-5. **State what was not run**: `corpusTest` when the parser did not change, the manual `runIde` pass
-   (always the owner's), CI.
+5. **State what was not run**: `corpusTest` when the parser did not change, the manual pass in the
+   installed IDE (`runIde` and the ZIP install, always the owner's), CI.
 6. **Memory**: closed report → `closed-reports-and-their-causes.md`; platform-generic lesson → the
    `intellij-plugin-development` skill; project method → this file.
 

@@ -12,7 +12,7 @@ case "$path" in
       hookSpecificOutput: {
         hookEventName: "PreToolUse",
         permissionDecision: "deny",
-        permissionDecisionReason: "Generated source under build/generated/. Never edit it by hand (CLAUDE.md 5.1): change src/main/grammar/Pascal.bnf, src/main/grammar/Pascal.flex, a Kotlin mixin or build.gradle.kts, then run ./gradlew generateParser generateLexer."
+        permissionDecisionReason: "Generated source under build/generated/. Never edit it by hand (docs/REPOSITORY.md §5.1): change src/main/grammar/Pascal.bnf, src/main/grammar/Pascal.flex, a Kotlin mixin or build.gradle.kts, then run ./gradlew generateParser generateLexer."
       }
     }'
     ;;

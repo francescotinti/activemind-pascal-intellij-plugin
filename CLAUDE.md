@@ -32,7 +32,7 @@ pesano solo in un package è in `.claude/rules/` (caricato quando si tocca quel 
 | skill `intellij-plugin-development` | le lezioni di piattaforma riutilizzabili: **non duplicarle qui** |
 | skill `activemind-pascal-workflow` (`.claude/skills/`) | il metodo di questo progetto: ricette, comandi, indice dei sintomi |
 
-**Mappa delle sezioni storiche.** Circa 170 commenti del codice citano sezioni per numero (`CLAUDE.md §15.2`,
+**Mappa delle sezioni storiche.** Oltre duecento commenti del codice citano sezioni per numero (`CLAUDE.md §15.2`,
 `§20.5`, …); la numerazione **non cambia**, le sezioni si sono solo spostate: §0, §0-bis, §2, §4.3–4.5, §27,
 §29.1 e Appendice E sono in questo file; §5 in `docs/REPOSITORY.md`; §1, §3 in `docs/SCOPE.md`; §4.1–4.2, §20 in
 `docs/ARCHITECTURE.md`; §6–19, §31–32 in `docs/SPEC.md`; §21 in `docs/GRAMMAR-COVERAGE.md`; §22 e Appendice B

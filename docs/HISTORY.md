@@ -4752,3 +4752,22 @@ restano); 5 eseguito fuori dal repository: la skill utente `intellij-plugin-deve
 (`SKILL.md`: le due regole, setup e gate, threading, test, Gradle, più l'elenco dei riferimenti) e sei file in
 `references/` (parser e grammatica, stub e indici, funzioni dell'editor, gerarchia e diagrammi, refactoring, debugger),
 ciascuno sotto i 40 k; 6 nessuna azione (i duplicati concordano).
+
+### Secondo prompt audit (stessa data, dopo la ristrutturazione)
+
+`/doctor prompt-audit` sui file che Claude Code carica davvero: contratto, note locali, `CLAUDE.md` della
+grammatica, le quattro rules, la skill di progetto, la skill utente con i suoi sei riferimenti. Testo per il modello
+pulito anche stavolta; versioni, conteggi dei test, 33 percorsi, 60 simboli, 26 package e le sezioni citate
+coincidono con il repository. Quattro fatti in deriva, tutti corretti su richiesta dell'owner: la skill di progetto
+cercava il plugin installato in `<IDE>/plugins/` mentre su Linux sta direttamente sotto `<IDE>/` (lo dicevano
+già `CLAUDE.local.md`, la skill utente e questo file); la Recipe 6 della skill descriveva un gate senza il
+verifier su ogni build della matrice e senza l'installazione da ZIP nell'IDE in uso, aggiunti al contratto con
+`6bfe954`; «circa 170 commenti» che citano sezioni per numero erano 204; il messaggio di rifiuto dell'hook
+`block-generated-sources.sh` citava ancora `CLAUDE.md 5.1`, che vive in `docs/REPOSITORY.md`. Fuori dal
+repository: la skill utente `intellij-plugin-development` presentava `StartupManager.runAfterOpened()` come
+l'unica via per aprire un file all'avvio mentre il suo stesso riferimento sul modello di progetto, e
+`PascalGeneratedFileOpener`, usano una `ProjectActivity`; l'esempio ora dice di cercare prima la via pubblica.
+Tolte tre date e un riferimento di release dove la regola è generale. Tenuti per scelta: i numeri di release
+accanto alle regole, gli elenchi di divieti con la loro ragione, i duplicati che concordano. Segnalate senza
+modifica, perché di plugin: la pressione in maiuscole di `superpowers:using-superpowers`, iniettata in ogni
+sessione dall'hook di avvio, e di `writing-skills`.
