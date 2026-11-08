@@ -4771,3 +4771,31 @@ Tolte tre date e un riferimento di release dove la regola è generale. Tenuti pe
 accanto alle regole, gli elenchi di divieti con la loro ragione, i duplicati che concordano. Segnalate senza
 modifica, perché di plugin: la pressione in maiuscole di `superpowers:using-superpowers`, iniettata in ogni
 sessione dall'hook di avvio, e di `writing-skills`.
+
+## 2026-11-08 — La home page del repository rivista come se fosse pubblica
+
+Revisione di `README.md` dal punto di vista di un visitatore esterno, su richiesta dell'owner. Il contenuto
+era esatto (sei inspection, sedici live template, matrice del verifier, percorsi RTL: tutto verificato nel
+codice), i difetti erano di accesso e di orientamento: non esisteva una GitHub Release, quindi il «downloaded
+from a CI run's artifacts» rimandava a file che chiedono il login e scadono dopo quattordici giorni; i
+requisiti erano sparsi e «Linux x86_64» accanto alla toolchain faceva leggere tutto il plugin come solo Linux;
+«What it does» era prosa densa senza una lista da scorrere; la tabella dei documenti metteva `CLAUDE.md` in
+testa e `CHANGELOG.md` in coda; nessuna sezione Contributing né rimando alle Issues; descrizione e topic del
+repository vuoti.
+
+Fatto: blocco **Requirements** in testa con IntelliJ IDEA 2026.3 come IDE di riferimento per installazione e
+aggiornamenti (2026.2 resta il target di compilazione, decisione dell'owner), badge di Build, Release e licenza;
+dieci bullet «At a glance» prima della prosa, che resta identica; **Installing** riscritto sulla Release GitHub
+come fonte stabile, con l'aggiornamento spiegato (nuovo ZIP installato allo stesso modo, finché non c'è un
+repository di plugin); **Documentation** riordinata con `CHANGELOG.md` primo e gli archivi ultimi; sezioni
+**Contributing** (cosa allega una segnalazione utile — la Recipe 1 della skill — e il contratto per le
+modifiche, con la dichiarazione che il progetto è sviluppato con Claude Code) e **License** con il titolare.
+Fuori dal README: template di issue `.github/ISSUE_TEMPLATE/bug_report.yml` con i campi della Recipe 1
+(versione del plugin, build dell'IDE, `fpc -iV`, sorgente minimo, estratto di `idea.log`); Release GitHub
+`v1.44.1` con lo ZIP del gate del 7 novembre e le note dal changelog; descrizione e topic del repository via
+`gh repo edit`.
+
+Non fatto, perché non alla portata della sessione: gli screenshot (il repository non ne ha uno; servono
+l'IDE in uso e tre scatti — completamento con scheda di documentazione, diagramma delle classi, Variables del
+debugger — anche per il Marketplace, `docs/ROADMAP.md`) e il passaggio del repository a pubblico. I badge di
+Build e Release rendono solo da repository pubblico. Nessun test eseguito: il cambiamento non tocca il codice.

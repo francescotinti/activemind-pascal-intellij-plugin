@@ -1,17 +1,43 @@
 # Active Mind Object Pascal
 
+[![Build](https://github.com/francescotinti/activemind-pascal-intellij-plugin/actions/workflows/build.yml/badge.svg)](https://github.com/francescotinti/activemind-pascal-intellij-plugin/actions/workflows/build.yml)
+[![Release](https://img.shields.io/github/v/release/francescotinti/activemind-pascal-intellij-plugin)](https://github.com/francescotinti/activemind-pascal-intellij-plugin/releases/latest)
+[![License: Artistic 2.0](https://img.shields.io/badge/license-Artistic%202.0-blue.svg)](LICENSE)
+
 Native Object Pascal / Free Pascal language support for IntelliJ IDEA — a PSI-based language plugin,
 not an LSP wrapper and not a syntax highlighter. Free Pascal remains the final authority for
 compilation; the plugin provides the interactive IDE experience around it.
 
-- **Target IDE:** IntelliJ IDEA 2026.2.0.1 (build 262.8665.337), `since-build` 262
-- **Pascal toolchain:** Free Pascal 3.2.3 (minimum supported: 3.2.2); GDB (18.1 in development) for debugging, Linux x86_64
-- **License:** Artistic License 2.0 (see `LICENSE`)
-- **Status:** 1.44.1, distributed as a ZIP for installation from disk (not yet on the Marketplace). Verified on
-  IntelliJ IDEA 2026.2 and 2026.3.
-  See `CHANGELOG.md` for what it does and what it does not.
+**Status:** 1.44.1, distributed as a ZIP from the [Releases](https://github.com/francescotinti/activemind-pascal-intellij-plugin/releases)
+page and installed from disk; not yet on the JetBrains Marketplace. `CHANGELOG.md` says what each release
+changed; `docs/ROADMAP.md` says what is left.
+
+## Requirements
+
+| | |
+|---|---|
+| **IDE** | IntelliJ IDEA **2026.3** (the release the plugin is developed and updated on) or 2026.2; Community or Ultimate. Verified on builds 262.8665.337, 262.11879.100 and 263.7307.200 |
+| **Compiler** | Free Pascal **3.2.2 or newer** (3.2.3 in development), for building, running and the toolchain test. The editor works without it |
+| **Standard library** | The Free Pascal **sources** (`fpc-src` / `fpc-source` package, or a Lazarus install's `fpcsrc`): they are indexed read-only so `SysUtils`, `Classes` and the rest resolve and complete. Detected automatically in the usual places |
+| **Lazarus** | 4.8 recommended, only for importing `.lpi` projects and building with `lazbuild` |
+| **Debugger** | GDB (any build with MI 3 and Pascal support; 18.1 in development), **Linux x86_64 only** in this release. Everything else runs wherever IntelliJ IDEA runs; the toolchain paths are exercised on Linux |
 
 ## What it does
+
+At a glance:
+
+- **The standard library indexed** from the FPC sources, `{$i}` includes followed, `System` and `ObjPas` implicit.
+- **Error-tolerant parser** for `.pas`, `.pp`, `.p`, `.lpr`, `.dpr`, `.dpk`, `.inc`; `objfpc` and `delphi` spellings, generics in both forms, helpers, operators, `asm` blocks.
+- **Navigation**: Go to Declaration across units, Go to Symbol, Find Usages, Type Hierarchy (`Ctrl+H`) — all case-insensitive.
+- **Refactorings**: Rename, Safe Delete, Change Signature, Extract Routine, Move to another unit, interface ↔ implementation — with previews and conflict dialogs, refusing rather than guessing.
+- **Completion** ranked by expected type, members on `.`, unimported library names that write the `uses` clause, Parameter Info, postfix templates, sixteen live templates, Quick Documentation.
+- **Generation**: getters, setters, properties, fields, derived classes and method overrides, from the Structure View, `Alt+Insert` or the diagram.
+- **Class diagram** (with the Diagrams plugin): inheritance and interface implementation for the whole project, members per node, visibility filter.
+- **Six inspections** with quick fixes; `{$IFDEF}` branches evaluated against target, mode and defines, dead code greyed out.
+- **Build and run** with FPC from a run configuration, clickable diagnostics; **Lazarus** project import and `lazbuild` run configuration.
+- **Debugging** with GDB on Linux: breakpoints with Pascal conditions, log and temporary breakpoints, stop on exceptions, stepping over the RTL, call stack, locals, globals, records, arrays and RTL lists expanded, Evaluate and watches completed in the frame's scope.
+
+In detail:
 
 **The standard library.** The Free Pascal sources are indexed as a read-only library, so `SysUtils`,
 `Classes`, `Math`, `contnrs` and the rest complete, resolve and navigate like any other unit — including
@@ -131,30 +157,36 @@ RTL's `TStringList` and object lists are. `docs/ROADMAP.md` says what the next s
 
 ## Installing
 
-The plugin is distributed as a ZIP, built from source or downloaded from a CI run's artifacts.
+Download the ZIP of the latest release from the
+[Releases](https://github.com/francescotinti/activemind-pascal-intellij-plugin/releases/latest) page, or build
+it from source (JDK 25 required):
 
 ```bash
 ./gradlew clean buildPlugin      # produces build/distributions/*.zip
 ```
 
-Then in IntelliJ IDEA 2026.2.0.1 or newer:
+The *Build* workflow also attaches a ZIP to each run on `main`, but those artifacts need a GitHub account and
+expire after fourteen days; the Releases page is the stable source.
+
+Then in IntelliJ IDEA 2026.3 (or 2026.2):
 
 **Settings → Plugins → ⚙ → Install Plugin from Disk…** → select the **ZIP** (do not extract it) →
-confirm → restart the IDE. IntelliJ IDEA 2026.3 then asks where the plugin was installed from, so it can look
-for updates: answer *installed from disk* (there is no update source yet).
+confirm → restart the IDE. 2026.3 then asks where the plugin was installed from, so that it can look for
+updates: answer *installed from disk*. There is no update source yet — a custom plugin repository is on the
+roadmap — so **updating is installing the new release's ZIP the same way**; settings and projects are kept.
 
 After restarting, open a `.pas` file to confirm the language is recognised, then set the compiler path
 in **Settings → Tools → Free Pascal** and press *Test toolchain*; it should report the detected
-version, CPU and OS.
+version, CPU and OS. If the standard library does not complete, install your distribution's FPC source
+package: the settings page shows which directory was found.
 
-To update, build a new ZIP and install it the same way. To uninstall: **Settings → Plugins →
-Installed → Object Pascal → Uninstall**. Uninstalling leaves your sources and any Lazarus
-configuration untouched.
+To uninstall: **Settings → Plugins → Installed → Active Mind Object Pascal → Uninstall**. Uninstalling
+leaves your sources and any Lazarus configuration untouched.
 
 ## Developing
 
-Requires JDK 25 and IntelliJ IDEA 2026.2.0.1 as the target platform. The Gradle wrapper is committed;
-Gradle itself is 9.5.0 and pinned by checksum.
+Requires JDK 25; Gradle downloads IntelliJ IDEA 2026.2.0.1, the compile target, on the first build. The
+Gradle wrapper is committed; Gradle itself is 9.5.0 and pinned by checksum.
 
 ```bash
 ./gradlew test                   # full suite, no external toolchain needed
@@ -162,55 +194,73 @@ Gradle itself is 9.5.0 and pinned by checksum.
 ./gradlew clean test verifyPluginProjectConfiguration verifyPluginStructure verifyPlugin buildPlugin
 ```
 
-The last line is the full gate every change must pass; a release also runs the suite against the real RTL
+The last line is the full gate every change must pass; the Plugin Verifier checks the compile target and every
+IDE build the plugin is used on (2026.2.4 and 2026.3 today). A release also runs the suite against the real RTL
 (`FPC_SOURCE_DIR=/usr/share/fpcsrc ./gradlew test`). The suites that need installed software are opt-in,
 because the ordinary tests must not depend on it:
 
 ```bash
 FPC_EXECUTABLE="$(command -v fpc)" GDB_EXECUTABLE="$(command -v gdb)" ./gradlew fpcIntegrationTest --rerun   # fpc differential tests and the debugger against a real gdb
+PASCAL_CORPUS_DIR=/usr/share/fpcsrc ./gradlew corpusTest                                                   # the parser over Free Pascal's own sources
 ```
 
 Generated lexer and parser sources live under `build/` and are never committed — they are reproduced
-from `src/main/grammar/Pascal.flex` and `Pascal.bnf` on every build.
+from `src/main/grammar/Pascal.flex` and `Pascal.bnf` on every build. `docs/BUILD.md` has the IDE setup,
+the sandbox and where the logs are.
 
 ## Documentation
 
-Three files answer three different questions, and nothing else belongs in them:
+Four files answer four different questions, and nothing else belongs in them:
 
 | Doc | Answers |
 |---|---|
-| `CLAUDE.md` | **The rules.** The contract every change is held to: constraints, workflow, testing and commit conventions. No history, no plans |
-| `docs/ROADMAP.md` | **What is left.** The only forward-looking document: what a 2.0 would need, in what order, and what it would cost |
+| `CHANGELOG.md` | **What changed.** What a user would notice, per release |
+| `docs/ROADMAP.md` | **What is left.** The only forward-looking document: the next slices, what a 2.0 would need, and what it would cost |
 | `docs/HISTORY.md` | **What happened.** Append-only engineering log: how the current state was reached, which defects were found and why. The entry nearest the bottom is the current one |
+| `CLAUDE.md` | **The rules.** The contract every change is held to: constraints, workflow, testing and commit conventions. No history, no plans |
 
 Everything else is reference, in `docs/`:
 
 | Doc | Contents |
 |---|---|
 | `docs/ARCHITECTURE.md` | How the plugin is put together, layer by layer |
+| `docs/REPOSITORY.md` | The repository tree, layer by layer, and where the method lives |
+| `docs/RESOLUTION.md` | How a name becomes a declaration |
 | `docs/SCOPE.md` | Which dialects, file types and constructs are in scope |
 | `docs/GRAMMAR-COVERAGE.md` | Which constructs are supported, and to what depth |
 | `docs/GRAMMAR-DESIGN.md` | Lexer and parser foundational decisions |
-| `docs/RESOLUTION.md` | How a name becomes a declaration |
 | `docs/TESTING.md` | Testing strategy and fixture conventions |
 | `docs/BUILD.md` | Prerequisites, sandbox, debugging, local installation |
 | `docs/RELEASE.md` | Verification gates, CI, publishing, manual checklist |
 | `docs/TROUBLESHOOTING.md` | Recurring failures and what to check |
 | `docs/CONVENTIONS.md` | Code conventions in full |
 | `docs/PLUGIN-XML.md` | Which extension point serves which feature |
-| `docs/REFERENCES.md` | Official sources |
 | `docs/VERIFICATION.md` | Fact-check of versions, APIs and toolchain, with sources |
-| `docs/SPEC.md` | The original bootstrap and milestone specification (archive) |
-| `docs/REPOSITORY.md` | The repository tree, layer by layer, and where the method lives (ex `CLAUDE.md` §5) |
-| `docs/20260727_fable5.md` | Project analysis and the prescriptive road to 1.0 (2026-07-27; archive, like `docs/SPEC.md`) |
+| `docs/REFERENCES.md` | Official sources |
 | `docs/decisions/` | Architecture decision records |
-| `CHANGELOG.md` | What a user would notice, per release |
+| `docs/SPEC.md` · `docs/20260727_fable5.md` | The bootstrap specification and the 2026-07-27 analysis (archives; not updated) |
 
-`src/main/grammar/CLAUDE.md` holds the rules that apply only when editing the grammar; Claude Code
-loads it when working in that directory. `CLAUDE.local.md.example` is a template for personal,
-machine-specific notes that are never committed.
+Several documents are in Italian; the code, its comments, the commit history, this file and the changelog are in
+English.
 
-Two of those rules are enforced rather than stated: `.claude/settings.json` registers hooks that
-refuse any write under `build/generated/` and, when `Pascal.bnf` is edited, require
-`PascalStubDefinition.stubVersion` to move with it. The second one exists because that rule was
-written down and still got missed once, in 1.10.1.
+## Contributing
+
+Reports are welcome in the [issue tracker](https://github.com/francescotinti/activemind-pascal-intellij-plugin/issues).
+A report that can be acted on names the IDE build (*Help → About*), the plugin version, `fpc -iV`, and the smallest
+Pascal source that shows the problem; for anything that throws, the relevant lines of `idea.log` (*Help → Show Log*)
+save a round trip. Experience says the symptom often points at the wrong subsystem, so the source matters more
+than the diagnosis.
+
+Changes follow `CLAUDE.md`, the project's contract: one coherent change per commit, a test that failed before
+the fix, inline fixtures only, no internal or deprecated IntelliJ API, and the gate above green. The plugin is
+developed with [Claude Code](https://claude.com/claude-code); `CLAUDE.md`, `.claude/rules/` and the skill under
+`.claude/skills/` carry the rules and the method, and are meant to be read by people too. `CLAUDE.local.md.example`
+is a template for machine-specific notes that are never committed. Two of the rules are enforced rather than
+stated: hooks in `.claude/settings.json` refuse any write under `build/generated/` and, when `Pascal.bnf` is
+edited, require `PascalStubDefinition.stubVersion` to move with it.
+
+## License
+
+Copyright © Active Mind. Released under the [Artistic License 2.0](LICENSE). Free Pascal and Lazarus are
+separate projects with their own licenses; the plugin invokes them as external tools and reads their sources
+without redistributing them.

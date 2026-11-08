@@ -1,0 +1,50 @@
+name: Bug report
+description: Something the plugin does wrong, or does not do, in IntelliJ IDEA
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. The smallest Pascal source that shows the problem is worth more than a diagnosis:
+        more often than not the symptom points at the wrong subsystem, and the source lets us reproduce it in a test.
+  - type: input
+    id: plugin-version
+    attributes:
+      label: Plugin version
+      description: Settings → Plugins → Installed → Active Mind Object Pascal
+      placeholder: 1.44.1
+    validations:
+      required: true
+  - type: input
+    id: ide-build
+    attributes:
+      label: IntelliJ IDEA build
+      description: Help → About, the "Build" line
+      placeholder: IU-263.7307.200
+    validations:
+      required: true
+  - type: input
+    id: toolchain
+    attributes:
+      label: Free Pascal and GDB versions, and operating system
+      description: "`fpc -iV`, `gdb --version` (only for a debugger problem), and the OS"
+      placeholder: fpc 3.2.2, gdb 16.3, Ubuntu 24.04
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened, and what you expected
+      description: Which action (completion, Rename, Debug, …), on which line, with what result.
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: Smallest source that shows it
+      description: A unit or program, trimmed down as far as it goes. Mark the line where the problem is.
+      render: pascal
+  - type: textarea
+    id: log
+    attributes:
+      label: idea.log excerpt
+      description: Help → Show Log in Files. The lines around the first `com.activemind` entry, if anything was thrown.
+      render: text
