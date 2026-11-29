@@ -19,7 +19,7 @@ changed; `docs/ROADMAP.md` says what is left.
 
 | | |
 |---|---|
-| **IDE** | IntelliJ IDEA **2026.3** (the release the plugin is developed and updated on) or 2026.2; Community or Ultimate. Verified on builds 262.8665.337, 262.11879.100 and 263.7307.200 |
+| **IDE** | IntelliJ IDEA **2026.3** (the release the plugin is developed and updated on) or 2026.2. Only the class diagram requires an Ultimate subscription: it uses the bundled Diagrams plugin, an optional dependency, and nothing else depends on it. Verified on builds 262.8665.337, 262.11879.100 and 263.7307.200 |
 | **Compiler** | Free Pascal **3.2.2 or newer** (3.2.3 in development), for building, running and the toolchain test. The editor works without it |
 | **Standard library** | The Free Pascal **sources** (`fpc-src` / `fpc-source` package, or a Lazarus install's `fpcsrc`): they are indexed read-only so `SysUtils`, `Classes` and the rest resolve and complete. Detected automatically in the usual places |
 | **Lazarus** | 4.8 recommended, only for importing `.lpi` projects and building with `lazbuild` |
@@ -35,7 +35,7 @@ At a glance:
 - **Refactorings**: Rename, Safe Delete, Change Signature, Extract Routine, Move to another unit, interface ↔ implementation — with previews and conflict dialogs, refusing rather than guessing.
 - **Completion** ranked by expected type, members on `.`, unimported library names that write the `uses` clause, Parameter Info, postfix templates, sixteen live templates, Quick Documentation.
 - **Generation**: getters, setters, properties, fields, derived classes and method overrides, from the Structure View, `Alt+Insert` or the diagram.
-- **Class diagram** (with the Diagrams plugin): inheritance and interface implementation for the whole project, members per node, visibility filter.
+- **Class diagram** (with the bundled Diagrams plugin, which requires an Ultimate subscription): inheritance and interface implementation for the whole project, members per node, visibility filter.
 - **Six inspections** with quick fixes; `{$IFDEF}` branches evaluated against target, mode and defines, dead code greyed out.
 - **Build and run** with FPC from a run configuration, clickable diagnostics; **Lazarus** project import and `lazbuild` run configuration.
 - **Debugging** with GDB on Linux: breakpoints with Pascal conditions, log and temporary breakpoints, stop on exceptions, stepping over the RTL, call stack, locals, globals, records, arrays and RTL lists expanded, Evaluate and watches completed in the frame's scope.
@@ -98,7 +98,7 @@ rewrites an existing declaration.
 
 **The class hierarchy.** `Ctrl+H` on a class or interface opens a type hierarchy for the whole project:
 the ancestors above it, everything that derives from it below, and separate supertypes-only and
-subtypes-only views. Where the Diagrams plugin is available there is also an **Object Pascal class
+subtypes-only views. Where the Diagrams plugin is available (it requires an Ultimate subscription) there is also an **Object Pascal class
 diagram** — every class and interface the project declares, inheritance as a solid arrow and interface
 implementation as a dashed one, with each node listing the fields, properties and methods that class
 declares and a filter for `private`, `protected` and `public`. The context menu collapses every class to

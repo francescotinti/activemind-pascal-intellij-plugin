@@ -4813,3 +4813,17 @@ build da sorgente, e una tabella «More» verso guida, changelog, roadmap e issu
 Aggiornati i rimandi: `CLAUDE.md` §0 (i documenti da tenere allineati sono ora due), `docs/REPOSITORY.md`
 (l'indice della documentazione è in `docs/GUIDE.md`). Restano da fare gli screenshot e il passaggio a pubblico.
 Nessun test eseguito: il cambiamento non tocca il codice.
+
+## 2026-11-29 — «Community or Ultimate» tolto dalla home page e dalla guida
+
+Domanda dell'owner dopo la pubblicazione: il plugin funziona davvero senza Ultimate, visto che il diagramma
+usa classi a pagamento? La dicitura «Community or Ultimate» era doppiamente inesatta: dalla 2026 IntelliJ IDEA
+è una distribuzione unica (0-bis 10), e il diagramma delle classi dipende da `com.intellij.diagram`, soggetto
+a licenza (`docs/VERIFICATION.md` §8.2). `README.md` e `docs/GUIDE.md` dicono ora che solo il diagramma
+richiede un abbonamento Ultimate. Ricontrollato nel codice: la dipendenza è `optional` con
+`pascal-diagram.xml`, le undici classi che importano `com.intellij.diagram` stanno tutte in `diagram/` e
+nessun altro package le nomina.
+
+**Non verificato:** il plugin non è mai stato avviato su un IDE senza abbonamento attivo; che tutto il resto
+si carichi lì è dedotto dal descriptor, non osservato. La prova (ZIP installato senza licenza, `grep -c
+"Plugin to blame" idea.log` invariato) resta da fare ed è dell'owner.

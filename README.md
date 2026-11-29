@@ -13,7 +13,7 @@ not an LSP wrapper. Free Pascal stays the compiler; the plugin is the IDE around
 - **Completion** — ranked by expected type, members on `.`, auto-import into `uses`, Parameter Info, Quick Documentation.
 - **Refactorings** — Rename, Safe Delete, Change Signature, Extract Routine, Move to another unit.
 - **Generation** — getters, setters, properties, derived classes, method overrides.
-- **Class diagram** — inheritance and interface implementation for the whole project (needs the Diagrams plugin).
+- **Class diagram** — inheritance and interface implementation for the whole project (needs the bundled Diagrams plugin, which requires an Ultimate subscription).
 - **Analysis** — six inspections with quick fixes; `{$IFDEF}` branches evaluated, dead code greyed out.
 - **Build and run** — FPC run configurations with clickable diagnostics; Lazarus `.lpi` import and `lazbuild`.
 - **Debugging** — GDB on Linux x86_64: breakpoints with Pascal conditions, exceptions, stepping, variables, Evaluate and watches.
@@ -22,7 +22,7 @@ Each of these is described in full in the **[user guide](docs/GUIDE.md)**.
 
 ## Requirements
 
-- IntelliJ IDEA **2026.2 or 2026.3**, Community or Ultimate
+- IntelliJ IDEA **2026.2 or 2026.3**; only the class diagram requires an Ultimate subscription
 - Free Pascal **3.2.2+**, with its **sources** (`fpc-src` / `fpc-source` package) for the standard library
 - Optional: Lazarus 4.8 (project import, `lazbuild`), GDB (debugging, Linux x86_64 only)
 
