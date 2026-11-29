@@ -4799,3 +4799,17 @@ Non fatto, perché non alla portata della sessione: gli screenshot (il repositor
 l'IDE in uso e tre scatti — completamento con scheda di documentazione, diagramma delle classi, Variables del
 debugger — anche per il Marketplace, `docs/ROADMAP.md`) e il passaggio del repository a pubblico. I badge di
 Build e Release rendono solo da repository pubblico. Nessun test eseguito: il cambiamento non tocca il codice.
+
+## 2026-11-29 — Home page breve prima della pubblicazione, la precedente in `docs/GUIDE.md`
+
+Su richiesta dell'owner, prima di rendere pubblico il repository: la home page del 2026-11-08 era esatta ma
+lunga 267 righe, e un visitatore doveva attraversare la prosa di ogni funzionalità per arrivare a «come si
+installa». `README.md` è stato spostato con `git mv` in `docs/GUIDE.md` (la storia del file segue), con
+un'intestazione che rimanda alla home page e i due link a `LICENSE` resi relativi a `docs/`; il testo è
+invariato, indice della documentazione e sezione Contributing compresi. Il nuovo `README.md` è di una
+sessantina di righe: una frase su cosa è, otto bullet di funzionalità, requisiti, installazione in tre passi,
+build da sorgente, e una tabella «More» verso guida, changelog, roadmap e issue.
+
+Aggiornati i rimandi: `CLAUDE.md` §0 (i documenti da tenere allineati sono ora due), `docs/REPOSITORY.md`
+(l'indice della documentazione è in `docs/GUIDE.md`). Restano da fare gli screenshot e il passaggio a pubblico.
+Nessun test eseguito: il cambiamento non tocca il codice.

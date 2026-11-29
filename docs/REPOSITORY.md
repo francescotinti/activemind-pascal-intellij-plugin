@@ -11,7 +11,8 @@ le fixture sono inline (`myFixture.configureByText`) e nessun test estende `Pars
 activemind-pascal-intellij-plugin/
 ├── .github/workflows/              # build.yml, compatibility.yml
 ├── corpus/                         # popolato da ./gradlew fetchCorpus, non versionato
-├── docs/                           # tutta la documentazione (indice in README.md)
+├── docs/                           # tutta la documentazione (indice in docs/GUIDE.md)
+│   ├── GUIDE.md                    # la guida estesa: la home page fino al 2026-11-29, ora raggiunta da README.md
 │   ├── ROADMAP.md                  # cosa resta da fare (dal 2026-11-07 qui, non più alla radice)
 │   └── decisions/                  # ADR
 ├── gradle/wrapper/

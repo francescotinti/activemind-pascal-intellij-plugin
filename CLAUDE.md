@@ -61,8 +61,8 @@ di questo file è quindi volutamente lacunosa.
 
 **Documenti da aggiornare** quando il cambiamento lo richiede: `CHANGELOG.md` (se visibile all'utente);
 `docs/HISTORY.md` in append (cosa è stato trovato e perché); `docs/ROADMAP.md` (voce consegnata o priorità
-cambiata); `README.md` (se cambia cosa fa il plugin o come si installa); i test; questo file **solo** quando una
-decisione approvata lo rende obsoleto. `docs/SPEC.md` e gli archivi non si aggiornano.
+cambiata); `README.md` e `docs/GUIDE.md` (se cambia cosa fa il plugin o come si installa); i test; questo file
+**solo** quando una decisione approvata lo rende obsoleto. `docs/SPEC.md` e gli archivi non si aggiornano.
 
 ## 0.1 Regola fondamentale
 
