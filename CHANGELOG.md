@@ -31,6 +31,11 @@ Engineering detail — decisions, verified facts and things deliberately left ou
   no longer says what it said, it offers *Reload…*. A comment or a reformat is not a change. The banner only
   offers: nothing is imported until you click.
 
+- **New Project → Object Pascal → PasBuild layout.** The wizard writes a `project.xml` (with a `debug`
+  profile, so Debug works from the first minute), `src/main/pascal/Main.pas` and `src/test/pascal`, and the
+  project opens already imported: sources and tests marked, `target/` excluded, a run configuration that builds
+  through PasBuild when `pasbuild` is installed. `pasbuild init` is not run.
+
 - **PasBuild goals as a run configuration** (*Run → Edit Configurations → PasBuild*, or right-click a
   `project.xml` → Run): `compile`, `test`, `package`, `clean` and the other goals, with profiles (`-p`), a module
   (`-m`), verbose and offline switches. A compile error in the console is a link to the file — PasBuild and fpc

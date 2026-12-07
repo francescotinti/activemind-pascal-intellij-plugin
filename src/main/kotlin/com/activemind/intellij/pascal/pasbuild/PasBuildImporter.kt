@@ -7,6 +7,7 @@ import com.activemind.intellij.pascal.project.PascalProjectModule
 import com.activemind.intellij.pascal.toolchain.PascalToolchainSettings
 import com.activemind.intellij.pascal.toolchain.PascalToolchainState
 import com.intellij.openapi.project.Project
+import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.Paths
 
@@ -38,6 +39,20 @@ object PasBuildImporter {
         PascalLibraryRoots.getInstance(project).refresh()
         // Every write of the defines goes through here (0-bis 14); a reindex nobody needs is not free.
         if (definesChanged) PascalDefinesSettings.getInstance(project).configurationChanged()
+    }
+
+    /**
+     * Imports the project file at [projectFile] as it is on disk, with no profile, no dialog and no
+     * process: for the New Project wizard, whose file it is. Returns whether there was anything to import.
+     */
+    fun importFromDisk(project: Project, projectFile: Path): Boolean {
+        val reactor = PasBuildReactorReader.read(projectFile) { path ->
+            path.takeIf(Files::isRegularFile)?.let(Files::readString)
+        } ?: return false
+        val plan = PasBuildImportAction.planFor(project, reactor, emptyList())
+        if (plan.isEmpty) return false
+        apply(project, plan, PasBuildProjectService.fingerprintOf(reactor))
+        return true
     }
 
     /** @return whether the set of defines changed, which is what the conditional configuration must hear. */

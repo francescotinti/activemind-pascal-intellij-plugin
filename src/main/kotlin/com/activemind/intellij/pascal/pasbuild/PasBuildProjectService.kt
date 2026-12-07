@@ -48,15 +48,15 @@ class PasBuildProjectService(private val project: Project) {
      * What the reactor's files say right now, reduced to a comparison key: when it differs from the one
      * recorded by the import, the project changed and a reload is due.
      */
-    fun fingerprintOf(rootFile: VirtualFile): String? {
-        val reactor = reactor(rootFile) ?: return null
-        return reactor.modules.joinToString("|") { "${it.projectFile}#${it.project.hashCode()}" }
-            .hashCode().toString(16)
-    }
+    fun fingerprintOf(rootFile: VirtualFile): String? = reactor(rootFile)?.let(::fingerprintOf)
 
     private fun pathOf(file: VirtualFile): Path = Paths.get(file.path).toAbsolutePath().normalize()
 
     companion object {
+        /** The comparison key of a reactor already read: the parsed model of every file, not its text. */
+        fun fingerprintOf(reactor: PasBuildReactor): String =
+            reactor.modules.joinToString("|") { "${it.projectFile}#${it.project.hashCode()}" }.hashCode().toString(16)
+
         fun getInstance(project: Project): PasBuildProjectService = project.service()
     }
 }

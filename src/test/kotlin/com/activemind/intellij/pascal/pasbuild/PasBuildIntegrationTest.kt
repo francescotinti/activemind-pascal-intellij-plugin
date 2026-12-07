@@ -277,4 +277,19 @@ class PasBuildIntegrationTest {
         val reason = (outcome as PasBuildResolveOutcome.Failed).reason
         assertTrue(reason, reason.contains("zz-not-installed-anywhere") && reason.contains("offline"))
     }
+
+    /** What the wizard writes is a project PasBuild builds, with the debug profile the IDE's Debug adds. */
+    @Test
+    fun theWizardsProjectBuildsWithItsDebugProfile() {
+        val root = workspace()
+        val main = PasBuildScaffold.create(root, "wizard demo", createMainProgram = true)!!
+        val decision = PasBuildProgramPlanner.decide(
+            reactor(root), main, emptyList(), debugInfo = true, debugProfile = "debug", windows = false,
+        ) as PasBuildProgramDecision.Build
+
+        val (exitCode, output) = run(root, "compile", profiles = decision.profiles)
+
+        assertEquals(output, 0, exitCode)
+        assertTrue("PasBuild built ${decision.executable}?\n$output", Files.isExecutable(decision.executable))
+    }
 }

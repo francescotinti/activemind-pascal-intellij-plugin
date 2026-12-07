@@ -1,5 +1,6 @@
 package com.activemind.intellij.pascal.project
 
+import com.activemind.intellij.pascal.pasbuild.PasBuildImporter
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
@@ -35,6 +36,13 @@ class PascalPendingFile {
     @Volatile
     var moduleRequest: Pair<Path, Path?>? = null
 
+    /**
+     * The `project.xml` the wizard wrote for a PasBuild layout: imported once the module exists, for the
+     * same reason the module itself waits (ADR-0004).
+     */
+    @Volatile
+    var pasBuildProjectFile: Path? = null
+
     companion object {
         fun getInstance(project: Project): PascalPendingFile = project.service()
     }
@@ -56,6 +64,14 @@ class PascalGeneratedFileOpener : ProjectActivity {
         pending.moduleRequest?.let { (root, sources) ->
             pending.moduleRequest = null
             PascalProjectModule.ensureExists(project, root, sources)
+        }
+
+        // The wizard's own file, just written at the user's request: read, never run (§27.4).
+        pending.pasBuildProjectFile?.let { projectFile ->
+            pending.pasBuildProjectFile = null
+            withContext(Dispatchers.EDT) {
+                if (!project.isDisposed) PasBuildImporter.importFromDisk(project, projectFile)
+            }
         }
 
         val path = pending.path ?: return
