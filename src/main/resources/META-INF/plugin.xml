@@ -123,6 +123,12 @@
     -->
     <depends optional="true" config-file="pascal-diagram.xml">com.intellij.diagram</depends>
 
+    <!--
+        Pascal Server Pages (`.psp`): HTML with Pascal blocks. The HTML half needs the platform's XML
+        support, so the page support lives in a file of its own and is simply absent where that is.
+    -->
+    <depends optional="true" config-file="pascal-psp.xml">com.intellij.modules.xml</depends>
+
     <resource-bundle>messages.PascalBundle</resource-bundle>
 
     <extensions defaultExtensionNs="com.intellij">

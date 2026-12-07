@@ -9,6 +9,16 @@ Engineering detail — decisions, verified facts and things deliberately left ou
 
 ## [Unreleased]
 
+### Added
+- **Pascal Server Pages (`.psp`) open in the editor.** A page is HTML with `<% statements %>`,
+  `<%= expression %>` and `<%! declarations %>`; the HTML keeps the IDE's own HTML support (colours, tags,
+  completion) and the blocks are read as Pascal — colours, syntax errors, folding, and navigation, completion
+  and rename of the names the page itself declares, across blocks: the whole page is one script, as it is for
+  the server. *Known limits:* the names the server provides at run time (`Request`, `Response`, `Session`,
+  `Server`, `Write`…) are in no source, so they are neither completed nor checked — an unknown name in a page
+  is never reported; *Reformat* leaves a page as it is; there is no Run or Debug for a page. Needs the IDE's
+  HTML support, which IntelliJ IDEA always has.
+
 ### Changed
 - **PasBuild 1.10.0 is the oldest supported version.** *Test toolchain* now says when the `pasbuild` it finds
   is older — it used to call anything before 1.11.1 "untested". 1.10.0, 1.10.1 and 1.11.0 were tested and work;

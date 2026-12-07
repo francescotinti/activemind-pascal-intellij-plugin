@@ -5172,3 +5172,46 @@ Era l'ultima voce aperta della fase A («minima da fissare alla prima consegna»
 perché non ha `--offline`, che l'import passa sempre a `resolve` (§27.4). `PasBuildProbe.MINIMUM_VERSION` =
 1.10.0; *Test toolchain* dice «più vecchia della minima» invece di «non testata» sotto la 1.11.1. Non rifiuta
 di eseguire: riferisce.
+
+## 2026-12-07 — Le pagine Pascal Server Pages (`.psp`) nell'editor (dopo la 1.47.0, non rilasciato)
+
+Chiesto dall'owner, che sviluppa il server in un progetto a parte (`~/IdeaProjects/pascalscript`). Il formato
+non è stato inventato: è quello del traduttore del server, `src/psptranslate.pas`, letto prima di scrivere una
+riga — `<% istruzioni %>`, `<%= espressione %>` (= `Write(espressione);`), `<%! dichiarazioni %>` (portate prima
+del `begin`), tutto il resto `Write('…')`, e l'intera pagina **un solo** script. Il blocco finisce al primo `%>`
+del *testo*, anche dentro una stringa: il lexer fa lo stesso.
+
+**Com'è fatto** (package `psp/`, registrazioni in `pascal-psp.xml`):
+- `PspLanguage` è un **dialetto** di `PascalLanguage` (`Language(base, id)`): l'albero è fatto degli stessi
+  elementi, quindi resolve, completamento, folding, rename valgono senza sapere che una pagina esiste. Il file è
+  un `PspFile`, sottoclasse di `PascalFile` (resa `open`).
+- Due alberi sullo stesso documento (`MultiplePsiFilesPerDocumentFileViewProvider`): il Pascal dei blocchi e
+  l'HTML, quest'ultimo con `TemplateDataElementType`. `HTMLLanguage` sta in `intellij.xml.parser.jar`: la
+  dipendenza `com.intellij.modules.xml` è **opzionale** con il suo file, come Diagrams.
+- **Nessuna modifica a `Pascal.bnf`**, quindi `stubVersion` e corpus non si muovono. La radice di una pagina
+  (`PspFileElementType`) entra nelle regole pubbliche `declaration` e `statementList` come il frammento del
+  debugger entra in `expr`. Tre scelte lo rendono possibile, tutte nel lexer «per il parser»: i delimitatori e
+  l'HTML sono spazio bianco (un'istruzione attraversa i blocchi: `<% for … do begin %> … <% end; %>`); il `%>`
+  di `<%= %>` è un `;` (la grammatica accetta già un'espressione come istruzione, mancava solo il separatore);
+  il `%>` di `<%! %>` è il token di `implementation`.
+
+**La trappola trovata.** Prima versione: `declaration` chiamata direttamente, e la prima istruzione dopo un
+blocco di dichiarazioni spariva («'Aggiungi' unexpected»). `declarationRecover` e `memberRecover` saltano token
+finché non ne trovano uno di un insieme fisso, e l'inizio di un'istruzione non c'è — in un programma dopo le
+dichiarazioni viene sempre `begin`. Serviva un token di quell'insieme alla fine del blocco: `implementation` è
+in tutti, e una pagina non ha uso per la parola.
+
+**Decisioni dell'owner** (chieste): i nomi che il server registra a run time (`Request`, `Session`, `Write`…)
+non stanno in nessun sorgente, quindi in una pagina «Cannot resolve» tace sempre; prima consegna = editor di
+base, niente formatter, refactoring dedicati, Run o Debug.
+
+**Limiti dichiarati.** Un'istruzione dentro `<%! %>` è accettata qui e rifiutata dal server; un `<%! %>` in
+mezzo a un'istruzione che attraversa i blocchi è accettato dal server ed è un errore qui. Il completamento
+offre anche i nomi forniti da Free Pascal, che Pascal Script non ha tutti. Le direttive condizionali in una
+pagina non sono valutate. *Reformat* non tocca la pagina: un dialetto erediterebbe il formatter di Pascal,
+che tratterebbe l'HTML come spazio — `PspFormattingModelBuilder` è un blocco unico apposta.
+
+**Test:** `PspLexerTest` (JVM pura) e `PspPageTest`, con fixture tagliate dalle pagine vere del server; per
+mutazione, tolti il silenzio dell'ispezione e la registrazione del formatter, i due test relativi tornano rossi.
+**Non eseguito:** la prova nell'IDE installato (colori dei due linguaggi, completamento HTML, comportamento del
+tasto Invio e dei commenti dentro una pagina), che è dell'owner.

@@ -1,0 +1,39 @@
+<!--
+    Pascal Server Pages, loaded only where the platform's XML/HTML support is (`plugin.xml` pulls this in
+    with an optional dependency on `com.intellij.modules.xml`).
+
+    A page is two trees over one document: the Pascal of its blocks, under the language "Pascal Server
+    Pages" — a dialect of "Object Pascal", so everything registered for Pascal applies to it unless
+    something here says otherwise — and the HTML around them.
+-->
+<idea-plugin>
+    <extensions defaultExtensionNs="com.intellij">
+        <fileType
+            name="Pascal Server Page"
+            language="Pascal Server Pages"
+            implementationClass="com.activemind.intellij.pascal.psp.PspFileType"
+            fieldName="INSTANCE"
+            extensions="psp"/>
+
+        <lang.parserDefinition
+            language="Pascal Server Pages"
+            implementationClass="com.activemind.intellij.pascal.psp.PspParserDefinition"/>
+
+        <lang.fileViewProviderFactory
+            language="Pascal Server Pages"
+            implementationClass="com.activemind.intellij.pascal.psp.PspFileViewProviderFactory"/>
+
+        <lang.syntaxHighlighterFactory
+            language="Pascal Server Pages"
+            implementationClass="com.activemind.intellij.pascal.psp.PspSyntaxHighlighterFactory"/>
+
+        <editorHighlighterProvider
+            filetype="Pascal Server Page"
+            implementationClass="com.activemind.intellij.pascal.psp.PspEditorHighlighterProvider"/>
+
+        <!-- Without this the dialect would inherit Pascal's formatter, which knows nothing of the HTML. -->
+        <lang.formatter
+            language="Pascal Server Pages"
+            implementationClass="com.activemind.intellij.pascal.psp.PspFormattingModelBuilder"/>
+    </extensions>
+</idea-plugin>

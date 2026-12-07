@@ -38,6 +38,8 @@ class PascalUnresolvedReferenceInspection : LocalInspectionTool() {
         object : PsiElementVisitor() {
             override fun visitElement(element: PsiElement) {
                 if (element !is PascalReferenceExpr && element !is PascalSimpleType) return
+                // A Pascal Server Page: its names are registered by the server at run time, in no source.
+                if (element.containingFile is com.activemind.intellij.pascal.psp.PspFile) return
                 if (!fileIsTrustworthy(element)) return
 
                 val identifier = element.node.findChildByType(PascalTypes.IDENTIFIER)?.psi

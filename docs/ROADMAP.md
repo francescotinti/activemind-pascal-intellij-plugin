@@ -376,6 +376,19 @@ Asked for by the owner. Planned as three releases, shipped as one (the owner's c
 Left out on purpose, to be picked up when asked for: debugging Blaise programs through `pdr-dap`; a tool
 window of PasBuild goals; the dependency tree; `publish` and registries; one IDE module per PasBuild module.
 
+## Pascal Server Pages — asked for on 2026-12-07, editor support delivered (unreleased)
+
+`.psp` pages open with two trees, Pascal and HTML (`docs/HISTORY.md`, 2026-12-07). The server is the owner's
+separate project and is still a prototype, so what follows waits for its format and its API to settle:
+
+- **The names the server provides.** Today they are silent. Once the server's API is stable, a declarations
+  file the project points to (headings of `Request`, `Response`, `Session`, `Server`, `Write`) would let the
+  editor complete and check them — the owner chose silence for now.
+- **Exactness of the two block kinds**: a statement in `<%! %>` reported, a `<%! %>` inside a spanning
+  statement accepted, an empty `<%= %>` reported — each is what the server's translator does.
+- **Pascal Script's own builtins** instead of Free Pascal's in completion; formatting; a run configuration
+  for the development server. None is planned until asked for.
+
 ## Deliberately not planned
 
 - **LFM/DFM awareness and a form designer** (P4). A separate product, not a feature.

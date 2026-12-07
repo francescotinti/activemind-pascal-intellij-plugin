@@ -156,6 +156,14 @@ project is read exactly as before. A
 PasBuild `project.xml` that declares `<compilers>` sets the compiler on import, and PasBuild runs are given
 `--compiler` with the executable you configured.
 
+**Pascal Server Pages** *(unreleased)*. A `.psp` file is HTML with Pascal blocks — `<% statements %>`,
+`<%= expression %>`, `<%! declarations %>` — which a Pascal Server Pages server runs as one Pascal Script
+program per page. The editor shows both languages at once: the HTML with the IDE's own HTML support, the
+blocks as Pascal, with syntax errors, folding, and navigation, completion and rename of what the page declares,
+from any block to any other. The names the server gives a page at run time (`Request`, `Response`, `Session`,
+`Server`, `Write`) are written in no source file, so the editor neither completes nor checks them: an unknown
+name in a page is never reported. *Reformat Code* leaves a page untouched, and a page is not run from the IDE.
+
 **PasBuild** *(since 1.47.0)*. *Tools → Import PasBuild Project…* reads a
 [PasBuild](https://github.com/graemeg/pasbuild) `project.xml`, multi-module projects included, and marks each
 module's `src/main/pascal` as sources and `src/test/pascal` as tests, excludes each `target/`, and brings the

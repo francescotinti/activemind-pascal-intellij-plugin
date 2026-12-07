@@ -3,6 +3,7 @@ package com.activemind.intellij.pascal.psi
 import com.activemind.intellij.pascal.lang.PascalFileType
 import com.activemind.intellij.pascal.lang.PascalLanguage
 import com.intellij.extapi.psi.PsiFileBase
+import com.intellij.lang.Language
 import com.intellij.openapi.util.Key
 import com.intellij.psi.FileViewProvider
 import com.intellij.psi.PsiElement
@@ -19,10 +20,12 @@ import com.intellij.psi.SmartPsiElementPointer
  * real file at the frame's line. The context travels as *copyable* user data so the copy completion makes
  * of the file keeps it; nothing in the resolver reads [getContext] — the hop to the host is explicit
  * (`PascalFragmentHosts`, `PascalScopes.visibleDeclarations`), because the walk climbs parents and stops here.
+ *
+ * Open for one subclass: a Pascal Server Page (`psp/PspFile`), the same tree under its own language.
  */
-class PascalFile(viewProvider: FileViewProvider) : PsiFileBase(viewProvider, PascalLanguage) {
+open class PascalFile(viewProvider: FileViewProvider, language: Language = PascalLanguage) : PsiFileBase(viewProvider, language) {
 
-    override fun getFileType() = PascalFileType
+    override fun getFileType(): com.intellij.openapi.fileTypes.FileType = PascalFileType
 
     /** A debugger fragment: parsed as one expression (`PascalFileElementType`), completed with expression words only. */
     val isDebuggerFragment: Boolean

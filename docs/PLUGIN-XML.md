@@ -185,7 +185,19 @@ chiamate richiede un indice delle chiamate che non c'è.
 <diagram.Provider implementation="com.activemind.intellij.pascal.diagram.PascalUmlProvider"/>
 ```
 
-Tre cose da non sbagliare:
+### Nel modulo opzionale `pascal-psp.xml`
+
+```xml
+<depends optional="true" config-file="pascal-psp.xml">com.intellij.modules.xml</depends>
+```
+
+Le pagine Pascal Server Pages: `fileType` (`psp`), `lang.parserDefinition`, `lang.fileViewProviderFactory`,
+`lang.syntaxHighlighterFactory`, `editorHighlighterProvider` (per file type) e `lang.formatter`, tutte sul
+linguaggio «Pascal Server Pages». È un **dialetto** di «Object Pascal»: ogni registrazione `language="Object
+Pascal"` vale anche per le pagine, a meno che una di queste sei non la sostituisca — il `lang.formatter` c'è
+proprio per non ereditare quello di Pascal. Opzionale perché l'albero HTML viene da `intellij.xml.*`.
+
+Tre cose da non sbagliare (Diagrams):
 
 1. **`com.intellij.diagram.Provider` è dichiarato dal plugin Diagrams**, non dalla piattaforma. Non
    può comparire nel descriptor principale: un extension point sconosciuto è un errore fatale del
