@@ -42,6 +42,11 @@ data class PascalCompilerMessage(
     val column: Int?,
     val message: String,
     val rawLine: String,
+    /**
+     * The unit or program a compiler blamed when it named no file: Blaise does that for everything it
+     * finds after parsing (ADR-0004). Free Pascal always names the file, so this stays null for it.
+     */
+    val unit: String? = null,
 ) {
     val isNavigable: Boolean get() = file != null && line != null
 }

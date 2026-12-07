@@ -1,0 +1,163 @@
+package com.activemind.intellij.pascal.toolchain
+
+import com.intellij.execution.process.CapturingProcessHandler
+import com.intellij.execution.process.ProcessOutput
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import org.junit.Test
+import java.nio.file.Files
+import java.nio.file.Path
+
+/**
+ * The Blaise driver against Blaise itself (ADR-0004).
+ *
+ * **Opt-in.** Without `BLAISE_EXECUTABLE` every test is skipped.
+ *
+ * ```
+ * BLAISE_EXECUTABLE=~/.cache/activemind-pascal-toolchains/blaise-0.16.2/blaise-v0.16.2-linux-x86_64/blaise ./gradlew fpcIntegrationTest --rerun
+ * ```
+ *
+ * The command lines are the driver's own, in the plugin's order; the witnesses are a program that runs and
+ * prints what only that source prints, and positions the compiler chose.
+ */
+class BlaiseIntegrationTest {
+
+    private val blaise: Path? = System.getenv("BLAISE_EXECUTABLE")?.trim()?.takeIf { it.isNotEmpty() }?.let(Path::of)
+
+    private val workspaces = mutableListOf<Path>()
+
+    private fun requireBlaise(): Path {
+        assumeTrue("set BLAISE_EXECUTABLE to run the Blaise integration tests", blaise != null)
+        return blaise!!
+    }
+
+    @After
+    fun cleanUp() {
+        workspaces.forEach { it.toFile().deleteRecursively() }
+    }
+
+    private fun workspace(vararg files: Pair<String, String>): Path {
+        val root = Files.createTempDirectory("blaise-it").toRealPath().also(workspaces::add)
+        files.forEach { (relative, text) ->
+            val file = root.resolve(relative)
+            Files.createDirectories(file.parent)
+            Files.writeString(file, text.trimIndent() + "\n")
+        }
+        return root
+    }
+
+    private fun request(root: Path, main: String, configure: PascalBuildRequest.() -> Unit = {}): PascalBuildRequest =
+        PascalBuildRequest(compiler = requireBlaise(), mainSource = root.resolve(main)).apply {
+            workingDirectory = root
+            outputExecutableDirectory = root.resolve("bin")
+            outputUnitDirectory = root.resolve("lib")
+            configure()
+            Files.createDirectories(outputExecutableDirectory!!)
+            Files.createDirectories(outputUnitDirectory!!)
+        }
+
+    private fun compile(request: PascalBuildRequest): ProcessOutput =
+        CapturingProcessHandler(BlaiseCompilerDriver.commandLineFor(request)).runProcess(120_000)
+
+    private fun diagnosticsOf(output: ProcessOutput): List<PascalCompilerMessage> =
+        (output.stdoutLines + output.stderrLines).mapNotNull(BlaiseCompilerDriver::parseDiagnostic)
+
+    @Test
+    fun `the probe reads the version of the real compiler`() {
+        val result = BlaiseProbe.probe(requireBlaise())
+
+        assertTrue(result.toString(), result is BlaiseProbeResult.Found)
+        assertTrue(BlaiseProbe.isSupported((result as BlaiseProbeResult.Found).version))
+    }
+
+    @Test
+    fun `a program with a unit and a define builds where the driver says, and runs`() {
+        val root = workspace(
+            "src/Main.pas" to """
+                program Main;
+                uses SysUtils, Helper;
+                begin
+                  {${'$'}IFDEF SHOUT}WriteLn('LOUD ' + IntToStr(Twice(21)));{${'$'}ELSE}WriteLn('quiet');{${'$'}ENDIF}
+                end.
+            """,
+            "units/Helper.pas" to """
+                unit Helper;
+                interface
+                function Twice(N: Int): Int;
+                implementation
+                function Twice(N: Int): Int;
+                begin
+                  Result := N * 2;
+                end;
+                end.
+            """,
+        )
+        val request = request(root, "src/Main.pas") {
+            unitPaths.add(root.resolve("units"))
+            defines += "SHOUT"
+            // What an fpc project leaves behind must not stop the build.
+            extraArguments = "-O2 -gl"
+            mode = PascalMode.DELPHI
+            debugInfo = true
+        }
+
+        val output = compile(request)
+
+        assertEquals(output.stdout + output.stderr, 0, output.exitCode)
+        val executable = BlaiseCompilerDriver.expectedExecutable(request)
+        assertTrue("$executable", Files.isRegularFile(executable))
+        assertEquals("LOUD 42", CapturingProcessHandler(com.intellij.execution.configurations.GeneralCommandLine(executable.toString())).runProcess(30_000).stdout.trim())
+        Files.list(root.resolve("src")).use { files ->
+            assertEquals("the unit cache keeps objects out of the sources", listOf("Main.pas"), files.map { it.fileName.toString() }.toList())
+        }
+    }
+
+    @Test
+    fun `a semantic error in a used unit names the unit and the position`() {
+        val root = workspace(
+            "Main.pas" to "program Main;\nuses Broken;\nbegin\n  WriteLn(F());\nend.",
+            "Broken.pas" to "unit Broken;\ninterface\nfunction F: Int;\nimplementation\nfunction F: Int;\nbegin\n  Result := Zz;\nend;\nend.",
+        )
+
+        val output = compile(request(root, "Main.pas"))
+        val message = diagnosticsOf(output).single()
+
+        assertEquals(1, output.exitCode)
+        assertEquals(PascalSeverity.ERROR, message.severity)
+        assertEquals("Broken", message.unit)
+        assertNull(message.file)
+        assertEquals(7, message.line)
+        assertEquals(13, message.column)
+        assertEquals(
+            "${root.resolve("Broken.pas")}(7,13) Error: Undeclared identifier 'Zz'",
+            BlaiseCompilerDriver.describe(message) { unit -> root.resolve("$unit.pas") },
+        )
+    }
+
+    @Test
+    fun `a parse error names the file it was given`() {
+        val root = workspace("Main.pas" to "program Main;\nbegin\n  WriteLn(1;\nend.")
+
+        val message = diagnosticsOf(compile(request(root, "Main.pas"))).single()
+
+        assertEquals(root.resolve("Main.pas").toString(), message.file)
+        assertEquals(3, message.line)
+        assertEquals(12, message.column)
+    }
+
+    @Test
+    fun `a Windows target leaves the executable the driver expects`() {
+        val root = workspace("Main.pas" to "program Main;\nbegin\n  WriteLn(1);\nend.")
+        val request = request(root, "Main.pas") { targetOs = "win64"; targetCpu = "x86_64" }
+
+        val output = compile(request)
+
+        assertEquals(output.stdout + output.stderr, 0, output.exitCode)
+        val executable = BlaiseCompilerDriver.expectedExecutable(request)
+        assertEquals("Main.exe", executable.fileName.toString())
+        assertTrue("$executable", Files.isRegularFile(executable))
+    }
+}

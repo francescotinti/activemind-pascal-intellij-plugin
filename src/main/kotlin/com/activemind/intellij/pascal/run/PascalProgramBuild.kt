@@ -5,6 +5,15 @@ import com.activemind.intellij.pascal.pasbuild.PasBuildProgramBuilder
 import com.activemind.intellij.pascal.toolchain.PascalBuildRequest
 import com.activemind.intellij.pascal.toolchain.PascalCommandLineBuilder
 import com.activemind.intellij.pascal.toolchain.PascalCompilerDriver
+import com.activemind.intellij.pascal.psi.PascalFile
+import com.activemind.intellij.pascal.psi.PascalProgramHeader
+import com.activemind.intellij.pascal.resolve.PascalUnitResolver
+import com.intellij.openapi.application.ReadAction
+import com.intellij.openapi.vfs.LocalFileSystem
+import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.psi.PsiManager
+import com.intellij.psi.search.GlobalSearchScope
+import com.intellij.psi.util.PsiTreeUtil
 import com.activemind.intellij.pascal.toolchain.PascalToolchainSettings
 import com.intellij.execution.ExecutionException
 import com.intellij.execution.configurations.GeneralCommandLine
@@ -105,6 +114,26 @@ object PascalProgramBuild {
             }
     }
 
+    /**
+     * The file of a unit a compiler blamed by name: through the unit index, like a `uses` entry; the main
+     * source when the name is its program's, which no unit index holds. Null rather than a guess.
+     */
+    private fun fileOfUnit(configuration: PascalRunConfiguration, unit: String): Path? = runCatching {
+        ReadAction.computeBlocking<Path?, RuntimeException> {
+            val project = configuration.project
+            val found = PascalUnitResolver.findUnit(project, unit, GlobalSearchScope.allScope(project))?.virtualFile
+                ?: mainProgramNamed(configuration, unit)
+            found?.takeIf { it.isInLocalFileSystem }?.toNioPath()
+        }
+    }.getOrNull()
+
+    private fun mainProgramNamed(configuration: PascalRunConfiguration, name: String): VirtualFile? {
+        val main = LocalFileSystem.getInstance().findFileByNioFile(Path.of(configuration.mainSourcePath)) ?: return null
+        val file = PsiManager.getInstance(configuration.project).findFile(main) as? PascalFile ?: return null
+        val header = PsiTreeUtil.getChildOfType(file, PascalProgramHeader::class.java) ?: return null
+        return main.takeIf { header.name.equals(name, ignoreCase = true) }
+    }
+
     private fun driverOf(configuration: PascalRunConfiguration): PascalCompilerDriver =
         PascalCompilerDriver.forProject(configuration.project)
 
@@ -142,7 +171,7 @@ object PascalProgramBuild {
             .filter { it.severity.isFailure }
             .toList()
 
-        val detail = diagnostics.joinToString("\n") { it.rawLine }
+        val detail = diagnostics.joinToString("\n") { message -> driver.describe(message) { fileOfUnit(configuration, it) } }
             .ifBlank { output.stdout.ifBlank { output.stderr } }
         throw ExecutionException(PascalBundle.message("run.build.failed") + "\n" + detail)
     }

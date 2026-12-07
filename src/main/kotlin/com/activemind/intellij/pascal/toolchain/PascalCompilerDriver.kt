@@ -46,6 +46,13 @@ interface PascalCompilerDriver {
     /** One line of the compiler's output as a diagnostic, or null when it is not one. */
     fun parseDiagnostic(line: String): PascalCompilerMessage?
 
+    /**
+     * The line that reports [message] to the user, in the one shape the console filter reads:
+     * `file(line,col) Severity: text`. Free Pascal already writes that; a compiler that blames a unit
+     * by name asks [fileOfUnit] where the unit is — the only question here that needs a project.
+     */
+    fun describe(message: PascalCompilerMessage, fileOfUnit: (String) -> Path?): String = message.rawLine
+
     /** The conditional symbols this compiler defines by itself for a target, plus the user's [defines]. */
     fun conditionalConfiguration(
         os: String,
@@ -61,7 +68,7 @@ interface PascalCompilerDriver {
     companion object {
         fun of(kind: PascalCompilerKind): PascalCompilerDriver = when (kind) {
             PascalCompilerKind.FPC -> FpcCompilerDriver
-            PascalCompilerKind.BLAISE -> FpcCompilerDriver
+            PascalCompilerKind.BLAISE -> BlaiseCompilerDriver
         }
 
         fun of(state: PascalToolchainState): PascalCompilerDriver = of(PascalCompilerKind.byName(state.compilerKind))

@@ -159,6 +159,7 @@ tasks {
         System.getenv("FPC_EXECUTABLE")?.let { environment("FPC_EXECUTABLE", it) }
         System.getenv("GDB_EXECUTABLE")?.let { environment("GDB_EXECUTABLE", it) }
         System.getenv("PASBUILD_EXECUTABLE")?.let { environment("PASBUILD_EXECUTABLE", it) }
+        System.getenv("BLAISE_EXECUTABLE")?.let { environment("BLAISE_EXECUTABLE", it) }
     }
 }
 
@@ -206,12 +207,15 @@ tasks.register<Test>("fpcIntegrationTest") {
         includeTestsMatching("*PascalFpcIntegrationTest*")
         includeTestsMatching("*PascalGdbIntegrationTest*")
         includeTestsMatching("*PasBuildIntegrationTest*")
+        includeTestsMatching("*BlaiseIntegrationTest*")
     }
 
     System.getenv("FPC_EXECUTABLE")?.let { environment("FPC_EXECUTABLE", it) }
     System.getenv("GDB_EXECUTABLE")?.let { environment("GDB_EXECUTABLE", it) }
     // PasBuild (ADR-0004) drives the fpc found on the PATH; it opts in on its own variable.
     System.getenv("PASBUILD_EXECUTABLE")?.let { environment("PASBUILD_EXECUTABLE", it) }
+    // Blaise (ADR-0004) needs nothing else: its RTL and standard library sit beside the binary.
+    System.getenv("BLAISE_EXECUTABLE")?.let { environment("BLAISE_EXECUTABLE", it) }
 
     // Always re-run: the result depends on which compiler is installed, which Gradle cannot see.
     outputs.upToDateWhen { false }

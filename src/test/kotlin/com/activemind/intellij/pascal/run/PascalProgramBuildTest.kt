@@ -1,7 +1,9 @@
 package com.activemind.intellij.pascal.run
 
+import com.activemind.intellij.pascal.toolchain.PascalCompilerKind
 import com.activemind.intellij.pascal.toolchain.PascalToolchainSettings
 import com.activemind.intellij.pascal.toolchain.PascalToolchainState
+import com.intellij.execution.ExecutionException
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.util.SystemInfo
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
@@ -29,6 +31,7 @@ class PascalProgramBuildTest : BasePlatformTestCase() {
 
     override fun tearDown() {
         try {
+            PascalToolchainSettings.getInstance(project).loadState(PascalToolchainState())
             workDirectory.toFile().deleteRecursively()
         } finally {
             super.tearDown()
@@ -69,6 +72,48 @@ class PascalProgramBuildTest : BasePlatformTestCase() {
 
         assertEquals(workDirectory, program.workingDirectory)
         assertEquals("", program.programArguments)
+    }
+
+    /**
+     * Blaise blames the program by its declared name, not by a file (ADR-0004): the failure the user reads
+     * must still say where — here the main source, whose `program` is the one named.
+     */
+    fun testABlaiseErrorThatNamesTheProgramIsReportedAtItsFile() {
+        if (SystemInfo.isWindows) return
+        val mainSource = workDirectory.resolve("Bad.pas")
+        Files.writeString(mainSource, "program Hello;\nbegin\n  WriteLn(M);\nend.\n")
+        val blaise = workDirectory.resolve("blaise-stub.sh")
+        Files.writeString(
+            blaise,
+            """
+            #!/bin/sh
+            printf '%s\n' "${'$'}@" > "$recordedArguments"
+            echo '{"severity":"error","kind":"semantic","message":"Undeclared identifier M","line":3,"col":11,"unit":"Hello"}'
+            echo '{"severity":"error","kind":"semantic","message":"Lost","line":1,"col":1,"unit":"Elsewhere"}'
+            exit 1
+            """.trimIndent(),
+        )
+        blaise.toFile().setExecutable(true)
+        val settings = PascalToolchainSettings.getInstance(project)
+        settings.compilerKind = PascalCompilerKind.BLAISE
+        settings.state.blaiseExecutablePath = blaise.toString()
+        val configuration = PascalRunConfigurationType().configurationFactories.single()
+            .createTemplateConfiguration(project) as PascalRunConfiguration
+        configuration.mainSourcePath = mainSource.toString()
+        configuration.buildBeforeRun = true
+
+        val failure = try {
+            PascalProgramBuild.build(configuration, debugInfo = false)
+            null
+        } catch (e: ExecutionException) {
+            e
+        }
+
+        assertNotNull("a build that exits 1 has failed", failure)
+        val text = failure!!.message.orEmpty()
+        assertTrue(text, text.contains("$mainSource(3,11) Error: Undeclared identifier M"))
+        assertTrue(text, text.contains("Error: Lost (Elsewhere, line 1, column 1)"))
+        assertEquals("the compiler invoked is Blaise, in Blaise's words", "--source", compilerArguments().first())
     }
 
     private fun configuration(): PascalRunConfiguration {
