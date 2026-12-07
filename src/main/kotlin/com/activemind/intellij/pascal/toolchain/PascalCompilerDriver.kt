@@ -82,6 +82,10 @@ interface PascalCompilerDriver {
     val builtins: com.activemind.intellij.pascal.resolve.PascalBuiltinNames
         get() = com.activemind.intellij.pascal.resolve.PascalBuiltins
 
+    /** The primitive types and the types of literals, for expression typing. Free Pascal's by default. */
+    val primitives: com.activemind.intellij.pascal.types.PascalPrimitiveTypes
+        get() = com.activemind.intellij.pascal.types.FreePascalPrimitiveTypes
+
     /** The symbols the free-text extra arguments define, in this compiler's spellings. */
     fun definesIn(extraArguments: String): Set<String>
 

@@ -92,5 +92,8 @@ internal object PascalPostfixTyping {
 
     private val INTEGERS = setOf(
         "integer", "cardinal", "byte", "word", "longint", "longword", "int64", "qword", "shortint", "smallint",
+        // Blaise's. No dialect check here: a name is a Primitive only under the compiler that has it
+        // (`PascalPrimitiveTypes`), so `Int32` cannot arrive from a Free Pascal project.
+        "int", "int8", "int16", "int32", "uint", "uint8", "uint16", "uint32", "uint64",
     )
 }

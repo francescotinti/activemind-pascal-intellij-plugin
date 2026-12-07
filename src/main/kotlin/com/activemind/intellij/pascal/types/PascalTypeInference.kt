@@ -27,13 +27,9 @@ import com.intellij.psi.util.PsiTreeUtil
  */
 object PascalTypeInference {
 
-    private val PRIMITIVES = setOf(
-        "integer", "cardinal", "byte", "word", "longint", "longword", "int64", "qword",
-        "shortint", "smallint", "single", "double", "extended", "real", "currency",
-        "boolean", "bytebool", "wordbool", "longbool", "char", "widechar", "ansichar",
-        "string", "ansistring", "widestring", "unicodestring", "shortstring", "pointer",
-        "variant", "text",
-    )
+    /** The primitive types of the compiler [element]'s project builds with (ADR-0005). */
+    private fun primitivesOf(element: PsiElement): PascalPrimitiveTypes =
+        com.activemind.intellij.pascal.toolchain.PascalCompilerDriver.forProject(element.project).primitives
 
     /** The type of what a declaration declares. */
     fun typeOfDeclaration(declaration: PsiElement): PascalType = when (declaration) {
@@ -86,13 +82,13 @@ object PascalTypeInference {
         val single = expression.node.getChildren(null).singleOrNull()?.elementType
             ?: expression.node.elementType
         return when (single) {
-            PascalTypes.INTEGER_LITERAL -> PascalType.Primitive("Integer")
-            PascalTypes.REAL_LITERAL -> PascalType.Primitive("Double")
+            PascalTypes.INTEGER_LITERAL -> PascalType.Primitive(primitivesOf(expression).integerLiteral)
+            PascalTypes.REAL_LITERAL -> PascalType.Primitive(primitivesOf(expression).realLiteral)
             PascalTypes.STRING_LITERAL ->
                 // A one-character literal is a Char in Pascal, not a string.
-                if (text.length == 3 && text.startsWith("'")) PascalType.Primitive("Char")
+                if (text.length == 3 && text.startsWith("'")) PascalType.Primitive(primitivesOf(expression).characterLiteral)
                 else PascalType.Primitive("string")
-            PascalTypes.CHAR_CODE_LITERAL -> PascalType.Primitive("Char")
+            PascalTypes.CHAR_CODE_LITERAL -> PascalType.Primitive(primitivesOf(expression).characterLiteral)
             else -> null
         }
     }
@@ -121,7 +117,7 @@ object PascalTypeInference {
     private fun typeOfSimpleType(simpleType: PascalSimpleType): PascalType {
         val text = simpleType.text.trim()
         val key = text.substringAfterLast('.').toPascalKey()
-        if (key in PRIMITIVES) return PascalType.Primitive(text)
+        if (key in primitivesOf(simpleType).names) return PascalType.Primitive(text)
 
         // A type mention carries a reference; following it gives the declaration.
         val target = simpleType.reference?.resolve()
@@ -171,7 +167,7 @@ object PascalTypeInference {
         // Alias: `type TId = Integer;` or `type TOther = TSomething;`
         val aliased = typeRef.simpleType?.let { simple ->
             val key = simple.text.trim().substringAfterLast('.').toPascalKey()
-            if (key in PRIMITIVES) return PascalType.Primitive(simple.text.trim())
+            if (key in primitivesOf(simple).names) return PascalType.Primitive(simple.text.trim())
             (simple.reference?.resolve() as? PascalTypeDecl)?.let { namedTypeOf(it, depth + 1) }
         }
         return aliased ?: PascalType.Named(declaration.name ?: "?", declaration, null)
