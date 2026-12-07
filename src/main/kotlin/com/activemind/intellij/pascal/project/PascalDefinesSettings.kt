@@ -76,6 +76,17 @@ class PascalDefinesSettings(private val project: Project) {
         return configurationFor(virtualFile, file.viewProvider.contents)
     }
 
+    /**
+     * The dialect the project's files are read in: the one its compiler accepts (ADR-0005).
+     *
+     * One answer for the whole project, library files included — a Blaise project's library is Blaise's
+     * own sources, a Free Pascal project's is fpc's, and the two are never indexed together. It changes
+     * only with the compiler, and that write goes through [configurationChanged], which reparses and
+     * reindexes: a tree read in one dialect never outlives it.
+     */
+    fun dialect(): com.activemind.intellij.pascal.lang.PascalDialect =
+        PascalToolchainSettings.getInstance(project).driver.dialect
+
     fun isLibraryFile(file: VirtualFile?): Boolean {
         if (file == null) return false
         return PascalLibraryRoots.getInstance(project).allRoots().any { VfsUtilCore.isAncestor(it, file, false) }

@@ -68,6 +68,13 @@ interface PascalCompilerDriver {
      */
     val debuggableWithGdb: Boolean get() = true
 
+    /**
+     * The language this compiler accepts, which is the language the editor reads the project's files in
+     * (ADR-0005). Free Pascal unless a driver says otherwise.
+     */
+    val dialect: com.activemind.intellij.pascal.lang.PascalDialect
+        get() = com.activemind.intellij.pascal.lang.PascalDialect.FREE_PASCAL
+
     /** The symbols the free-text extra arguments define, in this compiler's spellings. */
     fun definesIn(extraArguments: String): Set<String>
 

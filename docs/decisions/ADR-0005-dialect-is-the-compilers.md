@@ -1,0 +1,69 @@
+# ADR-0005 — A file is read in the dialect of its project's compiler
+
+- **Status:** Accepted
+- **Date:** 2026-12-07 (the owner's instruction, given while the first Blaise lexer rules were being added
+  for every file)
+- **Context of decision:** the dialect phase of ADR-0004 (phase C), after Blaise became a toolchain.
+- **Supersedes / relates to:** extends ADR-0002 (the lexer and the parser already depend on the file's
+  configuration); answers the consequence ADR-0004 left open ("the dialect phase will need its own ADR");
+  `CLAUDE.md` §0.1 (the compiler is the authority on what compiles).
+
+## Context
+
+Blaise accepts forms Free Pascal does not: a multi-line string opened by three quotes at the end of a line,
+digit separators (`1_000`), `[Unretained]` before a field, `static function`, `reference to` routine types,
+anonymous routines and lambdas in expressions, a generic method defined outside its class, a `var`
+declared among statements. Measured on Blaise 0.16.2's own RTL and standard library (162 files), these —
+and nothing else specific to Blaise — are what the grammar of 1.44.1 could not read.
+
+None of them is valid Free Pascal 3.2, so one grammar could read both languages: nothing fpc compiles
+would be read differently. That was the first implementation, and it was wrong. An editor that accepts
+`X := 1_000;` or `F := A -> A + 1;` in a Free Pascal project agrees with code the project's compiler
+refuses. The plugin's contract is that the compiler is the authority and the editor's model follows it
+(§0.1); "the compiler would have said so anyway" turns the editor into a superset of every compiler it
+knows, and every later dialect would widen it further. The owner stopped it on sight.
+
+## Decision
+
+1. **The dialect is a property of the file, and it is the dialect of the compiler the project builds
+   with**: `PascalCompilerDriver.dialect`, asked through `PascalDefinesSettings.dialect()`. It is never
+   guessed from the text, from the extension or from a directive.
+2. **Free Pascal is the default wherever no dialect is given** — a lexer made without one, a builder
+   nobody told. A Free Pascal project is read exactly as it was before Blaise existed here: the Free
+   Pascal corpus numbers are *identical* before and after every Blaise rule, not "no worse".
+3. **Every Blaise-only form is behind a guard**, in the lexer (`PascalLexer.setBlaise`: off, each rule
+   yields the tokens it always did) and in the grammar (`<<blaiseDialect>>` in front of the rule: off, the
+   rule cannot match, pin or recover). `PascalFileElementType` gives the dialect to both, beside the
+   conditional configuration of ADR-0002.
+4. **A change of compiler is a change of configuration**: it goes through
+   `PascalDefinesSettings.configurationChanged()`, which reparses and reindexes, so no tree or stub read
+   in one dialect outlives it (0-bis 14).
+5. **Each form has two tests**: read under Blaise, with names and resolution asserted; and the same text
+   under Free Pascal, where it is a syntax error.
+6. **What Free Pascal itself accepts is not dialect.** The `asm … end` routine body found by the same
+   measurement is fpc's syntax, missing for fpc too: a plain fix, for every file.
+
+## Consequences
+
+- One grammar file and one generated parser serve both dialects; the guard is a zero-width external rule,
+  cheap, and absent from the tree.
+- Forms that Free Pascal's trunk (3.3.1) or Delphi also have — attributes, anonymous functions,
+  `reference to` — are still rejected in a Free Pascal project: the supported baseline is 3.2.2
+  (0-bis 7), which has none of them. When the baseline moves, the guard of that form is what changes.
+- The dialect is the project's, so a Blaise project's library (Blaise's own sources) and its dependencies
+  are read as Blaise, and a project cannot mix the two. A PasBuild reactor with modules for different
+  compilers is one IDE module with one compiler (ADR-0004) and is read in that one's dialect.
+- Scans that read text without a file (`PascalConditionalBranches`, `PascalIncludes`, the identifier
+  check) keep the Free Pascal lexer. The one observable difference: a directive written *inside* a
+  Blaise multi-line string is seen as a directive by those scans. Not met in Blaise's own sources.
+- The corpus test takes the compiler as an input (`PASCAL_CORPUS_COMPILER=blaise`), because a corpus is
+  only meaningful in the dialect it is written in.
+
+## Alternatives considered
+
+- **One grammar for every file.** Built first, rejected by the owner: see Context.
+- **A second language (`Language("Blaise")`) with its own file type and parser.** Rejected: the files are
+  `.pas` either way, so the type could not be decided by extension, and every extension point of the
+  plugin would have to be registered twice.
+- **A dialect per file from a directive or a marker in the text.** Rejected: Blaise has none, and a guess
+  from the text is exactly the kind of answer the plugin does not give.

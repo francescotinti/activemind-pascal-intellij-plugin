@@ -78,6 +78,24 @@ public class PascalParserUtil extends GeneratedParserUtilBase {
         return true;
     }
 
+    private static final Key<com.activemind.intellij.pascal.lang.PascalDialect> DIALECT = Key.create("pascal.dialect");
+
+    /** Called once by `PascalFileElementType`, before the parse: the dialect of the file being parsed (ADR-0005). */
+    public static void setDialect(PsiBuilder builder, com.activemind.intellij.pascal.lang.PascalDialect dialect) {
+        builder.putUserData(DIALECT, dialect);
+    }
+
+    /**
+     * Zero-width guard in front of every rule only Blaise has: true when the file is read as Blaise.
+     *
+     * A builder nobody gave a dialect to reads Free Pascal. That is the safe side: a Free Pascal project
+     * must be read exactly as before the Blaise rules existed, so a rule behind this guard cannot match,
+     * cannot pin and cannot recover there — it is as if it were not in the grammar.
+     */
+    public static boolean blaiseDialect(PsiBuilder builder, int level) {
+        return builder.getUserData(DIALECT) == com.activemind.intellij.pascal.lang.PascalDialect.BLAISE;
+    }
+
     /**
      * Consumes exactly one token, whatever it is.
      *

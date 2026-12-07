@@ -1,5 +1,6 @@
 package com.activemind.intellij.pascal.editor.highlighting
 
+import com.activemind.intellij.pascal.lang.PascalDialect
 import com.activemind.intellij.pascal.lexer.PascalLexerAdapter
 import com.activemind.intellij.pascal.psi.PascalTokenSets
 import com.activemind.intellij.pascal.psi.PascalTypes
@@ -15,9 +16,11 @@ import com.intellij.psi.tree.IElementType
  * Maps tokens to colour keys. Colours are never hard-coded: every key inherits from
  * [DefaultLanguageHighlighterColors] so it follows the user's theme (CLAUDE.md §8.6).
  */
-class PascalSyntaxHighlighter : SyntaxHighlighterBase() {
+class PascalSyntaxHighlighter(
+    private val dialect: PascalDialect = PascalDialect.FREE_PASCAL,
+) : SyntaxHighlighterBase() {
 
-    override fun getHighlightingLexer(): Lexer = PascalLexerAdapter()
+    override fun getHighlightingLexer(): Lexer = PascalLexerAdapter(dialect)
 
     override fun getTokenHighlights(tokenType: IElementType): Array<TextAttributesKey> = when {
         PascalTokenSets.KEYWORDS.contains(tokenType) -> KEYWORD_KEYS

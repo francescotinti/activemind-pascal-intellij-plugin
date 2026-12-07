@@ -18,7 +18,11 @@ import com.intellij.psi.tree.TokenSet
 
 class PascalParserDefinition : ParserDefinition {
 
-    override fun createLexer(project: Project?): Lexer = PascalLexerAdapter()
+    /** Not the lexer files are parsed with — that is `PascalFileElementType`'s — but in the same dialect. */
+    override fun createLexer(project: Project?): Lexer = PascalLexerAdapter(
+        project?.let { com.activemind.intellij.pascal.project.PascalDefinesSettings.getInstance(it).dialect() }
+            ?: com.activemind.intellij.pascal.lang.PascalDialect.FREE_PASCAL,
+    )
 
     override fun createParser(project: Project?): PsiParser = PascalParser()
 

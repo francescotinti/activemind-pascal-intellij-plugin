@@ -1,6 +1,9 @@
 package com.activemind.intellij.pascal.corpus
 
 import com.activemind.intellij.pascal.lang.PascalFileType
+import com.activemind.intellij.pascal.project.PascalDefinesSettings
+import com.activemind.intellij.pascal.toolchain.PascalCompilerKind
+import com.activemind.intellij.pascal.toolchain.PascalToolchainSettings
 import com.intellij.psi.PsiErrorElement
 import com.intellij.psi.PsiFileFactory
 import com.intellij.psi.util.PsiTreeUtil
@@ -42,6 +45,32 @@ import kotlin.io.path.readText
 class PascalCorpusTest : BasePlatformTestCase() {
 
     private data class FileOutcome(val path: Path, val lines: Int, val errors: Int, val millis: Long)
+
+    /**
+     * The compiler whose dialect the corpus is written in (ADR-0005): `PASCAL_CORPUS_COMPILER=blaise` for
+     * Blaise's own sources, Free Pascal otherwise. The light project is shared, so the choice is undone.
+     */
+    private val compiler: PascalCompilerKind = PascalCompilerKind.byName(System.getenv("PASCAL_CORPUS_COMPILER")?.uppercase())
+
+    override fun setUp() {
+        super.setUp()
+        choose(compiler)
+    }
+
+    override fun tearDown() {
+        try {
+            choose(PascalCompilerKind.FPC)
+        } finally {
+            super.tearDown()
+        }
+    }
+
+    private fun choose(kind: PascalCompilerKind) {
+        val state = PascalToolchainSettings.getInstance(project).state
+        if (state.compilerKind == kind.name) return
+        state.compilerKind = kind.name
+        PascalDefinesSettings.getInstance(project).configurationChanged()
+    }
 
     fun testCorpusParsesWithoutFailing() {
         val roots = corpusRoots()
@@ -185,6 +214,7 @@ class PascalCorpusTest : BasePlatformTestCase() {
         val clean = outcomes.count { it.errors == 0 }
         val text = buildString {
             appendLine("Pascal corpus report")
+            appendLine("compiler: ${compiler.displayName}")
             appendLine("roots: ${roots.joinToString(", ")}")
             appendLine("files: ${outcomes.size}   lines: $lines")
             appendLine("clean parses: $clean (${"%.2f".format(clean * 100.0 / outcomes.size)}%)")

@@ -116,8 +116,12 @@ class PascalStubDefinition : LanguageStubDefinition {
      * C-style compound assignments, a calling convention after a procedural type, and the `uses` recovery.
      *
      * Version 16 is a grammar change: `asm … end` as the body of a routine.
+     *
+     * Version 17 is the version-13 kind: no grammar change, but in a project whose compiler is Blaise the
+     * lexer reads multi-line strings and digit separators as one token each (ADR-0005), so a file already
+     * indexed there parses into a different tree.
      */
-    override val stubVersion: Int get() = 16
+    override val stubVersion: Int get() = 17
 
     override val builder: StubBuilder get() = PascalStubBuilder()
 }

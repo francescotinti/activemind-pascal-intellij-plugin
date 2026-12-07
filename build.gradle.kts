@@ -325,6 +325,8 @@ tasks.register<Test>("corpusTest") {
     testLogging { showStandardStreams = true }
 
     System.getenv("PASCAL_CORPUS_DIR")?.let { environment("PASCAL_CORPUS_DIR", it) }
+    // Which compiler's dialect the corpus is read in (ADR-0005): `blaise` for Blaise's own sources.
+    System.getenv("PASCAL_CORPUS_COMPILER")?.let { environment("PASCAL_CORPUS_COMPILER", it) }
 
     // The result depends on which corpus is present, which Gradle cannot see.
     outputs.upToDateWhen { false }

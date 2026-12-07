@@ -73,6 +73,38 @@ import static com.activemind.intellij.pascal.psi.PascalTypes.*;
   /** Start offset of a multi-line construct, so it is emitted as ONE token. */
   private int tokenStart;
 
+  /**
+   * Whether the text is read as Blaise's dialect (ADR-0005). The dialect is a property of the file — the
+   * compiler its project builds with — so it is given by whoever creates the lexer, and it never changes
+   * while a text is being read. Off, every rule below yields exactly the tokens it did before the flag
+   * existed: a form only Blaise has stays the error Free Pascal says it is.
+   */
+  private boolean blaise;
+
+  public void setBlaise(boolean blaise) {
+    this.blaise = blaise;
+  }
+
+  /**
+   * A number written with digit separators (`1_000`), which only Blaise has. For Free Pascal the number
+   * ends before the first `_` and the rest is put back, to be read as the identifier it then is.
+   */
+  private IElementType separatedNumber(boolean mayBeReal) {
+    if (blaise) {
+      return mayBeReal ? REAL_LITERAL : INTEGER_LITERAL;
+    }
+    CharSequence text = yytext();
+    int end = 0;
+    boolean real = false;
+    while (end < text.length() && text.charAt(end) != '_') {
+      char c = text.charAt(end);
+      real |= mayBeReal && (c == '.' || c == 'e' || c == 'E');
+      end++;
+    }
+    yypushback(text.length() - end);
+    return real ? REAL_LITERAL : INTEGER_LITERAL;
+  }
+
   private IElementType keywordOrIdentifier() {
     IElementType keyword = KEYWORDS.get(yytext().toString().toLowerCase(Locale.ROOT));
     return keyword != null ? keyword : IDENTIFIER;
@@ -95,6 +127,7 @@ import static com.activemind.intellij.pascal.psi.PascalTypes.*;
 %state BRACE_DIRECTIVE
 %state PAREN_COMMENT
 %state PAREN_DIRECTIVE
+%state TRIPLE_STRING
 
 WHITE_SPACE_CHAR = [\ \t\f\r\n]
 IDENT            = [a-zA-Z_][a-zA-Z0-9_]*
@@ -111,6 +144,21 @@ OCT_LITERAL      = "&" [0-7]+
 EXPONENT         = [eE] [+-]? {DIGITS}
 REAL             = {DIGITS} "." {DIGITS} {EXPONENT}? | {DIGITS} {EXPONENT}
 CHAR_CODE        = "#" ({DIGITS} | "$" [0-9a-fA-F]+)
+
+// `1_000_000`, `$FF_FF`, `%1010_1010`, `1_0.5`, `1e1_0` — Blaise's digit separators (measured on 0.16.2).
+// These match only where the strict rules above stop short, because of two equally long matches the rule
+// written first wins; `separatedNumber` decides by dialect what the run is.
+SEP_DIGITS       = [0-9] [0-9_]*
+SEP_HEX          = "$" [0-9a-fA-F] [0-9a-fA-F_]*
+SEP_BIN          = "%" [01] [01_]*
+SEP_EXPONENT     = [eE] [+-]? {SEP_DIGITS}
+SEP_REAL         = {SEP_DIGITS} "." {SEP_DIGITS} {SEP_EXPONENT}? | {SEP_DIGITS} {SEP_EXPONENT}
+
+// Blaise's multi-line string: three quotes DIRECTLY followed by a line break, running to the next three
+// quotes wherever they are (measured on 0.16.2: one blank after the opener and it is the old escaped
+// quote again, as in '''abc''').
+TRIPLE_QUOTE     = "'''"
+TRIPLE_OPEN      = {TRIPLE_QUOTE} \r? \n
 
 // A string literal may contain doubled apostrophes. An unterminated one stops at end of line
 // and is still returned as STRING_LITERAL so the parser can recover.
@@ -142,6 +190,15 @@ LINE_COMMENT_TXT = "//" [^\r\n]*
   {BIN_LITERAL}         { return INTEGER_LITERAL; }
   {OCT_LITERAL}         { return INTEGER_LITERAL; }
   {CHAR_CODE}           { return CHAR_CODE_LITERAL; }
+  {SEP_REAL}            { return separatedNumber(true); }
+  {SEP_DIGITS}          { return separatedNumber(false); }
+  {SEP_HEX}             { return separatedNumber(false); }
+  {SEP_BIN}             { return separatedNumber(false); }
+
+  // Longer than anything the two string rules below match at this position, so it is chosen; for Free
+  // Pascal the line break is put back and the token is the unclosed string it always was.
+  {TRIPLE_OPEN}         { if (blaise) { tokenStart = zzStartRead; yybegin(TRIPLE_STRING); }
+                          else { yypushback(yylength() - 3); return STRING_LITERAL; } }
 
   {STRING}              { return STRING_LITERAL; }
   {STRING_UNCLOSED}     { return STRING_LITERAL; }
@@ -203,5 +260,12 @@ LINE_COMMENT_TXT = "//" [^\r\n]*
 <PAREN_DIRECTIVE> {
   "*)"                  { return finishSpan(COMPILER_DIRECTIVE); }
   <<EOF>>               { return finishSpan(COMPILER_DIRECTIVE); }
+  [^]                   { }
+}
+
+// Unterminated, it is one token to the end of the file, as a comment is.
+<TRIPLE_STRING> {
+  {TRIPLE_QUOTE}        { return finishSpan(STRING_LITERAL); }
+  <<EOF>>               { return finishSpan(STRING_LITERAL); }
   [^]                   { }
 }

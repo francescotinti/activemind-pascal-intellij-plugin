@@ -32,6 +32,9 @@ object BlaiseCompilerDriver : PascalCompilerDriver {
     override fun describe(message: PascalCompilerMessage, fileOfUnit: (String) -> Path?): String =
         BlaiseDiagnostics.describe(message, fileOfUnit)
 
+    override val dialect: com.activemind.intellij.pascal.lang.PascalDialect
+        get() = com.activemind.intellij.pascal.lang.PascalDialect.BLAISE
+
     /** Blaise emits OPDF for its own debugger, `pdr`; there is no DWARF for GDB to read (ADR-0004). */
     override val debuggableWithGdb: Boolean get() = false
 

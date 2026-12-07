@@ -21,7 +21,7 @@ import com.intellij.psi.tree.IFileElementType
  * The platform's default `doParseContents` asks the parser definition for a lexer, which knows the project
  * and nothing else. The conditional configuration is a property of the *file* — strict for a unit of the
  * project, lenient for a library file or a fragment (`PascalDefinesSettings.configurationFor`) — so the
- * lexer has to be built here, where the file is known. Everything else is what the default does: the same
+ * lexer has to be built here, where the file is known. So is the dialect (ADR-0005). Everything else is what the default does: the same
  * builder factory, the same parser. The configuration is read from the view provider's contents, never from
  * `file.text`, which would parse the file to parse the file.
  */
@@ -29,9 +29,14 @@ class PascalFileElementType : IFileElementType(PascalLanguage) {
 
     override fun doParseContents(chameleon: ASTNode, psi: PsiElement): ASTNode? {
         val project = psi.project
-        val configuration = PascalDefinesSettings.getInstance(project).configurationFor(psi.containingFile)
-        val lexer = PascalConditionalLexer(PascalLexerAdapter(), configuration)
+        val settings = PascalDefinesSettings.getInstance(project)
+        val configuration = settings.configurationFor(psi.containingFile)
+        // The dialect goes to both halves (ADR-0005): the lexer for the tokens only Blaise has, the builder
+        // for the rules of `Pascal.bnf` that `<<blaiseDialect>>` guards.
+        val dialect = settings.dialect()
+        val lexer = PascalConditionalLexer(PascalLexerAdapter(dialect), configuration)
         val builder = PsiBuilderFactory.getInstance().createBuilder(project, chameleon, lexer, language, chameleon.chars)
+        PascalParserUtil.setDialect(builder, dialect)
         val parser = LanguageParserDefinitions.INSTANCE.forLanguage(language).createParser(project)
         if ((psi.containingFile as? PascalFile)?.isDebuggerFragment == true) return parseExpression(builder, parser)
         return parser.parse(this, builder).firstChildNode
