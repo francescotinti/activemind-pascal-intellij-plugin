@@ -149,7 +149,10 @@ defines of the profiles you choose, the main source and the unit paths into the 
 again to reload. A *PasBuild* run configuration runs goals (`compile`, `test`, `package`…) with clickable
 compiler errors, and *Build with PasBuild* on a Free Pascal configuration makes Run and Debug build through
 `pasbuild compile` — Debug needs a profile in `project.xml` that passes `-g` (by default the one named
-`debug`). External dependencies are not located yet, and a reactor is one IDE module.
+`debug`). With `pasbuild` available the import asks it for the exact configuration (`pasbuild resolve
+--offline`, on *Import* only) and indexes dependency sources outside the project as the read-only library
+*PasBuild Dependencies*; a dependency installed as compiled units has no sources to read and stays unresolved
+in the editor. A reactor is one IDE module.
 
 **Debugging.** On Linux, with GDB: the *Debug* button on a *Free Pascal* configuration builds with debug
 information and stops on your breakpoints — on a condition written in Pascal, as a log or temporary

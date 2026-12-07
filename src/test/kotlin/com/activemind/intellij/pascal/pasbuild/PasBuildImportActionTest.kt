@@ -78,4 +78,34 @@ class PasBuildImportActionTest : BasePlatformTestCase() {
         pinTarget("win64")
         assertTrue(PasBuildImportAction.planFor(project, reactor, emptyList()).executable.toString().endsWith("app.exe"))
     }
+
+    /** The action's plan with the tool's answer: a directory outside the project that holds sources is a library root. */
+    fun testTheToolsAnswerReachesThePlan() {
+        val root = myFixture.addFileToProject(
+            "tool/project.xml",
+            "<project><name>tool</name><build><mainSource>Tool.pas</mainSource></build></project>",
+        ).virtualFile
+        val reactor = PasBuildProjectService.getInstance(project).reactor(root)!!
+        val outside = java.nio.file.Files.createTempDirectory("pasbuild-outside").toRealPath()
+        try {
+            java.nio.file.Files.writeString(outside.resolve("Vend.pas"), "unit Vend;\ninterface\nimplementation\nend.\n")
+            val directory = reactor.root.directory
+            val resolved = PasBuildResolved(
+                listOf(
+                    PasBuildResolvedModule(
+                        name = "tool", directory = directory, type = PasBuildProjectType.APPLICATION,
+                        defines = listOf("FROMTOOL"), unitPaths = listOf(outside), dependencies = emptyList(),
+                        sourceDirectory = null, testSourceDirectory = null, outputDirectory = null, executable = null,
+                    ),
+                ),
+            )
+
+            val plan = PasBuildImportAction.planFor(project, reactor, emptyList(), resolved)
+
+            assertEquals(listOf(outside), plan.libraryRoots)
+            assertEquals(listOf("FROMTOOL"), plan.defines)
+        } finally {
+            outside.toFile().deleteRecursively()
+        }
+    }
 }

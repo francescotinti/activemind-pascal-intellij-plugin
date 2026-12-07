@@ -20,6 +20,28 @@ object PasBuildImportSummary {
         section("pasbuild.import.summary.warnings", plan.warnings)
     }
 
+    /**
+     * What to say once the import is applied. When PasBuild was asked, the plan applied is not the one
+     * the dialog showed: whatever the answer added — libraries, things noticed — is said here, and so is
+     * a failure to get an answer.
+     */
+    fun outcome(shown: PasBuildImportPlan, applied: PasBuildImportPlan, resolveFailure: String?): String = buildString {
+        append(PascalBundle.message("pasbuild.import.done", applied.sourceRoots.size))
+        if (applied.libraryRoots.isNotEmpty()) {
+            append(PascalBundle.message("pasbuild.import.done.libraries", applied.libraryRoots.size))
+        }
+        resolveFailure?.let {
+            append("\n")
+            append(PascalBundle.message("pasbuild.import.done.resolveFailed", it))
+        }
+        val noticed = applied.warnings - shown.warnings.toSet()
+        if (noticed.isNotEmpty()) {
+            append("\n")
+            append(PascalBundle.message("pasbuild.import.done.noticed"))
+            noticed.forEach { append("\n").append(it) }
+        }
+    }
+
     private fun StringBuilder.section(titleKey: String, entries: List<String>) {
         if (entries.isEmpty()) return
         appendLine()

@@ -18,6 +18,14 @@ Engineering detail — decisions, verified facts and things deliberately left ou
   again reloads: what the previous import added is replaced, what you configured by hand is left alone.
   `project.xml` is never modified and nothing is imported just because a project was opened.
 
+- **Dependencies of a PasBuild project in the editor.** When `pasbuild` is available, the import dialog offers
+  (ticked) to ask PasBuild itself: on *Import* the plugin runs `pasbuild resolve --offline` — nothing is
+  compiled, nothing is downloaded — and uses its answer for the directories, the defines and the executable.
+  Source directories outside the project that the project compiles against (a unit path that leaves it, a
+  sibling project) are indexed as a read-only library, **PasBuild Dependencies** under *External Libraries*:
+  their units resolve, complete and open with Ctrl+Click. If PasBuild cannot answer — a dependency that is not
+  installed, a broken file — the import goes ahead with what `project.xml` says and tells you PasBuild's reason.
+
 - **PasBuild goals as a run configuration** (*Run → Edit Configurations → PasBuild*, or right-click a
   `project.xml` → Run): `compile`, `test`, `package`, `clean` and the other goals, with profiles (`-p`), a module
   (`-m`), verbose and offline switches. A compile error in the console is a link to the file — PasBuild and fpc
@@ -33,10 +41,15 @@ Engineering detail — decisions, verified facts and things deliberately left ou
 
 - **Settings → Tools → Free Pascal → PasBuild executable.** Optional; empty means the `pasbuild` on the `PATH`.
 
+### Fixed
+- **Setting the Free Pascal sources directory took effect only after reopening the project.** The RTL was
+  indexed at the next open instead of when *Apply* was pressed; the same held for a Lazarus import that changed
+  the target. Now the sources are indexed at once.
+
 ### Known limits
-- *Build with PasBuild* is off by default: an existing configuration keeps calling `fpc`. External
-  dependencies (`<dependencies>`) are named in the import summary but not located, so their
-  units are unresolved in the editor.
+- *Build with PasBuild* is off by default: an existing configuration keeps calling `fpc`.
+- A dependency installed in PasBuild's repository (`~/.pasbuild/repository`) is compiled units without
+  sources: the build finds it, the editor cannot resolve its names, and the import says which ones.
 - A reactor is one IDE module: two PasBuild modules declaring a unit of the same name are ambiguous.
 - A directory compiled only on another platform (`<path condition="WINDOWS">`) stays visible in the editor; the
   import says which ones.

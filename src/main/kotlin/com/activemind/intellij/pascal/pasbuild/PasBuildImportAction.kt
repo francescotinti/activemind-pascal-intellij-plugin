@@ -45,15 +45,36 @@ class PasBuildImportAction : AnAction() {
         val settings = PasBuildSettings.getInstance(project)
         // The file imported last time comes first, so a reload is one click on Import.
         val ordered = candidates.sortedByDescending { it.reactor.root.projectFile.toString() == settings.state.projectFilePath }
-        val dialog = PasBuildImportDialog(project, ordered, settings.state.activeProfiles) { candidate, profiles ->
+        val pasbuild = PasBuildExecutable.resolve(settings.state.pasbuildExecutablePath)
+        val dialog = PasBuildImportDialog(project, ordered, settings.state.activeProfiles, pasbuild != null) { candidate, profiles ->
             planFor(project, candidate.reactor, profiles)
         }
         if (!dialog.showAndGet()) return
 
-        val plan = dialog.plan()
+        val shown = dialog.plan()
+        val profiles = dialog.profiles()
+        // The one process of an import, and only because the dialog said it would run (§27.4).
+        val outcome = if (dialog.askPasBuild && pasbuild != null) {
+            runCatching { PasBuildResolve.run(project, pasbuild, shown.projectFile, profiles) }
+                .getOrElse { PasBuildResolveOutcome.Failed(it.message ?: it.javaClass.simpleName) }
+        } else {
+            null
+        }
+        val plan = when (outcome) {
+            is PasBuildResolveOutcome.Resolved -> underProgress(project) {
+                planFor(project, dialog.candidate.reactor, profiles, outcome.resolved)
+            } ?: shown
+            else -> shown
+        }
+        val failure = (outcome as? PasBuildResolveOutcome.Failed)?.reason
+
         val fingerprint = underProgress(project) { service.fingerprintOf(dialog.candidate.file) }
         PasBuildImporter.apply(project, plan, fingerprint)
-        notify(project, PascalBundle.message("pasbuild.import.done", plan.sourceRoots.size))
+        notify(
+            project,
+            PasBuildImportSummary.outcome(shown, plan, failure),
+            if (failure == null) NotificationType.INFORMATION else NotificationType.WARNING,
+        )
     }
 
     private fun <T> underProgress(project: Project, work: () -> T): T? =
@@ -66,10 +87,10 @@ class PasBuildImportAction : AnAction() {
             )
         }.getOrNull()
 
-    private fun notify(project: Project, message: String) {
+    private fun notify(project: Project, message: String, type: NotificationType = NotificationType.INFORMATION) {
         NotificationGroupManager.getInstance()
             .getNotificationGroup(NOTIFICATION_GROUP)
-            .createNotification(PascalBundle.message("pasbuild.import.title"), message, NotificationType.INFORMATION)
+            .createNotification(PascalBundle.message("pasbuild.import.title"), message, type)
             .notify(project)
     }
 
@@ -78,7 +99,12 @@ class PasBuildImportAction : AnAction() {
         private const val NOTIFICATION_GROUP = "Object Pascal"
 
         /** The plan for the project's configured target: its symbols decide the conditional paths. */
-        fun planFor(project: Project, reactor: PasBuildReactor, profiles: List<String>): PasBuildImportPlan {
+        fun planFor(
+            project: Project,
+            reactor: PasBuildReactor,
+            profiles: List<String>,
+            resolved: PasBuildResolved? = null,
+        ): PasBuildImportPlan {
             val toolchain = PascalToolchainSettings.getInstance(project)
             val os = toolchain.state.targetOs.trim().lowercase().ifEmpty { PascalLibrarySources.hostOs() }
             val cpu = toolchain.state.targetCpu.trim().lowercase().ifEmpty { PascalLibrarySources.hostCpu() }
@@ -88,6 +114,7 @@ class PasBuildImportAction : AnAction() {
                 activeProfiles = profiles,
                 isDefined = { symbol -> target.stateOf(symbol) == PascalDefineState.DEFINED },
                 windows = os.startsWith("win"),
+                resolved = resolved,
             )
         }
     }

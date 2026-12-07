@@ -204,4 +204,77 @@ class PasBuildIntegrationTest {
                 root.resolve("core/target") in plan.excludedRoots,
         )
     }
+
+    /** The plugin's own sequence for an import that asks the tool: request, process, interpretation. */
+    private fun resolve(projectFile: Path, profiles: List<String> = emptyList()): PasBuildResolveOutcome {
+        val request = PasBuildResolve.requestFor(requirePasBuild(), projectFile, profiles)
+        val output = CapturingProcessHandler(PasBuildCommandLineBuilder.commandLineFor(request)).runProcess(120_000)
+        return PasBuildResolve.interpret(output.exitCode, output.stdout, output.stderr)
+    }
+
+    /**
+     * A unit path that leaves the project. The witness is the compiler: the directory the plan calls a
+     * library root is the one `pasbuild compile` found `Vendor` in — read against the source directory
+     * instead of the project directory it would name a directory that does not exist.
+     */
+    @Test
+    fun aUnitPathOutsideTheProjectBecomesALibraryRootTheCompilerAlsoUses() {
+        val root = workspace(
+            "app/project.xml" to """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <project>
+                  <name>app</name>
+                  <version>1.0.0</version>
+                  <build>
+                    <mainSource>App.pas</mainSource>
+                    <unitPaths><path>../vendor</path></unitPaths>
+                  </build>
+                </project>""",
+            "app/src/main/pascal/App.pas" to """
+                program App;
+                {${'$'}mode objfpc}{${'$'}H+}
+                uses Vendor;
+                begin
+                  WriteLn(Thrice(14));
+                end.""",
+            "vendor/Vendor.pas" to helper.replace("Helper", "Vendor").replace("Twice", "Thrice").replace("A * 2", "A * 3"),
+        )
+        val projectFile = root.resolve("app/project.xml")
+        val reactor = PasBuildReactorReader.read(projectFile) { it.takeIf(Files::isRegularFile)?.let(Files::readString) }!!
+
+        val outcome = resolve(projectFile)
+
+        assertTrue(outcome.toString(), outcome is PasBuildResolveOutcome.Resolved)
+        val plan = PasBuildImport.plan(reactor, resolved = (outcome as PasBuildResolveOutcome.Resolved).resolved)
+        assertEquals(listOf(root.resolve("vendor")), plan.libraryRoots)
+        assertEquals(listOf(root.resolve("app/src/main/pascal")), plan.sourceRoots)
+        assertEquals(root.resolve("app/target/app"), plan.executable)
+
+        val request = PasBuildRequest(requirePasBuild(), projectFile, listOf("compile"))
+        val build = CapturingProcessHandler(PasBuildCommandLineBuilder.commandLineFor(request)).runProcess(120_000)
+        assertEquals(build.stdout + build.stderr, 0, build.exitCode)
+        assertTrue(Files.isExecutable(plan.executable!!))
+    }
+
+    /** `--offline` is in the request: a dependency nobody installed is a reason, not a download. */
+    @Test
+    fun aDependencyThatIsNotInstalledIsAReasonNotADownload() {
+        val root = workspace(
+            "project.xml" to """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <project>
+                  <name>needy</name>
+                  <version>1.0.0</version>
+                  <build><mainSource>Main.pas</mainSource></build>
+                  <dependencies><dependency><name>zz-not-installed-anywhere</name><version>9.9.9</version></dependency></dependencies>
+                </project>""",
+            "src/main/pascal/Main.pas" to "program Main;\nbegin\nend.",
+        )
+
+        val outcome = resolve(root.resolve("project.xml"))
+
+        assertTrue(outcome.toString(), outcome is PasBuildResolveOutcome.Failed)
+        val reason = (outcome as PasBuildResolveOutcome.Failed).reason
+        assertTrue(reason, reason.contains("zz-not-installed-anywhere") && reason.contains("offline"))
+    }
 }

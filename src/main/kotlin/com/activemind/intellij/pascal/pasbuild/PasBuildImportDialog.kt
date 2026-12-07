@@ -5,6 +5,7 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.DialogWrapper
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.ui.DocumentAdapter
+import com.intellij.ui.components.JBCheckBox
 import com.intellij.ui.components.JBLabel
 import com.intellij.ui.components.JBScrollPane
 import com.intellij.ui.components.JBTextArea
@@ -27,6 +28,8 @@ class PasBuildImportDialog(
     project: Project,
     private val candidates: List<PasBuildCandidate>,
     initialProfiles: List<String>,
+    /** Whether a `pasbuild` executable was found: without one the tool cannot be asked, and that is said. */
+    private val canAskPasBuild: Boolean,
     private val planFor: (PasBuildCandidate, List<String>) -> PasBuildImportPlan,
 ) : DialogWrapper(project) {
 
@@ -34,6 +37,9 @@ class PasBuildImportDialog(
 
     private val profilesField = JBTextField(initialProfiles.joinToString(","))
     private val declaredProfiles = JBLabel()
+    private val askPasBuildBox = JBCheckBox(PascalBundle.message("pasbuild.import.askPasBuild"), canAskPasBuild).apply {
+        isEnabled = canAskPasBuild
+    }
     private val summary = JBTextArea(16, 84).apply {
         isEditable = false
         lineWrap = false
@@ -51,10 +57,13 @@ class PasBuildImportDialog(
 
     val candidate: PasBuildCandidate get() = selected
 
-    /** The plan as it stands, for the caller to apply. Recomputed on every change, never cached. */
+    /** The plan as it stands — the estimate from the project files. Recomputed on every change, never cached. */
     fun plan(): PasBuildImportPlan = planFor(selected, profiles())
 
-    private fun profiles(): List<String> =
+    /** Whether Import should run `pasbuild resolve` first; the dialog says so beside the box. */
+    val askPasBuild: Boolean get() = canAskPasBuild && askPasBuildBox.isSelected
+
+    fun profiles(): List<String> =
         profilesField.text.split(',', ' ', ';').map(String::trim).filter(String::isNotEmpty)
 
     override fun createCenterPanel(): JComponent = panel {
@@ -74,6 +83,13 @@ class PasBuildImportDialog(
             cell(profilesField).align(AlignX.FILL)
         }
         row("") { cell(declaredProfiles) }
+        row {
+            cell(askPasBuildBox).comment(
+                PascalBundle.message(
+                    if (canAskPasBuild) "pasbuild.import.askPasBuild.comment" else "pasbuild.import.askPasBuild.unavailable",
+                ),
+            )
+        }
         row {
             cell(JBScrollPane(summary)).align(AlignX.FILL)
         }

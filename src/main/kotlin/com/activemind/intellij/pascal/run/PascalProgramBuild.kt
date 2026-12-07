@@ -9,16 +9,20 @@ import com.activemind.intellij.pascal.toolchain.PascalToolchainSettings
 import com.intellij.execution.ExecutionException
 import com.intellij.execution.configurations.GeneralCommandLine
 import com.intellij.execution.process.CapturingProcessHandler
+import com.intellij.execution.process.ProcessEvent
+import com.intellij.execution.process.ProcessListener
 import com.intellij.execution.process.ProcessOutput
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.util.Key
 import com.intellij.platform.ide.progress.runWithModalProgressBlocking
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.job
 import kotlinx.coroutines.withContext
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.coroutines.coroutineContext
 
 /** What a build produced and what the launcher needs to run it: Run and Debug both start from here. */
@@ -138,9 +142,18 @@ object PascalProgramBuild {
         throw ExecutionException(PascalBundle.message("run.build.failed") + "\n" + detail)
     }
 
-    /** A build tool's process under a modal, cancellable progress: every builder waits the same way. */
-    fun runUnderProgress(project: Project, title: String, commandLine: GeneralCommandLine): ProcessOutput =
-        runWithModalProgressBlocking(project, title) { runCompiler(commandLine) }
+    /**
+     * A build tool's process under a modal, cancellable progress: every builder waits the same way.
+     *
+     * @param outputLimit when given, the process is killed once it has written this many characters: for
+     *   a tool whose whole answer is read and parsed (§27.1), where a build's log would simply scroll.
+     */
+    fun runUnderProgress(
+        project: Project,
+        title: String,
+        commandLine: GeneralCommandLine,
+        outputLimit: Int? = null,
+    ): ProcessOutput = runWithModalProgressBlocking(project, title) { runCompiler(commandLine, outputLimit) }
 
     /** Save first: a build tool reads from disk and would otherwise compile a stale file (§4.4). */
     fun saveDocuments() = saveAllDocuments()
@@ -151,8 +164,16 @@ object PascalProgramBuild {
      * The guard is not paranoia: the platform's own check is disabled in headless environments, so
      * without it a regression would go unnoticed by the tests and be found only by a user's log.
      */
-    private suspend fun runCompiler(commandLine: GeneralCommandLine): ProcessOutput {
+    private suspend fun runCompiler(commandLine: GeneralCommandLine, outputLimit: Int? = null): ProcessOutput {
         val handler = CapturingProcessHandler(commandLine)
+        if (outputLimit != null) {
+            val written = AtomicInteger()
+            handler.addProcessListener(object : ProcessListener {
+                override fun onTextAvailable(event: ProcessEvent, outputType: Key<*>) {
+                    if (written.addAndGet(event.text.length) > outputLimit) handler.destroyProcess()
+                }
+            })
+        }
         val killOnCancel = coroutineContext.job.invokeOnCompletion { cause ->
             if (cause != null) handler.destroyProcess()
         }

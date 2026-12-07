@@ -4929,3 +4929,55 @@ dal planner si ferma in gdb a `Helper.pas:8` e legge il parametro; `verifyPlugin
 sugli ultimi due commit; nulla in un IDE vero (import, dialoghi, Run, Debug: passaggio dell'owner); la suite
 con la RTL. **Non fatto della fase A:** `pasbuild resolve` e le dipendenze come libreria, la notifica su
 `project.xml`, il layout PasBuild nel wizard, la sonda di versione.
+
+## 2026-12-07 — PasBuild, terza parte: `pasbuild resolve` e le dipendenze come libreria (non rilasciata)
+
+Punto 7 della fase A: `PasBuildResolveReader` (JSON, con il Gson della piattaforma), `PasBuildResolve`
+(richiesta, interpretazione dell'esito, processo), il parametro `resolved` di `PasBuildImport.plan`,
+`contributedLibraryRoots` e una seconda `SyntheticLibrary` («PasBuild Dependencies»).
+
+Cosa hanno detto le misure (PasBuild 1.11.1), dove correggono il piano:
+
+- **Una dipendenza esterna non ha sorgenti.** `pasbuild install` mette in
+  `~/.pasbuild/repository/<nome>/<ver>/fpc-<cpu>-<os>-<fpc>/units` solo `.ppu` e `.o` più un `metadata.xml`
+  (l'ordine dei segmenti è questo, non quello scritto nel piano); in `resolve` compare come
+  `{"name","version","type":"external"}` senza `sourceDir`, e il suo percorso sta solo in `unitPaths`. Il piano
+  diceva «i percorsi fuori dal progetto che contengono sorgenti diventano libreria»: per le dipendenze installate
+  non ce ne sono. Diventano libreria i `sourceDir` delle dipendenze `local` e i unit path fuori dal reattore con
+  sorgenti Pascal direttamente dentro; una dipendenza solo compilata è un avviso che dice cosa significa.
+  Misurato con `HOME` deviato, per non scrivere nel repository dell'utente.
+- **Senza `--offline` `resolve` può scaricare.** Con `--offline` una dipendenza mancante è exit 1 e un `[ERROR]`
+  che dice cosa eseguire: la richiesta porta sempre `--offline`, e il fallimento è un avviso con le parole dello
+  strumento, mentre l'import prosegue con la stima.
+- **Un `<path>` che esce dalla directory dei sorgenti.** `resolve` lo riporta com'è scritto (`../vendor`) e fpc
+  lo riceve relativo alla directory del progetto, non a quella dei sorgenti come gli altri `<path>`. Il lettore
+  risolve ogni percorso contro `projectDir`, cioè come lo vede il compilatore; il test d'integrazione lo fissa
+  con il compilatore come testimone (`pasbuild compile` trova `Vendor` nella directory che il piano chiama
+  libreria).
+- `resolve` lanciato dalla directory di un modulo risale all'aggregatore e risponde per tutto il reattore.
+
+**Un difetto preesistente, trovato dal test della libreria.** `PascalLibraryRoots.refresh()` iniziava con
+`previous = roots()`; ogni chiamante scrive le impostazioni *prima* di chiamarlo, e `roots()` ricalcola quando
+la chiave cambia: `previous` era già la risposta nuova, uguale a `current`, e il cambio di root non partiva mai.
+Impostare la directory dei sorgenti FPC aveva effetto alla riapertura del progetto — ciò che il commento del
+metodo dice di evitare. Nessun test lo vedeva perché tutti interrogavano la lista del plugin e non
+`ProjectFileIndex`. Il sintomo indicava la libreria nuova; la causa era nel refresh di quella vecchia. Corretto
+in un commit suo (`fix(project)`), con un test nell'ordine dei chiamanti che torna rosso rimettendo le due righe.
+Conseguenza per i test: ora che il refresh arriva alla piattaforma, chi imposta `fpcSourceDirectory` nel
+progetto light condiviso deve azzerarlo e rinfrescare in `tearDown`.
+
+**Una scelta da rivedere con l'owner.** Il dialogo mostra il piano stimato; la risposta di PasBuild arriva dopo
+«Import», perché dipende dai profili scelti nel dialogo. Quindi ciò che si applica può differire da ciò che si è
+visto: il dialogo lo dice accanto alla casella (spuntata quando `pasbuild` c'è), e la notifica finale elenca ciò
+che la risposta ha aggiunto (librerie, avvisi nuovi). L'alternativa — un pulsante «Chiedi a PasBuild» dentro il
+dialogo che aggiorna il riepilogo — tiene «mostrato = applicato» ma è un passo che si dimentica.
+
+Limiti: `CapturingProcessHandler` è fermato oltre 4 MiB di output (`runUnderProgress(outputLimit)`), il JSON
+oltre quella soglia non si legge; al più 64 root di libreria. `ProcessListener.onTextAvailable` verificato con
+`javap` su 262.8665.337 e 263.7307.200: nessuna annotazione, non deprecato.
+
+Verifiche: `PasBuildResolveReaderTest` 5, `PasBuildResolveTest` 5, `PasBuildImportTest` 18,
+`PasBuildDependencyLibraryTest` 2 (con il controllo negativo), `PasBuildIntegrationTest` 7/7 con `--rerun`
+contro pasbuild 1.11.1; suite completa 1330 verde dopo il solo fix del refresh. **Non eseguito:** nulla in un
+IDE vero (il dialogo con la casella, la libreria sotto External Libraries, l'indicizzazione della RTL subito
+dopo Apply); il verifier su questi commit; la suite con la RTL.
