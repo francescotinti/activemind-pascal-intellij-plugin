@@ -64,14 +64,17 @@ PASCAL_CORPUS_DIR=/usr/share/fpcsrc ./gradlew corpusTest   # sempre, dopo una mo
 ```
 
 `PASCAL_CORPUS_DIR=/usr/share/fpcsrc ./gradlew corpusTest` è la rete che dice se una regola nuova ha fatto
-regredire i numeri su codice vero: alla 1.36.0 il 62,4 % dei 7 595 file di FPC parsa senza error element, a
-6,17 per 1000 righe (`docs/ROADMAP.md`, "Where … stands"). Un calo va spiegato, non accettato — e anche una
+regredire i numeri su codice vero: alla 1.47.0 il 67,5 % dei 7 595 file di FPC parsa senza error element, a
+5,67 per 1000 righe (`docs/ROADMAP.md`, "Where … stands"). Un calo va spiegato, non accettato — e anche una
 **salita** degli error element va letta: un file prima abbandonato in un errore solo e ora letto riga per riga
 ne conta cento (1.29.0, 1.31.0).
 
 ## Prima di scrivere una regola
 
 - Il fixture del test si **compila con fpc** prima: `fpc -vew fixture.pas`. Un costrutto che fpc rifiuta non entra.
+- Una forma che solo Blaise accetta si verifica con `blaise --check --source f.pas`, sta dietro la guardia di
+  dialetto e ha due test (root, 0-bis 19); dopo, anche il corpus Blaise: `PASCAL_CORPUS_COMPILER=blaise
+  PASCAL_CORPUS_MAX_LINES=100000 PASCAL_CORPUS_DIR=<blaise> ./gradlew corpusTest`.
 - Dopo `./gradlew generateParser`, `PascalStubVersionTest` fallisce e stampa la nuova `GRAMMAR_FINGERPRINT`:
   si copia nel test, insieme al bump di `stubVersion`. Due passi, sempre entrambi.
 - Una fixture `.pas` con un ramo `{$IFDEF}` che la configurazione prova morto **non ha PSI in quel ramo**
@@ -82,7 +85,7 @@ ne conta cento (1.29.0, 1.31.0).
   (`PascalParser.expr(builder, 0)`) da `doParseContents`, replicando i passi di `parseLight`
   (`adapt_builder_` con `EXTENDS_SETS_`, sezione radice `_COLLAPSE_`): niente bump di `stubVersion`, niente corpus.
 
-## Tre trappole di Grammar-Kit, pagate
+## Trappole di Grammar-Kit, pagate
 
 - **Una regola `private` lascia i suoi token come figli diretti del nodo padre.** `Time: Int64 platform;` si
   chiamava `platform`, `Hook: procedure; cdecl;` si chiamava `cdecl`: `nameIdentifierOf` leggeva il primo

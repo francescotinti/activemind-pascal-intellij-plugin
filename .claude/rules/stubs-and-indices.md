@@ -27,7 +27,7 @@ della grammatica stanno in `src/main/grammar/CLAUDE.md`.
   `{$IFDEF}` provato morto non ha stub (`PascalDeclarationStubFactory.shouldCreateStub`), e la piattaforma
   confronta lo stub tree dell'indice con la spine dell'AST con **quello stesso predicato**: un
   `skipChildProcessingWhenBuildingStubs` da solo dà `Stub count doesn't match` al primo caricamento. Ogni
-  scrittura di `defines`, `targetOs`, `targetCpu`, `mode`, `extraArguments` passa da
+  scrittura di `defines`, `targetOs`, `targetCpu`, `mode`, `extraArguments`, `compilerKind` passa da
   `PascalDefinesSettings.configurationChanged()` (reindicizza e riparsifica). Nei test il progetto light è
   condiviso: chi tocca quello stato lo azzera in `setUp`/`tearDown`. Dalla 1.31.0 (ADR-0002) anche il parser
   dipende dalla configurazione: `PascalConditionalLexer` (installato da `PascalFileElementType`) collassa ogni

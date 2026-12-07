@@ -21,7 +21,10 @@ Installare:
 6. Lazarus 4.8 per milestone Lazarus;
 7. GDB (18.1 in sviluppo; qualunque gdb con MI 3 e supporto Pascal), dalla 1.37.0: prerequisito del debugger
    (solo Linux x86_64) — `gdb` sul PATH oppure il campo *GDB executable* in Settings | Tools | Free Pascal — e
-   dei test opt-in (`GDB_EXECUTABLE`).
+   dei test opt-in (`GDB_EXECUTABLE`);
+8. opzionali, dalla 1.47.0 (ADR-0004): PasBuild (1.11.1 in sviluppo, **minima 1.10.0**) e Blaise (0.16.2 in
+   sviluppo, **minima 0.16.0**) — binari di release dai rispettivi repository, non pacchetti di distribuzione;
+   servono solo a chi li usa e ai test opt-in (`PASBUILD_EXECUTABLE`, `BLAISE_EXECUTABLE`).
 
 Verifica terminale:
 
@@ -247,10 +250,11 @@ Non chiedere agli utenti di condividere log con segreti senza redazione.
   buildPlugin
 ```
 
-## FPC e GDB integration (opt-in)
+## FPC, GDB, PasBuild e Blaise integration (opt-in)
 
 ```bash
-FPC_EXECUTABLE=/usr/bin/fpc GDB_EXECUTABLE=/usr/bin/gdb ./gradlew fpcIntegrationTest --rerun   # 7 fpc + 5 gdb; senza GDB_EXECUTABLE i 5 gdb vengono saltati
+FPC_EXECUTABLE=/usr/bin/fpc GDB_EXECUTABLE=/usr/bin/gdb PASBUILD_EXECUTABLE=<pasbuild> BLAISE_EXECUTABLE=<blaise> ./gradlew fpcIntegrationTest --rerun
+# 32 test: 7 fpc + 6 gdb + 10 PasBuild + 9 Blaise; senza una variabile i suoi test vengono saltati, non falliscono
 ```
 
 ## Corpus esterno (opt-in)
@@ -258,6 +262,7 @@ FPC_EXECUTABLE=/usr/bin/fpc GDB_EXECUTABLE=/usr/bin/gdb ./gradlew fpcIntegration
 ```bash
 ./gradlew fetchCorpus
 ./gradlew corpusTest
+PASCAL_CORPUS_COMPILER=blaise PASCAL_CORPUS_MAX_LINES=100000 PASCAL_CORPUS_DIR=<blaise> ./gradlew corpusTest   # dialetto Blaise
 ```
 
 ## Windows

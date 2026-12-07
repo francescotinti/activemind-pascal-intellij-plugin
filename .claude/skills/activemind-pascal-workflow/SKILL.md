@@ -181,10 +181,11 @@ Order, never skipped:
   the wrong semantics cannot produce: the 1.41.0 condition test set `I = 1` from a stopped frame and asserted
   `I`, which an assignment also leaves at 1 — green twice with the defect in (1.41.3). Run opt-in tasks with
   `--rerun` for a mutation check: without it Gradle reuses the result and says BUILD SUCCESSFUL in 2 s.
-- **Opt-in suites**: `FPC_EXECUTABLE=/usr/bin/fpc GDB_EXECUTABLE=/usr/bin/gdb ./gradlew fpcIntegrationTest --rerun`
-  (differential, both directions against the compiler's own tables, plus the debugger against a real gdb:
-  `PascalFpcIntegrationTest` 7, `PascalGdbIntegrationTest` 6; with both variables `test` also runs
-  `PascalDebugLauncherTest`), `FPC_SOURCE_DIR=… ./gradlew test` (real RTL),
+- **Opt-in suites**: `FPC_EXECUTABLE=/usr/bin/fpc GDB_EXECUTABLE=/usr/bin/gdb PASBUILD_EXECUTABLE=<pasbuild> BLAISE_EXECUTABLE=<blaise> ./gradlew fpcIntegrationTest --rerun`
+  (differential, both directions against the compiler's own tables, the debugger against a real gdb, and the
+  two optional tools: `PascalFpcIntegrationTest` 7, `PascalGdbIntegrationTest` 6, `PasBuildIntegrationTest` 10,
+  `BlaiseIntegrationTest` 9 — **32 with all four variables; a missing variable skips its tests, it does not
+  fail them**, so count them; with fpc and gdb set `test` also runs `PascalDebugLauncherTest`), `FPC_SOURCE_DIR=… ./gradlew test` (real RTL),
   `PASCAL_CORPUS_DIR=… ./gradlew corpusTest` (in a fresh checkout: `prepareTestSandbox` first).
 
 ## Recipe 6 — The gate and the release
@@ -193,10 +194,14 @@ Order, never skipped:
 2. **Gate, chained in one background command**, results read from the JUnit XML:
    ```bash
    FPC_SOURCE_DIR=/usr/share/fpcsrc ./gradlew test --no-build-cache
-   FPC_EXECUTABLE=/usr/bin/fpc GDB_EXECUTABLE=/usr/bin/gdb ./gradlew fpcIntegrationTest --rerun
+   FPC_EXECUTABLE=/usr/bin/fpc GDB_EXECUTABLE=/usr/bin/gdb PASBUILD_EXECUTABLE=<pasbuild> BLAISE_EXECUTABLE=<blaise> ./gradlew fpcIntegrationTest --rerun   # 32/32
    ./gradlew verifyPluginProjectConfiguration verifyPluginStructure verifyPlugin buildPlugin
    PASCAL_CORPUS_DIR=/usr/share/fpcsrc ./gradlew corpusTest      # only when the grammar changed
+   PASCAL_CORPUS_COMPILER=blaise PASCAL_CORPUS_MAX_LINES=100000 PASCAL_CORPUS_DIR=<blaise> ./gradlew corpusTest   # with it, when a dialect rule changed
    ```
+   Write the gate's logs and copied results **outside `build/`**: `clean` removes them, and the earlier
+   ZIPs in `build/distributions/` with them (1.47.0). A corpus report that lists `SKIP` lines has not
+   measured those files — "N of N clean" is a claim only without them.
    The verifier verdict must read `Compatible` with **no** "usages of deprecated/experimental/internal
    API" line — that line is a failure (1.5.0, 1.10.2, 1.27.0) — on **every** build of
    `platformVerifyVersions`: the matrix follows the IDEs in use, and a new IDE build is added there first.
@@ -218,7 +223,9 @@ Order, never skipped:
    is fixed). `feat|fix(scope): subject (X.Y.Z)`; the body is the story (symptom,
    real cause, why this fix, what was not verified). Then `git push -u origin <branch>`,
    `git push origin HEAD:main && git branch -f main HEAD`, annotated tag `vX.Y.Z` with message
-   `X.Y.Z — …`, `git push origin vX.Y.Z`. Push and tags only when the owner asked (they do, per release).
+   `X.Y.Z — …`, `git push origin vX.Y.Z`, then the GitHub release with the ZIP:
+   `gh release create vX.Y.Z build/distributions/<zip> --verify-tag --title "X.Y.Z — …" --notes-file <notes>`
+   (notes = the install line of the previous release + this version's `CHANGELOG.md` entry). Push and tags only when the owner asked (they do, per release).
 5. **State what was not run**: `corpusTest` when the parser did not change, the manual pass in the
    installed IDE (`runIde` and the ZIP install, always the owner's), CI.
 6. **Memory**: closed report → `closed-reports-and-their-causes.md`; platform-generic lesson → the

@@ -153,7 +153,11 @@ FPC_EXECUTABLE=/usr/bin/fpc GDB_EXECUTABLE=/usr/bin/gdb ./gradlew fpcIntegration
 ```
 
 With both variables set the task runs 13 tests: `PascalFpcIntegrationTest` (7, needs `FPC_EXECUTABLE`) and
-`PascalGdbIntegrationTest` (6, needs both; skipped by `assumeTrue` otherwise). `--rerun` forces a real
+`PascalGdbIntegrationTest` (6, needs both; skipped by `assumeTrue` otherwise). Since 1.47.0 two more classes
+ride on the same task, each behind its own variable: `PasBuildIntegrationTest` (10, `PASBUILD_EXECUTABLE`; it
+uses the `fpc` on the PATH) and `BlaiseIntegrationTest` (9, `BLAISE_EXECUTABLE`; includes the differential
+that keeps `BlaiseBuiltins` equal to what the compiler knows). **32 with all four**; a missing variable skips,
+it does not fail — the release gate counts the total. `--rerun` forces a real
 execution: without it Gradle can report the earlier result in seconds.
 
 `PascalGdbIntegrationTest` compiles its fixtures with `-g -gw3 -O-`, drives `GdbClient` through the
@@ -370,10 +374,11 @@ Controllo completo locale:
   buildPlugin
 ```
 
-Debugger contro gdb e fpc veri (opt-in, 1.37.0; 12 test: 7 fpc + 5 gdb; `--rerun` per un'esecuzione reale):
+Strumenti veri (opt-in; 32 test con le quattro variabili: 7 fpc + 6 gdb + 10 PasBuild + 9 Blaise; una
+variabile mancante salta i suoi test; `--rerun` per un'esecuzione reale):
 
 ```bash
-FPC_EXECUTABLE=/usr/bin/fpc GDB_EXECUTABLE=/usr/bin/gdb ./gradlew fpcIntegrationTest --rerun
+FPC_EXECUTABLE=/usr/bin/fpc GDB_EXECUTABLE=/usr/bin/gdb PASBUILD_EXECUTABLE=<pasbuild> BLAISE_EXECUTABLE=<blaise> ./gradlew fpcIntegrationTest --rerun
 ```
 
 Parsing su corpus reale (opt-in, scarica sorgenti esterni):
@@ -381,7 +386,15 @@ Parsing su corpus reale (opt-in, scarica sorgenti esterni):
 ```bash
 ./gradlew fetchCorpus    # scarica il corpus secondo il manifest (URL, commit, licenza, checksum)
 ./gradlew corpusTest     # misura error element per 1000 righe; non fa parte di `test`
+PASCAL_CORPUS_DIR=/usr/share/fpcsrc ./gradlew corpusTest                        # i sorgenti installati, più veloce
+PASCAL_CORPUS_COMPILER=blaise PASCAL_CORPUS_MAX_LINES=100000 PASCAL_CORPUS_DIR=<blaise> ./gradlew corpusTest
+#   i sorgenti di Blaise letti nel dialetto Blaise (ADR-0005). PASCAL_CORPUS_MAX_LINES alza il limite di
+#   20 000 righe: i file oltre il limite sono elencati come SKIP e NON sono misurati.
 ```
+
+Un test di dialetto imposta `compilerKind` a `BLAISE` in `setUp` e lo riporta a `FPC` in `tearDown`, con
+`PascalDefinesSettings.configurationChanged()`; ogni forma ha la sua metà «rifiutata sotto l'altro compilatore»
+(`PascalBlaiseOmissionsTest` è la tabella a due vie).
 
 Su Windows eseguire task equivalenti con `gradlew.bat`.
 

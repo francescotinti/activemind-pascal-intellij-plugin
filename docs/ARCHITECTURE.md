@@ -31,6 +31,11 @@ Shared: `lang/` (language, file type, icons), `util/` (`PascalKeys.kt`), `Pascal
 
 ## Layer A — syntax
 
+**Dialect (1.47.0, ADR-0005).** A file is read in the dialect of its project's compiler:
+`PascalFileElementType` gives it to the lexer (`setBlaise`) and to the parser (`<<blaiseDialect>>`,
+`<<freePascalDialect>>`). Free Pascal is the default wherever none is given. A form one compiler alone
+accepts is never added for every file.
+
 **Lexer** (`Pascal.flex` → generated `PascalLexer`). Keywords are matched case-insensitively through a
 single lookup table, so there is exactly one keyword list in the project. Compiler directives are
 distinguished from comments by the `$` immediately after the opener, and are separate tokens — never
@@ -126,6 +131,14 @@ requires a *known* severity word, because banner lines look exactly like diagnos
 Every flag and every probe was verified by compiling with it. That habit belongs to the architecture,
 not just to the history: the compiler is the authority (§35), and the differential suite
 (`fpcIntegrationTest`, opt-in) keeps it that way.
+
+**More than one compiler (1.47.0, ADR-0004).** Everything that differs between two compilers is asked of a
+`PascalCompilerDriver`: command line, expected executable, how a line of output reads, predefined symbols,
+implicit units, library sources, whether GDB can read the result — and, for the editor, the `dialect`
+(ADR-0005), the `builtins` (names that need no `uses`) and the `primitives` (primitive types and the types of
+literals). `FpcCompilerDriver` is the behaviour the plugin always had; `BlaiseCompilerDriver` is the second.
+No caller names fpc. `pasbuild/` is a build system on top: it reads `project.xml`, asks `pasbuild resolve
+--offline`, and passes `--compiler` so the build and the editor are about the same binary.
 
 `run/PascalProgramBuild` is the one build step Run and Debug share (1.37.0): save, compile under a modal
 progress, locate the executable; the only difference between the two is `PascalBuildRequest.debugInfo`,

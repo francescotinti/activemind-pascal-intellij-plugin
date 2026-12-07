@@ -428,3 +428,26 @@ receive updates» (log: `PluginUpdateSourceInitializer … not found in custom r
 list`). È la richiesta di una sorgente di aggiornamento per un plugin fuori Marketplace: rispondere *installed
 from disk*. La soluzione definitiva è in ROADMAP (custom plugin repository o Marketplace).
 
+
+## 28.29 Blaise: `Integer` «Cannot resolve», `with` errore di sintassi, «Blaise requires () for a call» — o il contrario in un progetto Free Pascal
+
+**Sintomo.** Un file che compila è pieno di errori nell'editor: tipi come `Integer` o `Int32` non risolti,
+`with`/`goto`/helper segnalati, oppure ogni chiamata senza parentesi marcata.
+
+**Causa.** Dalla 1.47.0 l'editor legge il dialetto del **compilatore del progetto** (ADR-0005). Non è il file a
+essere sbagliato: è *Settings → Tools → Free Pascal → Compiler* che dice Blaise per un progetto Free Pascal, o
+viceversa. Un import PasBuild imposta il compilatore dal `<compilers>` di `project.xml` (lo mostra nel
+riepilogo).
+
+**Cosa fare.** Controllare quel campo prima di qualunque altra cosa. Se è giusto e il compilatore accetta la
+forma, è un difetto della grammatica: riprodurlo con `blaise --check --source f.pas` (o `fpc -vew`) e una
+fixture.
+
+## 28.30 `fpcIntegrationTest` verde con meno test del previsto
+
+**Sintomo.** BUILD SUCCESSFUL, ma i risultati contano 13 test e non 32.
+
+**Causa.** Ogni classe è dietro la sua variabile (`FPC_EXECUTABLE`, `GDB_EXECUTABLE`, `PASBUILD_EXECUTABLE`,
+`BLAISE_EXECUTABLE`) e senza di essa i test sono saltati con `assumeTrue`, non falliti.
+
+**Cosa fare.** Impostarle tutte e quattro e contare il totale in `build/test-results/fpcIntegrationTest/*.xml`.

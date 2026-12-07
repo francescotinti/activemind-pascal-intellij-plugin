@@ -31,6 +31,7 @@ Dettagli e scheletri in `docs/TESTING.md`; le ricette nella skill `activemind-pa
    è un `LOG.error`, quindi rosso. `withLocksProhibited` è `@Internal` e non si usa nemmeno nei test (1.44.1).
 
 Altre regole del progetto light condiviso: azzerare lo stato della toolchain in `setUp`/`tearDown` e chiamare
-`PascalDefinesSettings.configurationChanged()`; `targetOs = "linux"`, `targetCpu = "x86_64"`; per i popup
+`PascalDefinesSettings.configurationChanged()` — anche `compilerKind`: un test di dialetto lo imposta a
+`BLAISE` e lo riporta a `FPC` in `tearDown`; `targetOs = "linux"`, `targetCpu = "x86_64"`; per i popup
 alimentati dall'indice asserire proprietà, non l'appartenenza esatta; i test di resolve asseriscono file e testo
 del target, non un nome; le guardie di threading tacciono in headless, `check(!isDispatchThread)` da sé.

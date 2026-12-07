@@ -31,8 +31,8 @@ Realizzare un supporto Object Pascal moderno e nativo dentro IntelliJ IDEA, con 
 - inspections e quick fixes;
 - compilazione ed esecuzione tramite FPC;
 - importazione dei progetti Lazarus;
-- progetti PasBuild (`project.xml`) e compilazione con Blaise — deciso il 2026-12-07 (ADR-0004), non ancora
-  consegnato: prima PasBuild con FPC, poi Blaise come toolchain, poi il dialetto Blaise;
+- progetti PasBuild (`project.xml`) e compilazione con Blaise — consegnati nella 1.47.0 (ADR-0004): PasBuild
+  con FPC, Blaise come toolchain, il dialetto Blaise letto nei progetti che lo usano (ADR-0005);
 - debug tramite GDB/MI e XDebugger — consegnato dalla 1.37.0 su Linux x86_64 (ADR-0003); LLDB/macOS e
   Windows in fasi successive.
 
@@ -72,8 +72,9 @@ Priorità:
 4. estensioni FPC più diffuse;
 5. compatibilità Delphi sorgente dove non richiede SDK o form designer proprietari;
 6. Blaise (ADR-0004): un dialetto a sé — niente `{$mode}`, niente `with`, stringhe UTF-8 0-based, lambda,
-   blocchi di testo `'''`. Arriva per ultimo e misurato sul corpus dei suoi sorgenti; fino ad allora i
-   costrutti che solo Blaise ha sono errori di sintassi nell'editor.
+   blocchi di testo `'''`. Dalla 1.47.0 è letto **solo nei progetti il cui compilatore è Blaise** (ADR-0005),
+   nei due sensi: ciò che Blaise aggiunge si legge, ciò che non ha è un errore, e i nomi forniti dal
+   compilatore sono i suoi. In un progetto Free Pascal quelle forme restano errori di sintassi.
 
 Da non promettere nella prima release:
 

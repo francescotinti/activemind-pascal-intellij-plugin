@@ -21,10 +21,10 @@ activemind-pascal-intellij-plugin/
 │   │   ├── grammar/                # Pascal.bnf, Pascal.flex  ← ha un CLAUDE.md proprio
 │   │   ├── java/                   # PascalParserUtil.java
 │   │   ├── kotlin/com/activemind/intellij/pascal/
-│   │   │   ├── lang/ lexer/ parser/ psi/                   # layer A — sintassi
+│   │   │   ├── lang/ lexer/ parser/ psi/                   # layer A — sintassi; lang/PascalDialect: il dialetto è del compilatore del progetto (ADR-0005)
 │   │   │   ├── resolve/ types/ stubs/ index/ directives/   # layer B — simboli e tipi
 │   │   │   ├── project/                                    # layer C — project model
-│   │   │   ├── toolchain/ run/                             # layer D — FPC
+│   │   │   ├── toolchain/ run/                             # layer D — il compilatore dietro PascalCompilerDriver: FPC e Blaise (ADR-0004)
 │   │   │   ├── debugger/ (mi/, gdb/ = layer D; radice = E)  # GDB/MI, dalla 1.37.0 (ADR-0003); eccezioni (gdb/GdbExceptions,
 │   │   │   │                                               #   PascalExceptionBreakpointType/Handler), frammenti (PascalExpressionFragments;
 │   │   │   │                                               #   il salto all'host in resolve/PascalFragmentHosts)

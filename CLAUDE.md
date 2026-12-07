@@ -6,7 +6,7 @@
 **Target di compilazione:** IntelliJ IDEA 2026.2.0.1, build `262.8665.337`, `since-build 262`  
 **Verificato su:** `262.8665.337`, `262.11879.100` (2026.2.4) e `263.7307.200` (2026.3, la build in uso) — tutte `Compatible`  
 **Plugin ID:** `com.activemind.pascal` — **permanente dopo la pubblicazione** · **Package radice:** `com.activemind.intellij.pascal` · **Vendor:** Active Mind · **Licenza:** Artistic License 2.0  
-**Toolchain Pascal:** FPC 3.2.3 di sviluppo, **3.2.2 minima supportata** · Lazarus 4.8 · GDB (18.1 in sviluppo), `gdbExecutablePath` vuoto = PATH
+**Toolchain Pascal:** FPC 3.2.3 di sviluppo, **3.2.2 minima supportata** · Lazarus 4.8 · GDB (18.1 in sviluppo), `gdbExecutablePath` vuoto = PATH · opzionali: PasBuild (minima 1.10.0), Blaise (minima 0.16.0)
 
 Questo file è il **contratto**: le regole che valgono per ogni modifica, una riga ciascuna. Il *perché* di ogni
 regola è in `docs/HISTORY.md`; il *come* nella skill `activemind-pascal-workflow`; il dettaglio delle regole che
@@ -144,8 +144,8 @@ dettaglio delle regole 2, 9, 11, 14 è in `.claude/rules/stubs-and-indices.md`; 
     `DiagramDataModel.getRemovedElements/Edges()` e `DiagramNodeBase.getFQN()`; il provider è `DiagramProvider<PsiElement>`.
 13. **Il `kind` di un tipo non è nello stub**: classificare una clausola di eredità richiede risoluzione e carica
     due file; `PascalHeritageResolver` non classifica ciò che non prova e il prefisso `I` non è una prova.
-14. **Gli stub dipendono dalla configurazione condizionale**: ogni scrittura di `defines`, `targetOs`,
-    `targetCpu`, `mode`, `extraArguments` passa da `PascalDefinesSettings.configurationChanged()`; il parser
+14. **Gli stub dipendono dalla configurazione condizionale e dal compilatore**: ogni scrittura di `defines`,
+    `targetOs`, `targetCpu`, `mode`, `extraArguments`, `compilerKind` passa da `PascalDefinesSettings.configurationChanged()`; il parser
     collassa i rami provatamente morti in trivia con la configurazione *del file* (ADR-0002); nei test il progetto
     light è condiviso, lo stato si azzera in `setUp`/`tearDown`.
 15. **GDB in `auto` è C finché il programma non si ferma**: `GdbStartup` fissa `language pascal`, ogni parentesi
@@ -210,7 +210,7 @@ usa davvero.
 
 Progetto Gradle a modulo singolo · Kotlin scritto a mano, Java generato da Grammar-Kit/JFlex sotto
 `build/generated/sources/grammarkit-{lexer,parser}/` · PSI nativo, non LSP · `PersistentStateComponent` di
-progetto per la configurazione, non un `Sdk` custom · FPC come processo esterno via API pubbliche · stub index per
+progetto per la configurazione, non un `Sdk` custom · il compilatore del progetto come processo esterno, dietro `PascalCompilerDriver` (ADR-0004), via API pubbliche · stub index per
 dichiarazioni top-level e membri · normalizzazione case-insensitive centralizzata (`util/`, `Locale.ROOT`) ·
 read action brevi, nessuna I/O sull'EDT · UI DSL v2 per ogni schermata.
 
@@ -250,7 +250,8 @@ in `.claude/rules/tests.md`; due regole sono imposte da hook (`.claude/settings.
 ./gradlew test --tests '*StubVersion*'                      # mirato
 ./gradlew generateParser generateLexer                      # dopo una modifica alla grammatica
 FPC_SOURCE_DIR=/usr/share/fpcsrc ./gradlew test             # con la RTL vera (PascalRtlIntegrationTest): il gate di ogni release
-FPC_EXECUTABLE=/usr/bin/fpc GDB_EXECUTABLE=/usr/bin/gdb ./gradlew fpcIntegrationTest --rerun   # fpc e gdb veri; senza --rerun riusa il risultato
+FPC_EXECUTABLE=/usr/bin/fpc GDB_EXECUTABLE=/usr/bin/gdb PASBUILD_EXECUTABLE=<pasbuild> BLAISE_EXECUTABLE=<blaise> ./gradlew fpcIntegrationTest --rerun
+# i quattro strumenti veri (percorsi in CLAUDE.local.md); senza una variabile i suoi test sono SALTATI, non falliti: 32/32 solo con tutte; senza --rerun riusa il risultato
 PASCAL_CORPUS_DIR=/usr/share/fpcsrc ./gradlew corpusTest    # corpus reale dopo OGNI modifica alla grammatica; i numeri si confrontano, non si guardano verdi
 PASCAL_CORPUS_COMPILER=blaise PASCAL_CORPUS_MAX_LINES=100000 PASCAL_CORPUS_DIR=<blaise> ./gradlew corpusTest   # i sorgenti di Blaise letti come Blaise: il controllo di ogni regola di dialetto (ADR-0005)
 # le righe SKIP del rapporto (> 20 000 righe) NON sono misurate: un «N su N puliti» vale solo senza SKIP

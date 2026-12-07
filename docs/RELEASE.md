@@ -24,8 +24,18 @@ Con la RTL vera e i tool installati (il gate reale di ogni release dalla 1.37.0)
 
 ```bash
 FPC_SOURCE_DIR=/usr/share/fpcsrc ./gradlew test --no-build-cache
-FPC_EXECUTABLE="$(command -v fpc)" GDB_EXECUTABLE="$(command -v gdb)" ./gradlew fpcIntegrationTest --rerun   # 12/12: 7 fpc + 5 gdb
+FPC_EXECUTABLE="$(command -v fpc)" GDB_EXECUTABLE="$(command -v gdb)" \
+  PASBUILD_EXECUTABLE=<pasbuild> BLAISE_EXECUTABLE=<blaise> ./gradlew fpcIntegrationTest --rerun   # 32/32: 7 fpc + 6 gdb + 10 PasBuild + 9 Blaise
 ```
+
+Dalla 1.47.0 il gate vuole tutte e quattro le variabili: senza `PASBUILD_EXECUTABLE` o `BLAISE_EXECUTABLE` i
+loro test sono **saltati, non falliti**, e il task resta verde con 13 test su 32 — si conta il totale nei
+risultati. Dopo una modifica alla grammatica si misurano anche i due corpus (`PASCAL_CORPUS_DIR=/usr/share/fpcsrc`,
+e `PASCAL_CORPUS_COMPILER=blaise PASCAL_CORPUS_MAX_LINES=100000 PASCAL_CORPUS_DIR=<blaise>` per il dialetto,
+ADR-0005). I log del gate si salvano fuori da `build/`: `clean` li cancella, con gli ZIP precedenti.
+
+La release GitHub segue il tag: `gh release create vX.Y.Z build/distributions/<zip> --verify-tag`, titolo
+`X.Y.Z — descrizione`, note = riga d'installazione + la voce di `CHANGELOG.md`.
 
 Senza `--rerun` Gradle può riportare il risultato precedente in pochi secondi. Con `FPC_EXECUTABLE` e
 `GDB_EXECUTABLE` nell'ambiente, `test` esegue anche `PascalDebugLauncherTest` contro fpc e gdb veri. Eseguire
@@ -149,6 +159,9 @@ Aggiungere un job Linux che installa FPC e GDB da fonte affidabile o usa un'imma
 ```bash
 FPC_EXECUTABLE="$(command -v fpc)" GDB_EXECUTABLE="$(command -v gdb)" ./gradlew fpcIntegrationTest
 ```
+
+(PasBuild e Blaise non sono pacchetti di distribuzione: in CI i loro test restano saltati finché un job non
+scarica i binari di release e imposta `PASBUILD_EXECUTABLE` / `BLAISE_EXECUTABLE`.)
 
 Il job deve stampare `fpc -iV` e `gdb --version`. Oggi `build.yml` installa solo fpc: i 5 test gdb in CI
 sono saltati e girano solo in locale (`docs/ROADMAP.md`).
