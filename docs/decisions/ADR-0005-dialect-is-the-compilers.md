@@ -49,8 +49,10 @@ knows, and every later dialect would widen it further. The owner stopped it on s
    `inherited;`, `+=` and its kin), and the lexer reads as identifiers the words Blaise does not reserve
    (`with`, `goto`, `label`, `generic`, `specialize`, `resourcestring`, `exports`, `library`, `constref`,
    `dispinterface`, `package`, `file`) and has no `&name` escape. Each was measured with `blaise --check`;
-   `PascalBlaiseOmissionsTest` runs one table both ways. Blaise's own sources are the control: 162 of 162
-   files clean after the change, so nothing Blaise uses was taken away. **Still read in a Blaise project,
+   `PascalBlaiseOmissionsTest` runs one table both ways. Blaise's own sources are the control: every file
+   clean after the change — 165 of 165, 202 377 lines, **with the corpus size limit lifted**
+   (`PASCAL_CORPUS_MAX_LINES=100000`): the default run skips the three largest files of the compiler, 80 000
+   lines between them, and "162 of 162" alone would not have shown that nothing Blaise uses was taken away. **Still read in a Blaise project,
    declared:** a global `operator` declaration, a call without `()`, a `var` section declaring several
    names inline, and everything Blaise refuses for its meaning rather than its shape.
 

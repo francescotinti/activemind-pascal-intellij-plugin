@@ -5059,3 +5059,72 @@ parsing, argomento sconosciuto rifiutato per nome, target Windows, radici = `--p
 predefiniti differenziali, sonda). **Non verificato:** host Windows e macOS; target diversi da linux-x86_64 per
 esecuzione; un avviso nel JSON (`--warn-narrowing` non ne ha prodotti); un reattore PasBuild con moduli fpc e
 Blaise insieme; la pagina delle impostazioni e Run nell'IDE vero (passaggio dell'owner).
+
+## 2026-12-07 — Il dialetto Blaise (fase C di ADR-0004, ADR-0005, non rilasciata)
+
+Otto commit su `feature/pasbuild-blaise` (`b4b6670` … `ee2c72c`). L'autorità è stata `blaise --check` 0.16.2,
+forma per forma; il controllo, due corpus misurati a ogni passo: fpcsrc letto come Free Pascal e i sorgenti di
+Blaise letti come Blaise (`PASCAL_CORPUS_COMPILER=blaise`).
+
+**La correzione dell'owner.** Le prime regole del lexer (stringhe `'''`, separatori di cifre) erano scritte
+per ogni file. L'owner ha fermato il lavoro: «stai per aggiungere la sintassi in maniera indistinta». Aveva
+ragione: un progetto Free Pascal avrebbe accettato ciò che fpc rifiuta. Annullato e rifatto dietro una guardia
+(ADR-0005): il dialetto è del file, ed è quello del compilatore del progetto. Lo stesso errore visto dall'altro
+lato è emerso più tardi — il dialetto *aggiungeva* soltanto, e un progetto Blaise leggeva `with`, `goto`, gli
+helper — ed è stato chiuso con la guardia speculare (`<<freePascalDialect>>`) e con le parole che Blaise non
+riserva lette come identificatori. Invariante verificata a ogni commit di dialetto: numeri di fpcsrc
+**identici**, lista dei 50 peggiori identica.
+
+**Numeri.**
+
+| passo | fpcsrc puliti | elementi d'errore | Blaise puliti | elementi |
+|---|---:|---:|---:|---:|
+| 1.44.1 | 4742 / 7595 (62,44%) | 18 878 | 125 / 162 | — |
+| corpo `asm` (`b4b6670`) | 5112 (67,31%) | 17 368 | 144 | 255 |
+| lexer, dichiarazioni, espressioni | 5112 | 17 368 | 160 | 6 |
+| `E = class(TObject);` (`050a970`) | 5126 (67,49%) | 17 330 | 161 | 4 |
+| ciò che Blaise non ha (`476e065`) | 5126 | 17 330 | 162 | 0 |
+| `file of T` (`1738b7a`) | 5129 (67,53%) | 17 325 | 162 | 0 |
+
+I numeri di Blaise in tabella sono sui 162 file sotto il limite di 20 000 righe del corpus: i tre più grandi
+del compilatore (`blaise.codegen.native.arm64.pas`, `…x86_64.pas`, `uSemantic.pas`, 80 000 righe in tutto)
+erano saltati, e «162 su 162» era stato scritto come prova che nulla di ciò che Blaise usa fosse stato tolto
+— una prova con un buco, fatto notare a lavoro in corso. Il limite ora si alza da ambiente
+(`PASCAL_CORPUS_MAX_LINES`): **165 su 165 puliti, 202 377 righe, nessuno abbandonato**. Tutto il guadagno su fpcsrc viene da
+tre correzioni che sono sintassi di Free Pascal, non dialetto, trovate leggendo i sorgenti di Blaise.
+
+**Sintomi che indicavano altro.**
+
+- *`asm` come corpo di routine.* Aggiunta l'alternativa a `routineBody`, il test restava rosso:
+  `declarationRecover` mangiava il blocco prima che la regola lo vedesse. Poi il corpus ha mostrato
+  `const X = 1024; asm` (237 errori in `fastmove.inc`): mancava anche in `memberRecover`. Il recupero gira
+  anche dopo una regola riuscita.
+- *`blaise.entitlements.pas`*, due errori sopravvissuti a ogni regola di dialetto: non era dialetto.
+  `E = class(TObject);` come ultimo tipo della sezione, seguito da intestazioni di funzione: il corpo
+  opzionale della classe tollera un `;` vagante e *cominciava* da quello della dichiarazione, prendendo come
+  metodi tutte le routine fino all'`end.` dell'unità. Bisecato con quattro copie troncate, poi quattro unità
+  di sei righe. È il modo in cui si dichiarano le classi d'eccezione in Free Pascal.
+- *`static function T.Make`* dopo una sezione `type`: veniva fissato come `typeDecl` di nome `static`.
+  Guardia `!staticModifier` in `typeSection`/`constSection`.
+- *`function TList<T>.Map<R>`*: il nome era `TList` e il proprietario nessuno — preesistente, anche in modo
+  Delphi. `routineNameSegments` legge i segmenti dopo i parametri di tipo.
+- *`file of T`* non era mai stato letto: lo ha trovato la tabella a due vie delle omissioni, la cui metà
+  Free Pascal si aspettava che passasse.
+- *Il `var` fra le istruzioni* si leggeva ma non si risolveva: la risalita degli scope non guardava dentro
+  `STATEMENT`. Solo quei due involucri sono trasparenti; un blocco annidato no.
+
+**Nomi del compilatore.** La tabella dei builtin era una, ed era di Free Pascal: in un progetto Blaise
+`Int32` era sottolineato e `Integer` no. Ora la chiede il driver (`builtins`). La lista di Blaise è misurata:
+candidati da `rtl-src/uSymbolTable.pas` e dalla lista di fpc, ciascuno a `blaise --check` senza `uses`;
+`BlaiseIntegrationTest` ripete la misura nei due sensi. `Min`, `Max`, `Random` restano fuori: Blaise stesso
+dice «it is in unit Math».
+
+**Limiti trovati e lasciati, dichiarati.** Un file che finisce dentro una dichiarazione si appiattisce
+(«unmatched input», preesistente); `interfaceGuid` accetta un nome fra parentesi quadre subito dopo `class`;
+una parola sola nel corpo di un tipo è una parola di visibilità (per questo `static` lì non è mai stato un
+errore in Free Pascal); sotto Blaise si leggono ancora un `operator` globale e una chiamata senza `()`; la
+tipizzazione delle espressioni conosce solo i tipi primitivi di Free Pascal; il parametro non tipizzato di una
+lambda non ha tipo; niente schede di documentazione per gli intrinseci di Blaise.
+
+**Non eseguito:** il passaggio manuale nell'IDE (dell'owner, alla fine, per le tre fasi). Nessun bump di
+versione, tag o push.

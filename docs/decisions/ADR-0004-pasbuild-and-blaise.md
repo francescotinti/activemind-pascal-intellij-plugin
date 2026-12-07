@@ -129,7 +129,20 @@ where the result is **not** what the plan or the Decision above said.
 | — | `BlaiseDiagnostics.parseText` and a unit link in the PasBuild console | through PasBuild, Blaise's errors arrive as prose, not JSON (measured) |
 | Driver: probe, arguments, executable, messages, library roots, symbols, implicit units, debug support | also `describe`, `definesIn`, `settingsWithoutEffect` | each is a question that had an fpc-only answer written at a call site |
 
-**Phase C — the Blaise dialect**: nothing yet.
+**Phase C — the Blaise dialect (unreleased, towards 1.47.0)**
+
+| Planned | Built | Why |
+|---|---|---|
+| Blaise's constructs added to the grammar, "an ADR where a construct conflicts with fpc's lexing" | **nothing is added for every file**: each form is behind a dialect guard and a file is read in the dialect of its project's compiler (ADR-0005) | **owner's correction, 2026-12-07** — the first lexer rules were being written for all files; a Free Pascal project would have accepted what fpc refuses. Reverted and redone |
+| Only additions | the guard also works the other way: what Blaise 0.16.2 refuses (`with`, `goto`, helpers, variant records, `+=`…) is refused in a Blaise project, and the words Blaise does not reserve are names there | the same mistake seen from the other side, raised to the owner while the work ran; without it `Exports: TDictionary<…>` in Blaise's own linker could not parse |
+| — | `PascalCompilerDriver.dialect` and `.builtins`; `PascalDefinesSettings.dialect()` | the dialect and the compiler-provided names are two more questions with a per-compiler answer; the builtin table was Free Pascal's for everyone |
+| — | three Free Pascal fixes, each its own commit: an `asm … end` routine body (`b4b6670`), `E = class(TObject);` (`050a970`), `file of T` (`1738b7a`); and the name of a generic method implementation (in `6cdafc6`) | found by reading Blaise's sources and by the two-way tests; they are fpc's syntax, not dialect, so they are for every file |
+| `corpusTest` over the Blaise sources | `PASCAL_CORPUS_COMPILER=blaise` on the same task, and the fpcsrc numbers compared after every step | the invariant "Free Pascal identical" needs both corpora measured each time |
+| Builtin names "ideally from the compiler" | a measured static list, with an opt-in differential against the real compiler | Blaise has no command that prints its symbol table; the differential (both directions) is what keeps the list honest |
+| — | quick-documentation cards for intrinsics are not shown under Blaise | the texts describe Free Pascal's routines |
+
+Not done in phase C, declared: a global `operator` and a call without `()` are still read under Blaise;
+expression typing knows Free Pascal's primitive type names only; a lambda's untyped parameter has no type.
 
 ## Alternatives considered
 

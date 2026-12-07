@@ -7,6 +7,41 @@ All notable, user-visible changes to the Object Pascal plugin. Format based on
 Engineering detail — decisions, verified facts and things deliberately left out — lives in
 `docs/HISTORY.md`. This file records only what a user of the plugin would notice.
 
+## [Unreleased] — towards 1.47.0
+
+### Added
+- **The Blaise dialect, in Blaise projects.** When the project's compiler is Blaise, the editor reads the
+  language Blaise compiles — and only then: a Free Pascal project is read exactly as before.
+  - *What Blaise adds:* multi-line strings between `'''` lines, digit separators (`1_000`, `$FF_FF`),
+    lambdas (`X -> X * 2`, `(A, B) -> A + B`), anonymous `function … begin … end` and `procedure … begin … end`,
+    `reference to` routine types, a `var Name: Type := value;` among statements, `static` routines, attributes
+    on members (`[Weak]`, `[Unretained]`), generic methods (`function TList<T>.Map<R>(…)`). Parameters and
+    variables declared this way resolve, rename and complete like any other.
+  - *What Blaise does not have* is a syntax error, as it is for the compiler: `with`, `goto` and `label`,
+    `resourcestring`, `exports`, `library`, `constref`, `generic`/`specialize`, `object` types, helpers,
+    variant records, `absolute`, `file of`, `string[N]`, `class var`, `+=` and its kin, a bare `inherited;`,
+    interface GUIDs, program parameters, `uses … in`, `&name`. The words Blaise does not reserve (`exports`,
+    `label`, `with`…) are ordinary names there.
+  - *The names the compiler provides* are Blaise's: `Int32`, `UInt8`, `Float64`, `IntToStr`, `Format`,
+    `LineEnding`… need no `uses`, and `Integer`, `Double`, `Char` are reported as unknown. Completion offers
+    the same list.
+
+### Fixed
+- **A routine whose body is an `asm … end` block** is read as a routine with a body: the routines after it are
+  no longer lost (it was most of the errors shown in the RTL's assembler units).
+- **`E = class(TObject);`** — a class with an ancestor and no body, the way exception classes are declared —
+  as the last type of its section no longer takes the routines after it as its methods.
+- **`file of T`** is read as a type.
+- **`function TList<T>.Map<R>(…)`** written outside its class (Delphi mode) is named `Map` and belongs to
+  `TList`; it was named `TList` and belonged to nothing.
+
+### Known limits
+- In a Blaise project a global `operator` declaration and a call written without `()` are still accepted,
+  though Blaise refuses them.
+- The type of a lambda's untyped parameter is not inferred, and expressions of Blaise's own types (`Int32`…)
+  have no known type yet: features that need a type say nothing rather than guess.
+- Quick documentation has no card for a Blaise intrinsic (the existing cards describe Free Pascal's).
+
 ## [Unreleased] — towards 1.46.0
 
 ### Added
@@ -35,9 +70,7 @@ Engineering detail — decisions, verified facts and things deliberately left ou
   compiler executable is set, nothing is passed and PasBuild chooses as it does from a terminal.
 
 ### Known limits
-- **The editor still reads Free Pascal's dialect.** Constructs only Blaise accepts are shown as syntax errors,
-  and names only the Blaise compiler provides (`Int`, for one) may not resolve. The build is unaffected.
-  The Blaise dialect is the next step.
+- **The editor still reads Free Pascal's dialect** in this step; the Blaise dialect is the next one (above).
 - **No debugging of Blaise programs.** The debugger drives GDB, and GDB does not read the debug information
   Blaise emits; Debug says so and does not start. Run works.
 - **Two settings have no meaning for Blaise** and are not passed: the compiler mode (Blaise has one dialect) and

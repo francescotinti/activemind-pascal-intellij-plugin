@@ -353,8 +353,19 @@ Asked for by the owner. Three releases, in this order; the measurements they res
    in `PasBuildIntegrationTest` with both tools). The grammar stays fpc's — a declared limit. **Still to do
    before 1.46.0:** the owner's manual pass in the IDE (choose Blaise, Test toolchain, Run a program, a
    failing build, import of a project that declares `blaise`), the version bump and tag — after 1.45.0.
-3. **The Blaise dialect.** Starts from `corpusTest` over the Blaise sources; one construct at a time with
-   `blaise --check` as the authority; an ADR where a construct conflicts with fpc's lexing.
+3. **The Blaise dialect** — *done on `feature/pasbuild-blaise`, unreleased (towards 1.47.0)*, per file and
+   in both directions (ADR-0005): what Blaise adds is read, what Blaise lacks is refused, the compiler's own
+   names are Blaise's — in a Blaise project only. Blaise's sources read as Blaise: **165 of 165 files clean,
+   202 377 lines** (125 of 162 before), measured with `PASCAL_CORPUS_MAX_LINES=100000`: the default limit of
+   20 000 lines skips the compiler's three largest files, 80 000 lines between them. fpcsrc read as Free Pascal:
+   **5129 of 7595 clean (67.53%), 17 325 error elements, 5.67 per 1000 lines** — from 4742 (62.44%) and
+   18 878 at 1.44.1, every point of it from three Free Pascal fixes the measurement found (`asm` routine
+   bodies, `E = class(TObject);`, `file of T`), none from the dialect: the numbers were identical across
+   every dialect commit. Measure with `PASCAL_CORPUS_COMPILER=blaise PASCAL_CORPUS_DIR=<blaise>/… ./gradlew
+   corpusTest`. **Open:** a global `operator` and a call without `()` are still read under Blaise; expression
+   typing does not know Blaise's primitive types; a lambda's untyped parameter has no type; no documentation
+   cards for Blaise intrinsics. **Owner's pass before 1.47.0:** open a Blaise project in the IDE (highlighting
+   of a `'''` string, a lambda, `with` refused, `Int32` resolved, switch the compiler back and forth).
 
 Left out on purpose, to be picked up when asked for: debugging Blaise programs through `pdr-dap`; a tool
 window of PasBuild goals; the dependency tree; `publish` and registries; one IDE module per PasBuild module.
