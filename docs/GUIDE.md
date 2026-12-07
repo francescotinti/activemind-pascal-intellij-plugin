@@ -160,7 +160,9 @@ PasBuild `project.xml` that declares `<compilers>` sets the compiler on import, 
 `<%= expression %>`, `<%! declarations %>` — which a Pascal Server Pages server runs as one Pascal Script
 program per page. The editor shows both languages at once: the HTML with the IDE's own HTML support, the
 blocks as Pascal, with syntax errors, folding, and navigation, completion and rename of what the page declares,
-from any block to any other. The names the server gives a page at run time (`Request`, `Response`, `Session`,
+from any block to any other. A page is compiled by Pascal Script, not by Free Pascal, and the editor agrees
+with it: a form Pascal Script refuses (a class, a pointer type, `raise`, `for … in`, a routine inside a routine,
+a default parameter, a typed constant, `uses`…) is marked as an error that names it. The names the server gives a page at run time (`Request`, `Response`, `Session`,
 `Server`, `Write`) are written in no source file, so the editor neither completes nor checks them: an unknown
 name in a page is never reported. *Reformat Code* leaves a page untouched, and a page is not run from the IDE.
 

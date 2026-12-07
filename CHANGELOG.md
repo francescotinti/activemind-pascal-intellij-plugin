@@ -14,7 +14,10 @@ Engineering detail — decisions, verified facts and things deliberately left ou
   `<%= expression %>` and `<%! declarations %>`; the HTML keeps the IDE's own HTML support (colours, tags,
   completion) and the blocks are read as Pascal — colours, syntax errors, folding, and navigation, completion
   and rename of the names the page itself declares, across blocks: the whole page is one script, as it is for
-  the server. *Known limits:* the names the server provides at run time (`Request`, `Response`, `Session`,
+  the server. The compiler of a page is Pascal Script, which reads far less than Free Pascal: what it refuses
+  — classes, pointers, `raise`, `on E: T do`, `for … in`, nested routines, default parameters, typed constants,
+  `overload` and the other directives, `uses`, an empty `<%= %>` and more — is an error in the page, named
+  ("Pascal Script does not accept class, interface and object types"). *Known limits:* the names the server provides at run time (`Request`, `Response`, `Session`,
   `Server`, `Write`…) are in no source, so they are neither completed nor checked — an unknown name in a page
   is never reported; *Reformat* leaves a page as it is; there is no Run or Debug for a page. Needs the IDE's
   HTML support, which IntelliJ IDEA always has.

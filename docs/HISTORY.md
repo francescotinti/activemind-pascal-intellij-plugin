@@ -5215,3 +5215,34 @@ che tratterebbe l'HTML come spazio — `PspFormattingModelBuilder` è un blocco 
 mutazione, tolti il silenzio dell'ispezione e la registrazione del formatter, i due test relativi tornano rossi.
 **Non eseguito:** la prova nell'IDE installato (colori dei due linguaggi, completamento HTML, comportamento del
 tasto Invio e dei commenti dentro una pagina), che è dell'owner.
+
+## 2026-12-07 — Il compilatore di una pagina è Pascal Script: misurato, e l'editor lo segue
+
+Una nota a margine ha fatto notare che la consegna appena committata leggeva le pagine con tutta la grammatica
+di Free Pascal, mentre le compila **Pascal Script**: lo stesso errore fermato due volte con Blaise (ADR-0005).
+Applicato senza attendere, come per la simmetria del dialetto.
+
+**Misura.** Non esiste un `--check`: il server dell'owner (`pspd --root=… --port=18765 --dev`, Pascal Script
+20c4c18) avviato su una cartella di prova con **85 pagine**, una forma ciascuna, lette con `curl`; generatore
+e pagine in `~/.cache/activemind-pascal-toolchains/work/psp-probe/`. Compilano: record, enumerazioni, insiemi,
+`in`, array statici e dinamici, `with`, `goto`, `try…except`/`finally`, `case`, i cicli, `Result`, `forward`,
+`out`/`var`/`const`/array aperti, costanti non tipizzate, tipi procedurali, `@Proc`, `Variant`, `Int64`.
+Rifiutate: classi/interfacce/object, `class of`, puntatori, subrange, `type T = type X`, generics, record
+varianti e con metodi, `packed`, `file`, `string[N]`, `absolute`, array a più indici, `raise`, `on E: T do`,
+`for…in`, `+=`, `inherited`, `asm`, routine annidate, parametri di default, costanti tipizzate, ogni direttiva
+diversa da `forward`, `of object`, operatori, `uses`, `resourcestring`, `threadvar`, `property`, `<%= %>` vuoto.
+
+**Come.** `PspScriptSubsetAnnotator`, non guardie in grammatica: sono costrutti interi per cui la grammatica
+costruisce già un nodo, quindi si nominano («Pascal Script does not accept pointer types») invece di fallire
+come errore di sintassi al loro interno, e `Pascal.bnf` resta fermo. È una deviazione dichiarata dal meccanismo
+dell'ADR-0005 (guardia + lexer): là il dialetto *aggiunge* forme che devono poter essere lette; qui toglie soltanto.
+
+**Due cose scoperte.** (1) La piattaforma sceglie gli annotator dalla lingua dell'**elemento**, non del file:
+registrato per «Pascal Server Pages» non veniva mai chiamato, perché gli elementi di una pagina sono di «Object
+Pascal». È registrato lì e guarda solo i `PspFile`; un test verifica che una unit non sia giudicata. (2) Il
+builder trasforma ogni token saltato in `PsiWhiteSpace` e ne perde il tipo: `<%=` si riconosce dal testo.
+
+**Test:** `PspScriptSubsetTest`, le due metà della misura (22 pagine pulite, 30 con errore). **Non coperto,
+misurato come rifiutato:** `Exit(valore)`, l'assegnazione al nome della funzione, `&nome`, un'etichetta mai
+posta, una dichiarazione in `<% %>` — in `docs/ROADMAP.md`. I nomi (`Pointer`, `TObject`, `Text`) restano
+silenziosi per decisione dell'owner.

@@ -385,7 +385,11 @@ separate project and is still a prototype, so what follows waits for its format 
   file the project points to (headings of `Request`, `Response`, `Session`, `Server`, `Write`) would let the
   editor complete and check them — the owner chose silence for now.
 - **Exactness of the two block kinds**: a statement in `<%! %>` reported, a `<%! %>` inside a spanning
-  statement accepted, an empty `<%= %>` reported — each is what the server's translator does.
+  statement accepted — each is what the server's translator does.
+- **The rest of the Pascal Script subset.** The forms are reported from a measurement (`PspScriptSubsetTest`);
+  measured as refused and still silent here: `Exit(value)`, assigning to the function's name, `&name`, a
+  label never set, a declaration in a `<% %>` block. To be re-measured when the server changes its Pascal
+  Script commit.
 - **Pascal Script's own builtins** instead of Free Pascal's in completion; formatting; a run configuration
   for the development server. None is planned until asked for.
 
