@@ -347,7 +347,8 @@ Asked for by the owner. Planned as three releases, shipped as one (the owner's c
    sources outside the project as a second library; a banner on `project.xml` offers Import and Reload; the
    New Project wizard has a PasBuild layout; *Test toolchain* reads PasBuild's version. **Still open:**
    the owner's manual pass in the IDE (import of a multi-module project, the banner, the wizard,
-   Run, Debug) and fixing the minimum supported PasBuild version in `CLAUDE.md` §2.1. The plan was: a hardened reader of `project.xml` (modules, source and test directories,
+   Run, Debug). The minimum supported PasBuild is 1.10.0, measured after the release
+   (the integration tests against 1.9.0 … 1.11.1). The plan was: a hardened reader of `project.xml` (modules, source and test directories,
    profiles, declared compilers); an explicit Import/Reload that marks source and test roots and excludes
    `target/`, refined by `pasbuild resolve` when the tool is there; PasBuild goals as a run configuration;
    "build with PasBuild" for Run and Debug behind a `PascalProgramBuilder` seam; the executable in Settings;

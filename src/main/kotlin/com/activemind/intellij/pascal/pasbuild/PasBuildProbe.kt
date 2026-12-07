@@ -15,13 +15,14 @@ sealed interface PasBuildProbeResult {
 /**
  * Asks a `pasbuild` executable what it is: `pasbuild --version`, on the settings page's Test button.
  *
- * It reports and never refuses. The plugin was written against one version ([TESTED_VERSION]) and
- * nobody has measured where the goals it relies on (`resolve` above all) first appeared, so an older
- * tool is said to be untested rather than declared unsupported.
+ * It reports and never refuses to run. [MINIMUM_VERSION] is measured: the plugin's own integration tests
+ * (`PasBuildIntegrationTest`, 10 of them) were run on 2026-12-07 against the release binaries of 1.9.0,
+ * 1.10.0, 1.10.1, 1.11.0 and 1.11.1 — all green from 1.10.0 on, and 1.9.0 fails because it has no
+ * `--offline`, which every `pasbuild resolve` the import runs is given (§27.4: an import must not download).
  */
 object PasBuildProbe {
 
-    const val TESTED_VERSION = "1.11.1"
+    const val MINIMUM_VERSION = "1.10.0"
     private const val TIMEOUT_MILLIS = 5_000
 
     /** `PasBuild version 1.11.1`, or the banner `[INFO] PasBuild 1.11.1 - …` every run starts with. */
@@ -29,10 +30,10 @@ object PasBuildProbe {
 
     fun versionOf(output: String): String? = VERSION.find(output)?.groupValues?.get(1)
 
-    fun isTested(version: String): Boolean {
+    fun isSupported(version: String): Boolean {
         fun parts(text: String) = text.split('.').map { it.toIntOrNull() ?: 0 }
         val have = parts(version)
-        val want = parts(TESTED_VERSION)
+        val want = parts(MINIMUM_VERSION)
         for (index in 0 until maxOf(have.size, want.size)) {
             val difference = have.getOrElse(index) { 0 } - want.getOrElse(index) { 0 }
             if (difference != 0) return difference > 0
@@ -59,10 +60,10 @@ object PasBuildProbe {
     fun describe(result: PasBuildProbeResult): String = when (result) {
         is PasBuildProbeResult.Invalid -> result.reason
         is PasBuildProbeResult.Found ->
-            if (isTested(result.version)) {
+            if (isSupported(result.version)) {
                 PascalBundle.message("settings.toolchain.pasbuild.detected", result.version)
             } else {
-                PascalBundle.message("settings.toolchain.pasbuild.untested", result.version, TESTED_VERSION)
+                PascalBundle.message("settings.toolchain.pasbuild.tooOld", result.version, MINIMUM_VERSION)
             }
     }
 }

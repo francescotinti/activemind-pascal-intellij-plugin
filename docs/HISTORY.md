@@ -5163,3 +5163,12 @@ stands».
 toolchain, Run, build fallita; un file Blaise aperto nell'editor). L'owner ha chiesto il rilascio «intanto»,
 con il suo test a seguire: un difetto che solo l'IDE installato mostra si corregge in avanti con una patch.
 Resta aperta anche la minima di PasBuild in `CLAUDE.md` §2.1.
+
+## 2026-12-07 — La minima di PasBuild, misurata: 1.10.0 (dopo la 1.47.0, non rilasciata)
+
+Era l'ultima voce aperta della fase A («minima da fissare alla prima consegna»). Scaricati i binari di release
+1.9.0, 1.10.0, 1.10.1 e 1.11.0 accanto alla 1.11.1 e fatti girare contro ciascuno i dieci
+`PasBuildIntegrationTest`, con `PASBUILD_EXECUTABLE`: verdi dalla 1.10.0 in su; la 1.9.0 ne fallisce due,
+perché non ha `--offline`, che l'import passa sempre a `resolve` (§27.4). `PasBuildProbe.MINIMUM_VERSION` =
+1.10.0; *Test toolchain* dice «più vecchia della minima» invece di «non testata» sotto la 1.11.1. Non rifiuta
+di eseguire: riferisce.

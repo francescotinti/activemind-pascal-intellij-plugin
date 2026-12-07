@@ -7,6 +7,13 @@ All notable, user-visible changes to the Object Pascal plugin. Format based on
 Engineering detail — decisions, verified facts and things deliberately left out — lives in
 `docs/HISTORY.md`. This file records only what a user of the plugin would notice.
 
+## [Unreleased]
+
+### Changed
+- **PasBuild 1.10.0 is the oldest supported version.** *Test toolchain* now says when the `pasbuild` it finds
+  is older — it used to call anything before 1.11.1 "untested". 1.10.0, 1.10.1 and 1.11.0 were tested and work;
+  1.9.0 cannot be asked for a project's dependencies without downloading, so the import's question to it fails.
+
 ## [1.47.0] — 2026-12-07
 
 Two tools join Free Pascal: **PasBuild** as a build system and **Blaise** as a compiler, with the editor reading

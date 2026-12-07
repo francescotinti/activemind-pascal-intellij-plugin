@@ -37,11 +37,11 @@ class PasBuildProbeTest {
 
     @Test
     fun `versions compare by number, not by text`() {
-        assertTrue(PasBuildProbe.isTested("1.11.1"))
-        assertTrue(PasBuildProbe.isTested("1.12.0"))
-        assertTrue(PasBuildProbe.isTested("2.0"))
-        assertFalse("1.9 is older than 1.11", PasBuildProbe.isTested("1.9.9"))
-        assertFalse(PasBuildProbe.isTested("1.11.0"))
+        assertTrue(PasBuildProbe.isSupported("1.10.0"))
+        assertTrue(PasBuildProbe.isSupported("1.11.1"))
+        assertTrue(PasBuildProbe.isSupported("2.0"))
+        assertFalse("1.9 is older than 1.10", PasBuildProbe.isSupported("1.9.9"))
+        assertFalse(PasBuildProbe.isSupported("1.9.0"))
     }
 
     @Test
@@ -52,10 +52,10 @@ class PasBuildProbeTest {
     }
 
     @Test
-    fun `an older version is found and said to be untested, never refused`() {
-        val text = PasBuildProbe.describe(PasBuildProbeResult.Found("1.10.1"))
+    fun `a version older than the measured minimum is found and said to be too old`() {
+        val text = PasBuildProbe.describe(PasBuildProbeResult.Found("1.9.0"))
 
-        assertTrue(text, text.contains("1.10.1") && text.contains(PasBuildProbe.TESTED_VERSION))
-        assertFalse(PasBuildProbe.describe(PasBuildProbeResult.Found("1.11.1")).contains("tested"))
+        assertTrue(text, text.contains("1.9.0") && text.contains(PasBuildProbe.MINIMUM_VERSION))
+        assertFalse(PasBuildProbe.describe(PasBuildProbeResult.Found("1.10.0")).contains("older"))
     }
 }

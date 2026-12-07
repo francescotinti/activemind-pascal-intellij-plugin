@@ -175,7 +175,7 @@ girano in locale, e i difetti che solo il verifier trova si cercano in locale pr
 | JUnit | `4.13.2` | con il test framework della piattaforma |
 | Free Pascal Compiler | `3.2.3` | sviluppo; **minima supportata 3.2.2** (0-bis 7) |
 | Lazarus | `4.8` | consigliata |
-| PasBuild | `1.11.1` | sviluppo; build system opzionale (ADR-0004); minima da fissare alla prima consegna |
+| PasBuild | `1.11.1` | sviluppo; build system opzionale (ADR-0004); **minima supportata 1.10.0** (misurata: la 1.9.0 non ha `--offline`) |
 | Blaise | `0.16.2` | sviluppo; compilatore opzionale (ADR-0004); **minima supportata 0.16.0** |
 
 ## 2.2 Regole sulle versioni
