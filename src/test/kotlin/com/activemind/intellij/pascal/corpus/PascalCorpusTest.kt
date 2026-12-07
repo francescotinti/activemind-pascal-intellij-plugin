@@ -50,6 +50,9 @@ class PascalCorpusTest : BasePlatformTestCase() {
      * The compiler whose dialect the corpus is written in (ADR-0005): `PASCAL_CORPUS_COMPILER=blaise` for
      * Blaise's own sources, Free Pascal otherwise. The light project is shared, so the choice is undone.
      */
+    /** [MAX_LINES] unless `PASCAL_CORPUS_MAX_LINES` lifts it for this run. */
+    private val maxLines: Int = System.getenv("PASCAL_CORPUS_MAX_LINES")?.trim()?.toIntOrNull() ?: MAX_LINES
+
     private val compiler: PascalCompilerKind = PascalCompilerKind.byName(System.getenv("PASCAL_CORPUS_COMPILER")?.uppercase())
 
     override fun setUp() {
@@ -149,7 +152,7 @@ class PascalCorpusTest : BasePlatformTestCase() {
             }
 
             val lineCount = text.count { it == '\n' } + 1
-            if (lineCount > MAX_LINES) {
+            if (lineCount > maxLines) {
                 oversized += "$path ($lineCount lines)"
                 return@forEach
             }
@@ -221,7 +224,7 @@ class PascalCorpusTest : BasePlatformTestCase() {
             appendLine("total error elements: ${outcomes.sumOf { it.errors }}")
             appendLine("hard failures (exceptions): ${failures.size}")
             failures.forEach { appendLine("  FAIL $it") }
-            appendLine("skipped as oversized (> $MAX_LINES lines): ${oversized.size}")
+            appendLine("skipped as oversized (> $maxLines lines): ${oversized.size}")
             oversized.forEach { appendLine("  SKIP $it") }
             appendLine("out of scope, MacPascal mode (\u00a73.1): ${outOfScope.size}")
             appendLine("abandoned after ${PER_FILE_BUDGET_SECONDS}s: ${timedOut.size}")

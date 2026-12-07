@@ -327,6 +327,9 @@ tasks.register<Test>("corpusTest") {
     System.getenv("PASCAL_CORPUS_DIR")?.let { environment("PASCAL_CORPUS_DIR", it) }
     // Which compiler's dialect the corpus is read in (ADR-0005): `blaise` for Blaise's own sources.
     System.getenv("PASCAL_CORPUS_COMPILER")?.let { environment("PASCAL_CORPUS_COMPILER", it) }
+    // Lifts the size limit for one run, to read the files the report lists as SKIP (a compiler's own
+    // code generators run to 30 000 lines).
+    System.getenv("PASCAL_CORPUS_MAX_LINES")?.let { environment("PASCAL_CORPUS_MAX_LINES", it) }
 
     // The result depends on which corpus is present, which Gradle cannot see.
     outputs.upToDateWhen { false }
