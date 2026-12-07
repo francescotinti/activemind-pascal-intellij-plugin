@@ -114,8 +114,10 @@ class PascalStubDefinition : LanguageStubDefinition {
      *
      * Version 15 is a grammar change: juxtaposed string literals, `absolute` and variable directives, the
      * C-style compound assignments, a calling convention after a procedural type, and the `uses` recovery.
+     *
+     * Version 16 is a grammar change: `asm … end` as the body of a routine.
      */
-    override val stubVersion: Int get() = 15
+    override val stubVersion: Int get() = 16
 
     override val builder: StubBuilder get() = PascalStubBuilder()
 }

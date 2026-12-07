@@ -173,8 +173,10 @@ declaration ::= constSection | typeSection | varSection | threadVarSection
 private declarationStart ::= CONST | TYPE | VAR | THREADVAR | RESOURCESTRING | LABEL | EXPORTS
                            | PROCEDURE | FUNCTION | CONSTRUCTOR | DESTRUCTOR | OPERATOR
                            | GENERIC | CLASS | PROPERTY
+// ASM belongs here beside BEGIN: it opens a routine's body too, and without it the recovery of the
+// `declaration*` tried before a body ate the whole assembler block up to its `end`.
 private declarationRecover ::= !(declarationStart | INTERFACE | IMPLEMENTATION
-                              | INITIALIZATION | FINALIZATION | BEGIN | END | USES)
+                              | INITIALIZATION | FINALIZATION | BEGIN | ASM | END | USES)
 
 // In a class body a `const` section is followed by the next visibility word (`const X = 1; public …`), and
 // constDecl pins on its first token: without the guard `public` would be committed to a constant.
@@ -249,7 +251,9 @@ private exportsQualifier ::= IDENTIFIER (STRING_LITERAL | INTEGER_LITERAL | qual
 // Recovery after a declaration must stop at IDENTIFIER: that is where the NEXT declaration in the
 // same section begins. Without it the recovery would swallow the following declaration, because
 // Grammar-Kit applies recoverWhile after every invocation, not only after a failure.
-private memberRecover ::= !(IDENTIFIER | declarationStart | BEGIN | END | INTERFACE
+// ASM beside BEGIN for the reason given at declarationRecover: `const LARGESIZE = 1024; asm … end;`
+// (`rtl/i386/fastmove.inc`) had its `asm` eaten after the constant and its instructions read as constants.
+private memberRecover ::= !(IDENTIFIER | declarationStart | BEGIN | ASM | END | INTERFACE
                           | IMPLEMENTATION | INITIALIZATION | FINALIZATION | USES)
 
 // ----------------------------------------------------------------------------
@@ -309,7 +313,9 @@ routineDirective ::= (FORWARD | INLINE | IDENTIFIER) directiveArgument* ';'
 private bracketedDirective ::= IDENTIFIER (':' directiveArgument)?
 private directiveArgument ::= STRING_LITERAL | INTEGER_LITERAL | IDENTIFIER
 
-private routineBody ::= <<routineHasBody>> declaration* block ';'?
+// The body is `asm … end` for an `assembler` routine (`function Two: LongInt; assembler; asm … end;`, fpc 3.2.3).
+// Include fragments hid the gap — there a stray `asm … end` is a statement — and a unit showed it.
+private routineBody ::= <<routineHasBody>> declaration* (block | asmStatement) ';'?
 
 parameterList ::= '(' (parameter (';' parameter)*)? ')' { pin=1 }
 parameter ::= parameterModifier? identifierList (':' typeRef)? ('=' expr)?
