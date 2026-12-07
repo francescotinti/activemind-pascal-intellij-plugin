@@ -51,14 +51,15 @@ class PascalDefinesSettings(private val project: Project) {
     @Volatile
     private var cached: Pair<Long, Pair<PascalConditionalConfiguration, PascalConditionalConfiguration>>? = null
 
-    /** The user's own symbols: the `defines` list plus every `-dX` written in the extra arguments. */
+    /**
+     * The user's own symbols: the `defines` list plus whatever the extra arguments define — `-dX` for Free
+     * Pascal, `--define X` for Blaise: which spellings count is the compiler's to say (ADR-0004).
+     */
     fun activeDefines(): Set<String> {
-        val state = PascalToolchainSettings.getInstance(project).state
+        val settings = PascalToolchainSettings.getInstance(project)
+        val state = settings.state
         val listed = state.defines.map { it.trim() }.filter { it.isNotEmpty() }
-        val flags = state.extraArguments.split(Regex("\\s+"))
-            .filter { it.startsWith("-d") && it.length > 2 }
-            .map { it.substring(2).substringBefore(":=").substringBefore('=') }
-        return (listed + flags).toSet()
+        return (listed + settings.driver.definesIn(state.extraArguments)).toSet()
     }
 
     /** The configuration for a file, by where it lives and whether it is a whole compilation unit. */

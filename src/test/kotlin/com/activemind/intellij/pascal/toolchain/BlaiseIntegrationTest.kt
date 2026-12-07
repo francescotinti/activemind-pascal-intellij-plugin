@@ -147,6 +147,37 @@ class BlaiseIntegrationTest {
         assertTrue(output.stdout + output.stderr, (output.stdout + output.stderr).contains("Unknown flag: -O2"))
     }
 
+    /**
+     * Differential, both directions: every candidate symbol is asked of the compiler with `{${'$'}IFDEF}`, and the
+     * table must say DEFINED for exactly the ones whose branch ran. Host target only — the others cannot run here.
+     */
+    @Test
+    fun `the predefined symbols are the ones the compiler takes the branch for`() {
+        val candidates = listOf(
+            "BLAISE", "FPC", "LINUX", "UNIX", "WINDOWS", "DARWIN", "FREEBSD", "MSWINDOWS", "POSIX", "BSD",
+            "CPUX86_64", "CPUAMD64", "CPUARM64", "CPUAARCH64", "CPU64", "CPUX64", "CPUI386", "ENDIAN_LITTLE",
+            "VER3", "FPC_OBJFPC", "FPC_HAS_FEATURE_THREADING", "MINE", "ALSO_MINE", "NOT_MINE",
+        )
+        val body = candidates.joinToString("\n") { "  {${'$'}IFDEF $it}WriteLn('$it');{${'$'}ENDIF}" }
+        val root = workspace("Main.pas" to "program Main;\nbegin\n$body\nend.")
+        val request = request(root, "Main.pas") { defines += "MINE"; extraArguments = "-dALSO_MINE" }
+
+        val output = compile(request)
+        assertEquals(output.stdout + output.stderr, 0, output.exitCode)
+        val taken = CapturingProcessHandler(
+            com.intellij.execution.configurations.GeneralCommandLine(BlaiseCompilerDriver.expectedExecutable(request).toString()),
+        ).runProcess(30_000).stdoutLines.map(String::trim).filter(String::isNotEmpty)
+
+        val host = PascalLibrarySources.hostOs() to PascalLibrarySources.hostCpu()
+        val defines = request.defines + BlaiseCompilerDriver.definesIn(request.extraArguments)
+        val table = BlaiseCompilerDriver.conditionalConfiguration(host.first, host.second, PascalMode.OBJFPC, strict = true, defines)
+        val expected = candidates.filter {
+            table.stateOf(it) == com.activemind.intellij.pascal.directives.PascalDefineState.DEFINED
+        }
+        assertEquals(expected, taken)
+        assertTrue("the compiler's own name is among them: $taken", "BLAISE" in taken)
+    }
+
     /** Both directions: what the plugin reads from `blaise.cfg` is what the compiler says it searches. */
     @Test
     fun `the library roots are the directories the compiler itself searches`() {

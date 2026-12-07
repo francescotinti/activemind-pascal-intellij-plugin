@@ -63,7 +63,7 @@ object PascalPredefinedSymbols {
     )
 
     /** Any `VERn`, `VERn_m`, `VERn_m_p` that is not the baseline's is provably not this compiler. */
-    private val VERSION_FAMILY = Regex("ver\\d+(_\\d+){0,2}")
+    val VERSION_FAMILY = Regex("ver\\d+(_\\d+){0,2}")
 
     private val LITTLE_ENDIAN = setOf("ENDIAN_LITTLE", "FPC_LITTLE_ENDIAN")
     private val BIG_ENDIAN = setOf("ENDIAN_BIG", "FPC_BIG_ENDIAN")
@@ -127,6 +127,12 @@ object PascalPredefinedSymbols {
 
     private val OS_FAMILY: Set<String> = OS_SYMBOLS.values.flatten().toSet()
     private val CPU_FAMILY: Set<String> = CPU_SYMBOLS.values.flatten().toSet()
+
+    /**
+     * Every symbol that only Free Pascal defines, on any target: what another compiler (ADR-0004) knows
+     * to be undefined rather than merely unmentioned.
+     */
+    val FREE_PASCAL_ONLY: Set<String> = GENERIC + OS_FAMILY + CPU_FAMILY + MODE_SYMBOLS + VERSION_MACROS.keys
 
     /** The symbols explicitly defined for a target — what the differential test compares with `fpc -va`. */
     fun definedSymbolsFor(os: String, cpu: String, mode: PascalMode): Set<String> =

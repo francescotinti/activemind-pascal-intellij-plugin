@@ -62,6 +62,9 @@ interface PascalCompilerDriver {
         defines: Collection<String> = emptyList(),
     ): PascalConditionalConfiguration
 
+    /** The symbols the free-text extra arguments define, in this compiler's spellings. */
+    fun definesIn(extraArguments: String): Set<String>
+
     /**
      * What the project's settings say that this compiler has no way to be told, as sentences for the user.
      * Empty for a compiler that takes everything — which is every one but a compiler lacking a feature.
@@ -127,6 +130,12 @@ object FpcCompilerDriver : PascalCompilerDriver {
         strict: Boolean,
         defines: Collection<String>,
     ): PascalConditionalConfiguration = PascalPredefinedSymbols.forTarget(os, cpu, mode, strict, defines)
+
+    /** Every `-dX`, with or without a value (`-dX:=1` defines `X`). */
+    override fun definesIn(extraArguments: String): Set<String> = extraArguments.split(Regex("\\s+"))
+        .filter { it.startsWith("-d") && it.length > 2 }
+        .map { it.substring(2).substringBefore(":=").substringBefore('=') }
+        .toSet()
 
     /**
      * `System` always, `ObjPas` in the `objfpc` and `delphi` modes (it redefines `Integer` as `LongInt`

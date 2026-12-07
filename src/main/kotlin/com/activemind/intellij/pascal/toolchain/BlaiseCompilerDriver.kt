@@ -1,6 +1,7 @@
 package com.activemind.intellij.pascal.toolchain
 
 import com.activemind.intellij.pascal.PascalBundle
+import com.activemind.intellij.pascal.directives.BlaisePredefinedSymbols
 import com.activemind.intellij.pascal.directives.PascalConditionalConfiguration
 import com.intellij.execution.configurations.GeneralCommandLine
 import java.nio.file.Path
@@ -44,14 +45,31 @@ object BlaiseCompilerDriver : PascalCompilerDriver {
         return BlaiseLibrarySources.rootsFor(executable)
     }
 
-    // The symbols and the implicit units are still Free Pascal's: Blaise's own come with the next change.
+    /** The target decides; Blaise has one dialect, so [mode] changes nothing. */
     override fun conditionalConfiguration(
         os: String,
         cpu: String,
         mode: PascalMode,
         strict: Boolean,
         defines: Collection<String>,
-    ): PascalConditionalConfiguration = FpcCompilerDriver.conditionalConfiguration(os, cpu, mode, strict, defines)
+    ): PascalConditionalConfiguration = BlaisePredefinedSymbols.forTarget(os, cpu, strict, defines)
 
-    override fun implicitUnitNames(mode: PascalMode): List<String> = FpcCompilerDriver.implicitUnitNames(mode)
+    /**
+     * What the command line will define: the arguments exactly as [BlaiseCommandLineBuilder] passes them,
+     * so that the editor and the compiler cannot come to see different symbols.
+     */
+    override fun definesIn(extraArguments: String): Set<String> {
+        val words = BlaiseCommandLineBuilder.extraArgumentsOf(extraArguments)
+        return words.indices
+            .filter { (words[it] == "--define" || words[it] == "-d") && it + 1 < words.size }
+            .map { words[it + 1] }
+            .filter { !it.startsWith("-") }
+            .toSet()
+    }
+
+    /**
+     * None. Blaise has no `System` unit to import — `WriteLn`, `Int`, `TObject` are the compiler's own —
+     * and no `ObjPas`: its distribution holds no such file.
+     */
+    override fun implicitUnitNames(mode: PascalMode): List<String> = emptyList()
 }

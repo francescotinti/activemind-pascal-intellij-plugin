@@ -49,6 +49,7 @@ class PascalDefinesSettingsTest : BasePlatformTestCase() {
         toolchain.state.targetOs = ""
         toolchain.state.targetCpu = ""
         toolchain.state.mode = "OBJFPC"
+        toolchain.compilerKind = com.activemind.intellij.pascal.toolchain.PascalCompilerKind.FPC
         toolchain.fpcSourceDirectory = ""
         PascalLibraryRoots.getInstance(project).refresh()
         settings().configurationChanged()
@@ -58,6 +59,31 @@ class PascalDefinesSettingsTest : BasePlatformTestCase() {
         state().defines = mutableListOf("DEBUG", " ", "USE_X ")
         state().extraArguments = "-O2 -dFROM_FLAG -dWITH_VALUE:=1 -d"
         assertEquals(setOf("DEBUG", "USE_X", "FROM_FLAG", "WITH_VALUE"), settings().activeDefines())
+    }
+
+    /**
+     * The same project under Blaise (ADR-0004): its own symbol instead of `FPC`, its own spelling of a
+     * define, and no unit imported behind the file's back.
+     */
+    fun testABlaiseProjectIsReadWithBlaisesSymbols() {
+        state().extraArguments = "--static --define FROM_BLAISE -dJOINED"
+        PascalToolchainSettings.getInstance(project).compilerKind = com.activemind.intellij.pascal.toolchain.PascalCompilerKind.BLAISE
+        settings().configurationChanged()
+
+        assertEquals(setOf("FROM_BLAISE", "JOINED"), settings().activeDefines())
+        val configuration = settings().configurationFor(null, unit())
+        assertEquals(PascalDefineState.DEFINED, configuration.stateOf("BLAISE"))
+        assertEquals(PascalDefineState.DEFINED, configuration.stateOf("FROM_BLAISE"))
+        assertEquals(PascalDefineState.DEFINED, configuration.stateOf("LINUX"))
+        assertEquals(PascalDefineState.UNDEFINED, configuration.stateOf("FPC"))
+
+        val file = myFixture.configureByText("App.pas", pas("program App;\nbegin\n{§IFDEF FPC}Dead;{§ENDIF}\n{§IFDEF BLAISE}Alive;{§ENDIF}\nend."))
+        assertFalse("the FPC branch is dead text, not code", file.text.let { _ -> com.intellij.psi.util.PsiTreeUtil.collectElements(file) { it.text == "Dead" }.isNotEmpty() })
+        assertTrue(com.intellij.psi.util.PsiTreeUtil.collectElements(file) { it.text == "Alive" }.isNotEmpty())
+        assertEquals(
+            emptyList<String>(),
+            com.activemind.intellij.pascal.resolve.PascalImplicitUnits.namesFor(file as com.activemind.intellij.pascal.psi.PascalFile),
+        )
     }
 
     fun testAProjectUnitIsReadStrictly() {
