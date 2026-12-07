@@ -280,6 +280,8 @@ depend on the answer first.
 | Evaluate has no "Code fragment" mode | hidden on purpose since 1.43.0: GDB evaluates expressions only | `PascalDebugEvaluator.isCodeFragmentEvaluationSupported` |
 | The program does not stop on a raised exception | the *Pascal Exceptions* entry disabled in the Breakpoints dialog; or `FPC_RAISEEXCEPTION` pending (no exception support linked) | enable it; `GdbExceptions`, `PascalExceptionBreakpointHandler` (1.42.0) |
 | A numeric condition stops on every hit and the variable reads the compared value; `<>` never stops | gdb's `language auto` is C until the first stop and the plugin registers conditions before the run: `=` assigned | `-gdb-set language pascal` pinned in `GdbStartup`, the C bracket closes on `pascal` (1.41.3) |
+| A setting that decides library roots "works after reopening the project" | the refresh compares roots computed *after* the setting was written, finds no change, fires nothing | compare against the last computed value without recomputing; assert on `ProjectFileIndex.isInLibrary`, not on the plugin's own list (1.45.0) |
+| `pasbuild` refuses a project the plugin wrote or read fine | the tool's own rules (project name: letters, digits, `-`, `_`; a `<path>` leaving the source directory is project-relative) | measure with the real binary; `PasBuildIntegrationTest` with `PASBUILD_EXECUTABLE` (1.45.0) |
 | Variables view empty in a program's main body | a program's variables are globals; `-stack-list-variables` lists locals only | `PascalGlobalsGroup` from the PSI (1.39.0) |
 | gdb stops answering on `-var-list-children` | an `array[0..MaxInt]` (134 M children) | elements by index, paged; never list an array (1.39.0) |
 
