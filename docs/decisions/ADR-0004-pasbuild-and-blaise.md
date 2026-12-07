@@ -96,6 +96,41 @@ fpc 3.2.3):
   by the default test run.
 - The dialect phase will need its own ADR where a Blaise construct conflicts with fpc's lexing (`'''`).
 
+## As built — where the work departed from the plan
+
+Kept current while the three phases are delivered: one line per departure, with the reason. What was done
+and measured, commit by commit, is in `docs/HISTORY.md` (2026-12-07 onwards); this list is only the places
+where the result is **not** what the plan or the Decision above said.
+
+**Phase A — PasBuild with FPC (unreleased, towards 1.45.0)**
+
+| Planned | Built | Why |
+|---|---|---|
+| A `PascalProgramBuilder` interface with `FpcDirectBuilder` and `PasBuildProgramBuilder` behind it | `PascalProgramBuild.build` dispatches on the configuration; `PasBuildProgramBuilder` is an object | two builders do not need an interface; Run and Debug still share one entry point |
+| Run configuration option `buildTool` (an enum) | `buildWithPasBuild` (a boolean) and `pasBuildDebugProfile` | two values, and a persisted boolean defaults to "unchanged" for every existing configuration |
+| `pasbuild resolve [-p …] [-m …]` | always `--offline`, never `-m`; run **after** the import dialog is confirmed | §27.4: an import must not download; the answer depends on the profiles chosen in the dialog. The applied plan can therefore differ from the one shown — said beside the checkbox and in the closing notification. *Open for the owner's review* (alternative: an "Ask PasBuild" button inside the dialog) |
+| Console links through `PascalConsoleFilter` | a `PasBuildConsoleFilter` of its own | through PasBuild the compiler names a file without its directory; it has to be looked up by name, and two files of that name get no link |
+| A version probe in *Test toolchain* | it reports, and calls an older PasBuild "untested" instead of refusing it | nobody measured where `resolve` first appeared; the minimum of `CLAUDE.md` §2.1 is still the owner's to fix |
+| — | `fix(project)`: `PascalLibraryRoots.refresh()` compared roots computed after the setting was written and fired nothing (`fca7bd0`) | a pre-existing defect found by the dependency-library test; the Free Pascal sources took effect only at the next project open |
+| — | `PasBuildScaffold.nameFor` sanitises the project name | PasBuild refuses a name with spaces; found by the integration test |
+
+**Phase B — Blaise as a toolchain (unreleased, towards 1.46.0)**
+
+| Planned | Built | Why |
+|---|---|---|
+| `extraArguments` passed only when they start with `--` | all of them passed, in order; `-dX`, `-Fu`, `-Fl`, `-FU` respelled; anything else as written, for Blaise to refuse by name | **owner's instruction, 2026-12-07**: nothing the settings carry is dropped silently. A debug build likewise asks for `--debug-opdf` |
+| — | `RuntimeConfigurationWarning` when include paths are set under Blaise | Blaise has no include files (measured: `{$I x.inc}` compiles as a comment), so they cannot be passed — and that must be said |
+| `PascalToolchainState.blaiseSourceDirectory` | not added | the compiler itself needs `blaise.cfg` to be right; a second place to say it could only disagree |
+| Library roots from `blaise.cfg`, **or** `blaise --print-unit-paths` from the Test button | `blaise.cfg` only; `--print-unit-paths` is the oracle of a differential test | one source, and no process for something a file answers. `~/.blaise.cfg` and `$BLAISE_RTL_SRC` are not read |
+| unit → file through `PascalUnitResolver` | the unit index, then the main source when its `program` header carries the name | Blaise names the *program* too, and no unit index holds programs |
+| "check whether `stubVersion` needs a bump" | not bumped | for a Free Pascal project the stubs are the same function of the same inputs; a change of compiler goes through `configurationChanged()` |
+| The import **proposes** `compilerKind` | the import **sets** it, after showing it in the summary; a `project.xml` that declares none changes nothing | PasBuild refuses a compiler the project does not declare (measured), so the editor has to follow |
+| PasBuild run configurations pass `--compiler` | so do *Build with PasBuild* and `resolve`, **for Free Pascal too** when an fpc executable is configured | the editor and the build must be about the same binary whichever compiler it is. This changes phase A's behaviour for a project with an fpc path set |
+| — | `BlaiseDiagnostics.parseText` and a unit link in the PasBuild console | through PasBuild, Blaise's errors arrive as prose, not JSON (measured) |
+| Driver: probe, arguments, executable, messages, library roots, symbols, implicit units, debug support | also `describe`, `definesIn`, `settingsWithoutEffect` | each is a question that had an fpc-only answer written at a call site |
+
+**Phase C — the Blaise dialect**: nothing yet.
+
 ## Alternatives considered
 
 - **The External System API** (as Gradle and Maven use). Rejected for now: it brings a tool window and
