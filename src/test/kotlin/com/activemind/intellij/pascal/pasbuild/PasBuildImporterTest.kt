@@ -18,6 +18,7 @@ class PasBuildImporterTest {
         sources: List<String> = listOf("src/main/pascal"),
         mainSource: String? = "src/main/pascal/Main.pas",
         profiles: List<String> = emptyList(),
+        libraries: List<Path> = emptyList(),
     ) = PasBuildImportPlan(
         projectFile = base.resolve("project.xml"),
         sourceRoots = sources.map(base::resolve),
@@ -28,7 +29,22 @@ class PasBuildImporterTest {
         mainSource = mainSource?.let(base::resolve),
         executable = base.resolve("target/demo"),
         warnings = emptyList(),
+        libraryRoots = libraries,
     )
+
+    @Test
+    fun `the dependency sources the tool named are recorded, and a reload without them forgets them`() {
+        val pasbuild = PasBuildState()
+        val toolchain = PascalToolchainState()
+        val sibling = base.resolveSibling("core/src/main/pascal")
+
+        PasBuildImporter.applyToSettings(plan(libraries = listOf(sibling)), pasbuild, toolchain)
+        assertEquals(listOf(sibling.toString()), pasbuild.contributedLibraryRoots)
+        assertFalse("a library is indexed, not handed to the compiler: PasBuild does that", sibling.toString() in toolchain.unitPaths)
+
+        PasBuildImporter.applyToSettings(plan(), pasbuild, toolchain)
+        assertTrue(pasbuild.contributedLibraryRoots.isEmpty())
+    }
 
     @Test
     fun `a first import fills the settings and records what it gave`() {

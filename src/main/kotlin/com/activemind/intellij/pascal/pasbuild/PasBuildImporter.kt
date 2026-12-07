@@ -64,6 +64,8 @@ object PasBuildImporter {
         pasbuild.contributedTestRoots = plan.testRoots.map(Path::toString).toMutableList()
         pasbuild.contributedExcludedRoots = plan.excludedRoots.map(Path::toString).toMutableList()
         pasbuild.executablePath = plan.executable?.toString().orEmpty()
+        // Replaced whole: nobody types these, they are the tool's answer or nothing.
+        pasbuild.contributedLibraryRoots = plan.libraryRoots.map(Path::toString).toMutableList()
 
         return definesBefore != toolchain.defines.map { it.lowercase() }.toSet()
     }

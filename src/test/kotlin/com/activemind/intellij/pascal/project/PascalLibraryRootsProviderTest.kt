@@ -25,7 +25,8 @@ class PascalLibraryRootsProviderTest : BasePlatformTestCase() {
 
     override fun tearDown() {
         try {
-            // The light project is shared, and since refresh() reaches the platform so would this library.
+            // The light project is shared: what one test recorded must not be another test's library.
+            pasbuild().contributedLibraryRoots = mutableListOf()
             settings().fpcSourceDirectory = ""
             PascalLibraryRoots.getInstance(project).refresh()
             sources.toFile().deleteRecursively()
@@ -35,6 +36,38 @@ class PascalLibraryRootsProviderTest : BasePlatformTestCase() {
     }
 
     private fun settings() = PascalToolchainSettings.getInstance(project)
+
+    private fun pasbuild() = com.activemind.intellij.pascal.pasbuild.PasBuildSettings.getInstance(project).state
+
+    /** What a PasBuild import recorded as dependency sources is a second library, apart from the RTL. */
+    fun testDependencySourcesAreALibraryOfTheirOwn() {
+        val dependency = Files.createDirectories(sources.resolve("dependency/src/main/pascal"))
+        Files.writeString(dependency.resolve("Core.Math.pas"), "unit Core.Math;\ninterface\nimplementation\nend.\n")
+        settings().fpcSourceDirectory = sources.toString()
+        settings().state.targetOs = "linux"
+        settings().state.targetCpu = "x86_64"
+        pasbuild().contributedLibraryRoots = mutableListOf(dependency.toString(), sources.resolve("gone").toString())
+
+        val libraries = PascalLibraryRootsProvider().getAdditionalProjectLibraries(project)
+
+        assertEquals(2, libraries.size)
+        val roots = libraries.map { library -> library.sourceRoots.map { it.path } }
+        assertEquals("the directory that exists, not the one that has gone", listOf(dependency.toString()), roots[1])
+        assertFalse(roots[0].toString(), dependency.toString() in roots[0])
+        assertTrue(PascalLibraryRootsProvider().getRootsToWatch(project).any { it.path == dependency.toString() })
+
+        val file = com.intellij.openapi.vfs.LocalFileSystem.getInstance().refreshAndFindFileByNioFile(dependency.resolve("Core.Math.pas"))
+        assertTrue(
+            "a dependency's file is read with the lenient configuration of a library file",
+            PascalDefinesSettings.getInstance(project).isLibraryFile(file),
+        )
+    }
+
+    fun testWithoutAnImportThereIsNoDependencyLibrary() {
+        settings().fpcSourceDirectory = sources.toString()
+
+        assertEquals(1, PascalLibraryRootsProvider().getAdditionalProjectLibraries(project).size)
+    }
 
     /** An unconfigured project must contribute nothing, not a guess. */
     fun testNoLibraryWithoutSources() {

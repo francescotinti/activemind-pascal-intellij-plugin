@@ -77,7 +77,7 @@ class PascalDefinesSettings(private val project: Project) {
 
     fun isLibraryFile(file: VirtualFile?): Boolean {
         if (file == null) return false
-        return PascalLibraryRoots.getInstance(project).roots().any { VfsUtilCore.isAncestor(it, file, false) }
+        return PascalLibraryRoots.getInstance(project).allRoots().any { VfsUtilCore.isAncestor(it, file, false) }
     }
 
     /**

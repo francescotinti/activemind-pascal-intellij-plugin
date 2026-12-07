@@ -33,6 +33,12 @@ class PasBuildState {
     var contributedUnitPaths: MutableList<String> = mutableListOf()
     var contributedMainSourcePath: String = ""
 
+    /**
+     * Directories outside the project that `pasbuild resolve` named as sources the project compiles
+     * against. Read by `PascalLibraryRoots`, which indexes them as a library of their own.
+     */
+    var contributedLibraryRoots: MutableList<String> = mutableListOf()
+
     /** Where PasBuild puts the executable of the application Run starts; empty in a reactor of libraries. */
     var executablePath: String = ""
 }
