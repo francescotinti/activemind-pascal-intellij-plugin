@@ -90,6 +90,12 @@ ne conta cento (1.29.0, 1.31.0).
   il tipo di una dichiarazione va comunque in una regola **pubblica** (`hintDirective`, `callingConvention`).
 - **`recoverWhile` gira anche dopo una regola riuscita.** Una `uses` corretta ha mangiato `initialization`
   perché il predicato non lo elencava. Ogni keyword che può seguire legittimamente la regola va nel predicato.
+  Una parola chiave che apre un corpo o una sezione va aggiunta a **tutti** i predicati che la precedono
+  (`declarationRecover`, `memberRecover`): `asm` come corpo di routine mancava in entrambi (1.47.0).
+- **Un corpo opzionale che tollera `;` vaganti non deve poter cominciare da un `;`** (`classBody ::= !';' …`):
+  altrimenti `E = class(TObject);` inghiotte le routine fino all'`end.` dell'unità (1.47.0).
+- **Una guardia che deve solo segnalare riesce sempre e chiama `builder.error`** (`<<callParensCheck>>`):
+  nessun recupero da gestire. I nomi dei token si leggono in `PascalTypes.java` (`SEMI`, non `SEMICOLON`).
 - **L'errore riportato è il più lontano, non la causa.** Quando un corpo opzionale fallisce per intero,
   l'error element sta dove l'alternativa più ambiziosa è arrivata più in là, anche trenta righe dopo il
   costrutto mancante. Si bisecano i costrutti con fixture da una riga, compilate con fpc.

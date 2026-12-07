@@ -103,6 +103,8 @@ scelta di prodotto non definita (`docs/ROADMAP.md`); occorre riutilizzare codice
   (`git push origin HEAD:main && git branch -f main HEAD`); niente merge commit né PR. Tag annotati `vX.Y.Z` con
   messaggio `X.Y.Z — descrizione`, uno per commit di release; nessun workflow si attiva sui tag, la pubblicazione
   è manuale.
+  La release GitHub segue il tag: `gh release create vX.Y.Z build/distributions/<zip> --verify-tag`, titolo
+  `X.Y.Z — descrizione`, note = riga d'installazione + la voce di `CHANGELOG.md`.
 - **`git status --short` prima di `git add -A`** (un hprof di 3,7 GB è finito in un commit di rilascio, 1.39.x).
   Mai committare `build/`, `.gradle/`, `.intellijPlatform/`, sandbox, `.idea/` (tranne `.idea/icon.svg`),
   `.agents/`, binari FPC, credenziali. Un push sbagliato si corregge con un commit successivo: niente force push.
@@ -153,6 +155,10 @@ dettaglio delle regole 2, 9, 11, 14 è in `.claude/rules/stubs-and-indices.md`; 
     passano da `hostElement()`/`hostFile()` (`resolve/PascalFragmentHosts`), non da `getContext()`.
 18. **Diagrams costruisce i nodi dentro `paint()`, e dalla 2026.3 lì il lock è vietato**: ogni risposta che il
     paint chiede si calcola in `rebuild()` e si legge da `PascalDiagramPresentation`; l'hover prende la sua read action.
+19. **Il dialetto è del compilatore del progetto** (ADR-0005): una forma che un solo compilatore accetta sta
+    dietro `<<blaiseDialect>>`/`<<freePascalDialect>>` o `PascalLexer.setBlaise`, con due test (letta sotto
+    l'uno, **rifiutata sotto l'altro**); nomi forniti e tipi primitivi si chiedono al `PascalCompilerDriver`.
+    Il corpus di fpcsrc deve restare **identico** a ogni commit di dialetto, non «non peggiore».
 
 **Vincolo d'ambiente:** una sessione remota non raggiunge `*.jetbrains.com`: i task che scaricano la piattaforma
 girano in locale, e i difetti che solo il verifier trova si cercano in locale prima di ogni release.
@@ -247,6 +253,7 @@ FPC_SOURCE_DIR=/usr/share/fpcsrc ./gradlew test             # con la RTL vera (P
 FPC_EXECUTABLE=/usr/bin/fpc GDB_EXECUTABLE=/usr/bin/gdb ./gradlew fpcIntegrationTest --rerun   # fpc e gdb veri; senza --rerun riusa il risultato
 PASCAL_CORPUS_DIR=/usr/share/fpcsrc ./gradlew corpusTest    # corpus reale dopo OGNI modifica alla grammatica; i numeri si confrontano, non si guardano verdi
 PASCAL_CORPUS_COMPILER=blaise PASCAL_CORPUS_MAX_LINES=100000 PASCAL_CORPUS_DIR=<blaise> ./gradlew corpusTest   # i sorgenti di Blaise letti come Blaise: il controllo di ogni regola di dialetto (ADR-0005)
+# le righe SKIP del rapporto (> 20 000 righe) NON sono misurate: un «N su N puliti» vale solo senza SKIP
 ./gradlew fetchCorpus && ./gradlew corpusTest               # in CI (checkout fresco: prima prepareTestSandbox)
 ```
 
@@ -254,6 +261,7 @@ PASCAL_CORPUS_COMPILER=blaise PASCAL_CORPUS_MAX_LINES=100000 PASCAL_CORPUS_DIR=<
 
 ```bash
 ./gradlew clean buildPlugin                                 # ZIP in build/distributions/
+# `clean` cancella tutto `build/`: ZIP delle versioni precedenti e ogni log salvato lì. I risultati del gate fuori da `build/`
 ./gradlew runIde                                            # sandbox sul target; cleanSandbox runIde per una pulita
 ./gradlew verifyPluginProjectConfiguration verifyPluginStructure verifyPlugin
 ```
