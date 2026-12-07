@@ -363,7 +363,9 @@ distinctType ::= TYPE typeRef { pin=1 }
 
 // `string[8]` (short string with a length), `AnsiString(CP_UTF8)` (a codepage string, `systemh.inc`): the
 // suffix is part of the type, never of what follows — nothing legal puts `(` or `[` right after a type name.
-simpleType ::= qualifiedName ('(' expr ')')? | STRING (<<freePascalDialect>> ('[' expr ']' | '(' expr ')'))? | FILE
+simpleType ::= qualifiedName ('(' expr ')')? | STRING (<<freePascalDialect>> ('[' expr ']' | '(' expr ')'))? | FILE fileElementType?
+// `file of T`, the typed file. (In the Blaise dialect `file` is not a keyword and this never starts.)
+private fileElementType ::= OF typeRef { pin=1 }
 pointerType ::= '^' typeRef { pin=1 }
 // `array of const` is the open array of variants a `Format`-like routine takes; legal only as a parameter
 // type (fpc rejects it as a type declaration), but the grammar need not know that: `Exception.CreateFmt`

@@ -53,6 +53,7 @@ class PascalBlaiseOmissionsTest : BasePlatformTestCase() {
         "specialize" to declaring("type TL<T> = class end;\nvar L: specialize TL<Integer>;"),
         "object type" to declaring("type TOb = object X: Integer; end;"),
         "absolute" to declaring("var A: Integer; B: Integer absolute A;"),
+        "file of" to declaring("var F: file of Integer;"),
         "variant record" to declaring("type TR = record case Integer of 0: (A: Integer); 1: (B: Int64); end;"),
         "compound assignment" to inRoutine("I += 1;"),
         "class var" to declaring("type TC = class class var N: Integer; end;"),
