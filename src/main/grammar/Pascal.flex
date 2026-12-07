@@ -216,6 +216,8 @@ LINE_COMMENT_TXT = "//" [^\r\n]*
   "<="                  { return LE; }
   ">="                  { return GE; }
   ".."                  { return DOTDOT; }
+  // Blaise's lambda arrow (ADR-0005). In Free Pascal the two characters are the two operators they always were.
+  "->"                  { if (blaise) { return ARROW; } yypushback(1); return MINUS; }
   "+"                   { return PLUS; }
   "-"                   { return MINUS; }
   "*"                   { return STAR; }

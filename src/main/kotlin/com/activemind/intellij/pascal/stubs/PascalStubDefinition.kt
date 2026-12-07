@@ -124,8 +124,11 @@ class PascalStubDefinition : LanguageStubDefinition {
      * Version 18 is a grammar change: the declarations of the Blaise dialect — member attributes, `static`
      * methods, generic methods defined outside their class, `reference to` routine types — each behind
      * the dialect guard, so a Free Pascal file parses as it did.
+     *
+     * Version 19 is a grammar change: the expressions and statements of the Blaise dialect — lambdas,
+     * anonymous routines, a `var` among statements — behind the same guard.
      */
-    override val stubVersion: Int get() = 18
+    override val stubVersion: Int get() = 19
 
     override val builder: StubBuilder get() = PascalStubBuilder()
 }

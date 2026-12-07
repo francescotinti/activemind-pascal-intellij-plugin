@@ -1,0 +1,187 @@
+package com.activemind.intellij.pascal.parser
+
+import com.activemind.intellij.pascal.project.PascalDefinesSettings
+import com.activemind.intellij.pascal.psi.PascalParameter
+import com.activemind.intellij.pascal.psi.PascalRoutineDecl
+import com.activemind.intellij.pascal.psi.PascalVarDecl
+import com.activemind.intellij.pascal.toolchain.PascalCompilerKind
+import com.activemind.intellij.pascal.toolchain.PascalToolchainSettings
+import com.intellij.psi.PsiErrorElement
+import com.intellij.psi.PsiFile
+import com.intellij.psi.util.PsiTreeUtil
+import com.intellij.testFramework.fixtures.BasePlatformTestCase
+
+/**
+ * The expressions and statements of the Blaise dialect (ADR-0005): anonymous routines, lambdas, and a
+ * variable declared among the statements of a routine.
+ *
+ * Every form was put to `blaise --check` (0.16.2, 2026-12-07): `A -> expr`, `(A, B) -> expr`, `() -> expr`,
+ * `(A: Int32) -> expr`, a lambda whose body is a block; an anonymous routine with or without parameters
+ * and with a local section; `var N: T;` and `var N: T := value;` in a routine's body, in a nested block
+ * and as the statement of an `if` — one name, always typed (Blaise refuses `var A, B: T` and `var N := 1`
+ * there, and so does the rule). Read in a Blaise project and only there.
+ */
+class PascalBlaiseExpressionsTest : BasePlatformTestCase() {
+
+    override fun setUp() {
+        super.setUp()
+        compiler(PascalCompilerKind.BLAISE)
+    }
+
+    override fun tearDown() {
+        try {
+            compiler(PascalCompilerKind.FPC)
+        } finally {
+            super.tearDown()
+        }
+    }
+
+    private fun compiler(kind: PascalCompilerKind) {
+        PascalToolchainSettings.getInstance(project).state.compilerKind = kind.name
+        PascalDefinesSettings.getInstance(project).configurationChanged()
+    }
+
+    private fun errorsOf(file: PsiFile): List<String> =
+        PsiTreeUtil.findChildrenOfType(file, PsiErrorElement::class.java)
+            .map { "${it.errorDescription} at '${it.text.take(20)}'" }
+
+    private val program = """
+        program anon;
+        type
+          TCmp = reference to function(A, B: Int64): Int32;
+          TProc = reference to procedure;
+          TFunc = reference to function(A: Int32): Int32;
+          TGet = reference to function: Int32;
+        var
+          C: TCmp;
+          P: TProc;
+          F: TFunc;
+          G: TGet;
+        procedure Run;
+        begin
+          C := function(A, B: Int64): Int32
+            begin
+              if A < B then Result := -1 else Result := 1;
+            end;
+          P := procedure
+            var Count: Int32;
+            begin
+              Count := 1;
+              WriteLn(Count);
+            end;
+          F := X -> X + 1;
+          C := (L, R) -> L - R;
+          G := () -> 1;
+          F := (Typed: Int32) -> Typed + 1;
+          F := Blk -> begin Result := Blk; end;
+          var Total: Int32 := F(2);
+          var Later: Int32;
+          Later := Total;
+          if Later > 0 then
+            var Inner: Int32 := Later;
+          begin
+            var Nested: Int32 := Total;
+            Total := Nested;
+          end;
+          P();
+        end;
+        begin
+          Run();
+        end.
+    """.trimIndent()
+
+    fun testTheProgramParsesAndEveryDeclarationIsThere() {
+        val file = myFixture.configureByText("anon.pas", program)
+
+        assertEquals(emptyList<String>(), errorsOf(file))
+        assertEquals(listOf("Run"), PsiTreeUtil.findChildrenOfType(file, PascalRoutineDecl::class.java).map { it.name })
+        val variables = PsiTreeUtil.findChildrenOfType(file, PascalVarDecl::class.java).map { it.name }
+        assertEquals(listOf("C", "P", "F", "G", "Count", "Total", "Later", "Inner", "Nested"), variables)
+        val parameters = PsiTreeUtil.findChildrenOfType(file, PascalParameter::class.java).map { it.text }
+        assertTrue(parameters.toString(), parameters.containsAll(listOf("X", "L, R", "Typed: Int32", "Blk")))
+    }
+
+    private fun resolvedAt(marked: String, replacement: String): String? {
+        check(program.contains(marked)) { marked }
+        myFixture.configureByText("anon.pas", program.replace(marked, replacement))
+        return myFixture.getReferenceAtCaretPositionWithAssertion().resolve()?.text
+    }
+
+    fun testAnAnonymousRoutinesParameterAndLocalResolve() {
+        assertEquals("A, B: Int64", resolvedAt("if A < B then", "if A < <caret>B then"))
+        assertEquals("Count: Int32;", resolvedAt("WriteLn(Count)", "WriteLn(Co<caret>unt)"))
+    }
+
+    fun testALambdasParameterResolves() {
+        assertEquals("X", resolvedAt("X -> X + 1", "X -> <caret>X + 1"))
+        assertEquals("L, R", resolvedAt("(L, R) -> L - R", "(L, R) -> L - <caret>R"))
+        assertEquals("Typed: Int32", resolvedAt("-> Typed + 1", "-> Ty<caret>ped + 1"))
+        assertEquals("Blk", resolvedAt("Result := Blk;", "Result := Bl<caret>k;"))
+    }
+
+    fun testAVariableDeclaredAmongStatementsResolves() {
+        assertEquals("Total: Int32 := F(2)", resolvedAt("Later := Total;", "Later := To<caret>tal;"))
+        assertEquals("Nested: Int32 := Total", resolvedAt("Total := Nested;", "Total := Nes<caret>ted;"))
+    }
+
+    /** A name declared in a nested block is not visible after it: the scope is the block's. */
+    fun testAVariableOfANestedBlockIsNotVisibleOutside() {
+        myFixture.configureByText("anon.pas", program.replace("  P();\nend;", "  P();\n  Total := Nes<caret>ted;\nend;"))
+
+        assertNull(myFixture.getReferenceAtCaretPositionWithAssertion().resolve())
+    }
+
+    /** Truncated, each of the three: the routine around it and the statements before it survive. */
+    fun testAnUnfinishedFormCostsOnlyItself() {
+        for (cut in listOf("X -> X + 1;", "(L, R) -> L - R;", ": Int32 := F(2);", "end;\n  F := X ->")) {
+            val file = myFixture.configureByText("anon.pas", program.replace(cut, cut.take(4)))
+            assertEquals(cut, listOf("Run"), PsiTreeUtil.findChildrenOfType(file, PascalRoutineDecl::class.java).map { it.name })
+            val variables = PsiTreeUtil.findChildrenOfType(file, PascalVarDecl::class.java).map { it.name }
+            assertTrue("$cut: $variables", variables.containsAll(listOf("C", "P", "F", "G")))
+        }
+    }
+
+    private val forms = listOf(
+        "F := function(A: Int32): Int32 begin Result := A; end;",
+        "P := procedure begin end;",
+        "F := X -> X + 1;",
+        "C := (L, R) -> L - R;",
+        "G := () -> 1;",
+        "var Total: Int32 := 2;",
+        "var Later: Int32;",
+    )
+
+    private fun programWith(form: String) =
+        "program one;\nvar F, P, C, G: Pointer;\nprocedure Run;\nbegin\n  $form\nend;\nbegin\nend."
+
+    /** The other half of the contract (ADR-0005): in a Free Pascal project each form is a syntax error. */
+    fun testInAFreePascalProjectEachOfTheseIsASyntaxError() {
+        compiler(PascalCompilerKind.FPC)
+
+        assertTrue(errorsOf(myFixture.configureByText("anon.pas", program)).isNotEmpty())
+        for (form in forms) {
+            val file = myFixture.configureByText("one.pas", programWith(form))
+            assertTrue("accepted as Free Pascal: $form", errorsOf(file).isNotEmpty())
+        }
+    }
+
+    /** The control: the same single forms parse in a Blaise project. */
+    fun testInABlaiseProjectEachOfTheSameFormsParses() {
+        for (form in forms) {
+            val file = myFixture.configureByText("one.pas", programWith(form))
+            assertEquals(form, emptyList<String>(), errorsOf(file))
+        }
+    }
+
+    /** What Free Pascal means by the same characters is untouched in both dialects: a subtraction, a comparison. */
+    fun testMinusAndGreaterAreStillOperators() {
+        for (kind in PascalCompilerKind.entries) {
+            compiler(kind)
+            val file = myFixture.configureByText(
+                "ops.pas",
+                "program ops;\nvar A, B: Integer; T: Boolean;\nbegin\n  A := A - B;\n  T := A > B;\n  T := (A) > (B);\n  A := -B;\nend.",
+            )
+            assertEquals(kind.name, emptyList<String>(), errorsOf(file))
+        }
+    }
+}

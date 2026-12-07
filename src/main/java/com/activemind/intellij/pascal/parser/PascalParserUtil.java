@@ -121,6 +121,40 @@ public class PascalParserUtil extends GeneratedParserUtilBase {
     }
 
     /**
+     * Zero-width guard: does a Blaise lambda start here (ADR-0005)?
+     *
+     * `A -> …` is decided by one token of look-ahead. `( … ) -> …` needs the matching bracket: the scan
+     * accepts only what a parameter list can hold — names, `,`, `;`, `:`, a type name — and stops at the
+     * first token that is anything else, so `(A + B) * C` is refused at the `+` and a deeply nested
+     * aggregate at its first literal. Bounded, like every scan here. The arrow itself exists only in the
+     * Blaise dialect (the lexer emits it there alone), and the dialect is asked first.
+     */
+    public static boolean lambdaAhead(PsiBuilder builder, int level) {
+        if (!blaiseDialect(builder, level)) {
+            return false;
+        }
+        IElementType first = builder.getTokenType();
+        if (first == PascalTypes.IDENTIFIER) {
+            return builder.lookAhead(1) == PascalTypes.ARROW;
+        }
+        if (first != PascalTypes.LPAREN) {
+            return false;
+        }
+        for (int at = 1; at <= MAX_LOOKAHEAD; at++) {
+            IElementType token = builder.lookAhead(at);
+            if (token == PascalTypes.RPAREN) {
+                return builder.lookAhead(at + 1) == PascalTypes.ARROW;
+            }
+            if (token != PascalTypes.IDENTIFIER && token != PascalTypes.COMMA && token != PascalTypes.SEMI
+                    && token != PascalTypes.COLON && token != PascalTypes.DOT && token != PascalTypes.STRING
+                    && token != PascalTypes.CONST && token != PascalTypes.VAR && token != PascalTypes.OUT) {
+                return false;
+            }
+        }
+        return false;
+    }
+
+    /**
      * Consumes exactly one token, whatever it is.
      *
      * Exists for `asm … end`, whose contents are a different language. The plugin has no business parsing

@@ -146,6 +146,11 @@ object PascalScopes {
             type == PascalTypes.RESOURCE_STRING_SECTION ||
             type == PascalTypes.INTERFACE_SECTION ||
             type == PascalTypes.IMPLEMENTATION_SECTION ||
+            // Blaise's `var N: T := …;` among statements (ADR-0005): the declaration belongs to the statement
+            // list it stands in. Only these two wrappers are see-through — a nested block or an `if` is not —
+            // so a name declared in an inner block is not seen from outside it.
+            type == PascalTypes.STATEMENT ||
+            type == PascalTypes.INLINE_VAR_STATEMENT ||
             type == PascalTypes.PARAMETER_LIST ||
             type == PascalTypes.ROUTINE_HEADING ||
             type == PascalTypes.CLASS_TYPE ||

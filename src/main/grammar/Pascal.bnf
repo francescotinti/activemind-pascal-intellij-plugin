@@ -66,6 +66,8 @@
     CARET='^'          DOTDOT='..'          DOT='.'              COMMA=','
     SEMI=';'           COLON=':'            LPAREN='('           RPAREN=')'
     LBRACKET='['       RBRACKET=']'
+    // Emitted by the lexer in the Blaise dialect only (ADR-0005).
+    ARROW='->'
   ]
 
   // Recovery is attached per-rule (never globally) so a broken declaration does not swallow the
@@ -505,8 +507,16 @@ statement ::= block
             | gotoStatement
             | inheritedStatement
             | labelledStatement
+            | inlineVarStatement
             | assignmentOrCall
             { recoverWhile=statementRecover }
+
+// `var Total: Int32 := F(2);` among the statements of a routine — Blaise only (ADR-0005). One name, always
+// typed: measured on 0.16.2, which refuses `var A, B: T` and `var N := 1` here. The declaration is a
+// `varDecl` like any other, so resolution, rename and the type of the name need no second code path; its
+// scope is the statement list it stands in.
+inlineVarStatement ::= <<blaiseDialect>> VAR inlineVarDecl { pin=2 }
+inlineVarDecl ::= identifierList ':' typeRef (':=' expr)? { pin=2 elementType=varDecl }
 
 private statementRecover ::= !(';' | END | ELSE | UNTIL | EXCEPT | FINALLY
                              | declarationStart | INITIALIZATION | FINALIZATION)
@@ -573,6 +583,8 @@ argumentList ::= '(' (expr (',' expr)*)? ')'
 indexList ::= '[' (expr (',' expr)*)? ']'
 
 primaryExpr ::= literal
+              | lambdaExpr
+              | anonymousRoutineExpr
               | parenExpr
               | setConstructor
               | inheritedExpr
@@ -605,6 +617,18 @@ specializeExpr ::= specializeExprFpc | specializeExprDelphi
 private specializeExprFpc ::= SPECIALIZE qualifiedName typeArguments? { pin=1 }
 private specializeExprDelphi ::= <<typeArgumentListAheadInExpr>> qualifiedName typeArguments
 referenceExpr ::= IDENTIFIER
+
+// Blaise's closures (ADR-0005, measured on 0.16.2). A lambda is `A -> expr`, `(A, B) -> expr`, `() -> expr`,
+// `(A: Int32) -> expr`, and its body may be a block; `<<lambdaAhead>>` looks for the arrow before anything
+// is parsed, so an ordinary parenthesised expression or name costs one look and no backtracking. The
+// parameters are `parameter` nodes — the names resolve through the scope walk like any routine's. Before
+// `parenExpr` in primaryExpr, which pins on its bracket.
+lambdaExpr ::= <<lambdaAhead>> lambdaParameters '->' (block | expr) { pin=3 }
+private lambdaParameters ::= parameter | '(' (parameter (';' parameter)*)? ')'
+// `function(A, B: Int64): Int32 begin … end`, `procedure begin … end`, with a local section if it wants one.
+// No pin: a routine keyword among statements is far more often a missing `end` than a closure, and the
+// statement recovery already stops there.
+anonymousRoutineExpr ::= <<blaiseDialect>> (PROCEDURE | FUNCTION) parameterList? (':' typeRef)? declaration* block
 
 // Adjacent string and character-code literals are one string constant — `'Hello'#13#10'World'`, `#27'['` —
 // as the compiler reads them; the corpus has hundreds of these (`strtxt.inc`, `keyboard.pp`).
