@@ -25,6 +25,9 @@ class PascalLibraryRootsProviderTest : BasePlatformTestCase() {
 
     override fun tearDown() {
         try {
+            // The light project is shared, and since refresh() reaches the platform so would this library.
+            settings().fpcSourceDirectory = ""
+            PascalLibraryRoots.getInstance(project).refresh()
             sources.toFile().deleteRecursively()
         } finally {
             super.tearDown()
@@ -50,6 +53,25 @@ class PascalLibraryRootsProviderTest : BasePlatformTestCase() {
         assertTrue(roots.toString(), roots.any { it.endsWith("rtl/inc") })
         assertTrue(roots.toString(), roots.any { it.endsWith("rtl/objpas") })
         assertTrue(roots.toString(), roots.any { it.endsWith("packages/fcl-base/src") })
+    }
+
+    /**
+     * The order every caller uses: write the setting, then refresh. The witness is the platform's own
+     * index, not this plugin's list — the list was right all along while the platform had heard nothing.
+     */
+    fun testSettingTheSourcesReachesThePlatformsIndex() {
+        val unit = sources.resolve("rtl/inc/zzprobe.pp")
+        Files.writeString(unit, "unit zzprobe;\ninterface\nimplementation\nend.\n")
+        val file = com.intellij.openapi.vfs.LocalFileSystem.getInstance().refreshAndFindFileByNioFile(unit)!!
+        val index = com.intellij.openapi.roots.ProjectFileIndex.getInstance(project)
+        assertFalse(index.isInLibrary(file))
+
+        settings().fpcSourceDirectory = sources.toString()
+        settings().state.targetOs = "linux"
+        settings().state.targetCpu = "x86_64"
+        PascalLibraryRoots.getInstance(project).refresh()
+
+        assertTrue("the platform indexes the sources as a library", index.isInLibrary(file))
     }
 
     /** Watching them is what keeps the index honest when a distribution updates the sources. */
