@@ -38,6 +38,30 @@ object BlaiseDiagnostics {
     }
 
     /**
+     * The same two diagnostics in the prose Blaise writes without `--diagnostics=json` — which is how a
+     * build tool that runs it shows them (PasBuild 1.11.1, measured):
+     * `Semantic error: Undeclared identifier 'M' at line 6 col 20 in Hello` names the unit or program,
+     * `Parse error: Expected ')' but got ';' at line 3 col 12 in Parse.pas` names the file.
+     */
+    fun parseText(line: String): PascalCompilerMessage? {
+        val match = PROSE.matchEntire(line.trim().takeIf { it.length <= MAX_LINE_LENGTH } ?: return null) ?: return null
+        val (kind, text, lineNumber, column, where) = match.destructured
+        val isFile = kind.equals("Parse", ignoreCase = true)
+        return PascalCompilerMessage(
+            severity = PascalSeverity.ERROR,
+            file = where.trim().takeIf { isFile },
+            line = lineNumber.toIntOrNull(),
+            column = column.toIntOrNull(),
+            message = text.trim(),
+            rawLine = line,
+            unit = where.trim().takeIf { !isFile },
+        )
+    }
+
+    /** Greedy on the text, so that an ` at line ` inside the message does not end it early. */
+    private val PROSE = Regex("""^(Semantic|Parse) error: (.+) at line (\d+) col (\d+) in (\S.*)$""")
+
+    /**
      * The message as `file(line,col) Severity: text`, the shape Free Pascal writes and the console filter
      * reads. A unit [fileOfUnit] cannot place stays in the text, with its position: said, not clickable.
      */

@@ -4,6 +4,7 @@ import com.activemind.intellij.pascal.project.PascalContributedRoots
 import com.activemind.intellij.pascal.project.PascalDefinesSettings
 import com.activemind.intellij.pascal.project.PascalLibraryRoots
 import com.activemind.intellij.pascal.project.PascalProjectModule
+import com.activemind.intellij.pascal.toolchain.PascalCompilerKind
 import com.activemind.intellij.pascal.toolchain.PascalToolchainSettings
 import com.activemind.intellij.pascal.toolchain.PascalToolchainState
 import com.intellij.openapi.project.Project
@@ -32,13 +33,13 @@ object PasBuildImporter {
         val nextRoots = PascalContributedRoots(plan.sourceRoots, plan.testRoots, plan.excludedRoots)
         PascalProjectModule.applyRoots(project, plan.projectFile.parent, previousRoots, nextRoots)
 
-        val definesChanged = applyToSettings(plan, pasbuild, toolchain)
+        val configurationChanged = applyToSettings(plan, pasbuild, toolchain)
         pasbuild.importedFingerprint = fingerprint.orEmpty()
 
         // The source roots are unit paths now, and the step policy of the debugger reads those.
         PascalLibraryRoots.getInstance(project).refresh()
         // Every write of the defines goes through here (0-bis 14); a reindex nobody needs is not free.
-        if (definesChanged) PascalDefinesSettings.getInstance(project).configurationChanged()
+        if (configurationChanged) PascalDefinesSettings.getInstance(project).configurationChanged()
     }
 
     /**
@@ -55,9 +56,17 @@ object PasBuildImporter {
         return true
     }
 
-    /** @return whether the set of defines changed, which is what the conditional configuration must hear. */
+    /**
+     * @return whether the set of defines or the compiler changed, which is what the conditional
+     *   configuration must hear.
+     */
     fun applyToSettings(plan: PasBuildImportPlan, pasbuild: PasBuildState, toolchain: PascalToolchainState): Boolean {
         val definesBefore = toolchain.defines.map { it.lowercase() }.toSet()
+        val compilerBefore = PascalCompilerKind.byName(toolchain.compilerKind)
+
+        // What the project file declares is what PasBuild builds with, and PasBuild refuses any other
+        // (measured): the editor follows. A file that declares nothing leaves the setting to the user.
+        plan.compiler?.let { toolchain.compilerKind = it.name }
 
         pasbuild.contributedDefines = replace(toolchain.defines, pasbuild.contributedDefines, plan.defines) { it.lowercase() }
         // The compiler's -Fu when Run builds with fpc directly, and the directories the debugger steps into.
@@ -82,7 +91,8 @@ object PasBuildImporter {
         // Replaced whole: nobody types these, they are the tool's answer or nothing.
         pasbuild.contributedLibraryRoots = plan.libraryRoots.map(Path::toString).toMutableList()
 
-        return definesBefore != toolchain.defines.map { it.lowercase() }.toSet()
+        return definesBefore != toolchain.defines.map { it.lowercase() }.toSet() ||
+            compilerBefore != PascalCompilerKind.byName(toolchain.compilerKind)
     }
 
     /**

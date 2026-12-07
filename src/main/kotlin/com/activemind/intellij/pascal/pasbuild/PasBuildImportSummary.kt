@@ -14,6 +14,7 @@ object PasBuildImportSummary {
         section("pasbuild.import.summary.excludedRoots", plan.excludedRoots.map(Path::toString))
         section("pasbuild.import.summary.libraryRoots", plan.libraryRoots.map(Path::toString))
         section("pasbuild.import.summary.profiles", plan.activeProfiles)
+        section("pasbuild.import.summary.compiler", listOfNotNull(plan.compiler?.displayName))
         section("pasbuild.import.summary.defines", plan.defines)
         section("pasbuild.import.summary.mainSource", listOfNotNull(plan.mainSource?.toString()))
         section("pasbuild.import.summary.executable", listOfNotNull(plan.executable?.toString()))

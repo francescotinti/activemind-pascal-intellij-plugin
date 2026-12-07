@@ -26,6 +26,14 @@ class PasBuildResolveTest {
         assertEquals(projectFile.parent.toFile(), PasBuildCommandLineBuilder.commandLineFor(request).workDirectory)
     }
 
+    /** The repository directory of a dependency carries the compiler's name: the answer depends on which one asks. */
+    @Test
+    fun `the tool is asked on behalf of the compiler the project will build with`() {
+        val request = PasBuildResolve.requestFor(pasbuild, projectFile, emptyList(), compiler = "/opt/blaise/blaise")
+
+        assertEquals(listOf("resolve", "--compiler", "/opt/blaise/blaise", "--offline"), PasBuildCommandLineBuilder.argumentsFor(request))
+    }
+
     @Test
     fun `an answer is read`() {
         val outcome = PasBuildResolve.interpret(0, answer, "")

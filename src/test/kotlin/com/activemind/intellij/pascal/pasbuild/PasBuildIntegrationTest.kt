@@ -303,4 +303,51 @@ class PasBuildIntegrationTest {
         val (_, banner) = run(workspace(*application), "--version")
         assertTrue("$version in the tool's own banner\n$banner", banner.contains("PasBuild version $version"))
     }
+
+    /**
+     * PasBuild driving Blaise (ADR-0004). Needs `BLAISE_EXECUTABLE` as well. The command line is the one a
+     * run configuration builds for a Blaise project; the witnesses are the executable the *plan* predicts,
+     * which prints what only the Blaise branch prints, and a failure the plugin's reader places.
+     */
+    @Test
+    fun `a project that declares blaise is imported as one and built with the configured binary`() {
+        val blaise = System.getenv("BLAISE_EXECUTABLE")?.trim()?.takeIf { it.isNotEmpty() }
+        assumeTrue("set BLAISE_EXECUTABLE too", blaise != null)
+        val root = workspace(
+            "project.xml" to """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <project>
+                  <name>viablaise</name>
+                  <version>1.0.0</version>
+                  <build><mainSource>Main.pas</mainSource><executableName>viablaise</executableName></build>
+                  <compilers><compiler><name>blaise</name></compiler></compilers>
+                </project>
+            """,
+            "src/main/pascal/Main.pas" to "program Main;\nbegin\n  {${'$'}IFDEF BLAISE}WriteLn('by blaise');{${'$'}ENDIF}\n  {${'$'}IFDEF FPC}WriteLn('by fpc');{${'$'}ENDIF}\nend.",
+        )
+        val plan = PasBuildImport.plan(reactor(root))
+        assertEquals(com.activemind.intellij.pascal.toolchain.PascalCompilerKind.BLAISE, plan.compiler)
+
+        val toolchain = com.activemind.intellij.pascal.toolchain.PascalToolchainState().apply { blaiseExecutablePath = blaise!! }
+        val compiler = PasBuildCompilerChoice.executableFor(toolchain, plan.compiler!!)
+        fun compile(): com.intellij.execution.process.ProcessOutput = CapturingProcessHandler(
+            PasBuildCommandLineBuilder.commandLineFor(
+                PasBuildRequest(requirePasBuild(), root.resolve("project.xml"), listOf("compile"), compiler = compiler),
+            ),
+        ).runProcess(120_000)
+
+        val built = compile()
+        assertEquals(built.stdout + built.stderr, 0, built.exitCode)
+        assertTrue("${plan.executable}", Files.isRegularFile(plan.executable!!))
+        assertEquals(
+            "by blaise",
+            CapturingProcessHandler(com.intellij.execution.configurations.GeneralCommandLine(plan.executable.toString())).runProcess(30_000).stdout.trim(),
+        )
+
+        Files.writeString(root.resolve("src/main/pascal/Main.pas"), "program Main;\nbegin\n  WriteLn(Nope);\nend.\n")
+        val failed = compile()
+        val located = (failed.stdoutLines + failed.stderrLines).mapNotNull(PasBuildDiagnostics::parse).single()
+        assertEquals("Main", located.message.unit)
+        assertEquals(3, located.message.line)
+    }
 }

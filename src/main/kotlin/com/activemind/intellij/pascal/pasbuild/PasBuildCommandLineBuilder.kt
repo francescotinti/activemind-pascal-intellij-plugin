@@ -1,6 +1,9 @@
 package com.activemind.intellij.pascal.pasbuild
 
+import com.activemind.intellij.pascal.toolchain.PascalCompilerDriver
+import com.activemind.intellij.pascal.toolchain.PascalCompilerKind
 import com.activemind.intellij.pascal.toolchain.PascalExecutables
+import com.activemind.intellij.pascal.toolchain.PascalToolchainState
 import com.intellij.execution.configurations.GeneralCommandLine
 import java.nio.file.Files
 import java.nio.file.Path
@@ -19,6 +22,19 @@ data class PasBuildRequest(
     val extraArguments: String = "",
     val environment: Map<String, String> = emptyMap(),
 )
+
+/**
+ * The `--compiler` of a PasBuild run started from the IDE (ADR-0004): the executable the project is set
+ * to build with, so that the build and the editor — its library sources, its symbols — are about the same
+ * binary. Measured on 1.11.1: a project declaring `blaise` and run without it looks for a `blaise` on the
+ * PATH, and one given a compiler its `project.xml` does not declare is refused by name. Empty when no
+ * executable is configured: PasBuild then chooses as it would from a terminal.
+ */
+object PasBuildCompilerChoice {
+
+    fun executableFor(state: PascalToolchainState, kind: PascalCompilerKind = PascalCompilerKind.byName(state.compilerKind)): String =
+        PascalCompilerDriver.of(kind).executableOf(state)
+}
 
 /**
  * Builds the `pasbuild` command line (§27.1). The spellings are those of `pasbuild --help` 1.11.1.

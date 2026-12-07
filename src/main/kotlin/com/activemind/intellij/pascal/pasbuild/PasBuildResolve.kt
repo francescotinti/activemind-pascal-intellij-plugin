@@ -26,8 +26,8 @@ object PasBuildResolve {
 
     const val MAX_REASON_LENGTH = 600
 
-    fun requestFor(pasbuild: Path, projectFile: Path, profiles: List<String>): PasBuildRequest =
-        PasBuildRequest(pasbuild, projectFile, goals = listOf("resolve"), profiles = profiles, offline = true)
+    fun requestFor(pasbuild: Path, projectFile: Path, profiles: List<String>, compiler: String = ""): PasBuildRequest =
+        PasBuildRequest(pasbuild, projectFile, goals = listOf("resolve"), profiles = profiles, compiler = compiler, offline = true)
 
     fun interpret(exitCode: Int, stdout: String, stderr: String): PasBuildResolveOutcome {
         if (exitCode == 0) {
@@ -45,13 +45,13 @@ object PasBuildResolve {
     }
 
     /** From the EDT: the wait is inside a modal progress, off it, and Cancel kills the process. */
-    fun run(project: Project, pasbuild: Path, projectFile: Path, profiles: List<String>): PasBuildResolveOutcome {
+    fun run(project: Project, pasbuild: Path, projectFile: Path, profiles: List<String>, compiler: String = ""): PasBuildResolveOutcome {
         // PasBuild reads project.xml from disk, and it may be open and edited.
         PascalProgramBuild.saveDocuments()
         val output = PascalProgramBuild.runUnderProgress(
             project,
             PascalBundle.message("pasbuild.resolve.progress"),
-            PasBuildCommandLineBuilder.commandLineFor(requestFor(pasbuild, projectFile, profiles)),
+            PasBuildCommandLineBuilder.commandLineFor(requestFor(pasbuild, projectFile, profiles, compiler)),
             outputLimit = PasBuildResolveReader.MAX_CHARACTERS,
         )
         return interpret(output.exitCode, output.stdout, output.stderr)

@@ -1,5 +1,6 @@
 package com.activemind.intellij.pascal.pasbuild
 
+import com.activemind.intellij.pascal.resolve.PascalUnitResolver
 import com.intellij.execution.filters.Filter
 import com.intellij.execution.filters.OpenFileHyperlinkInfo
 import com.intellij.openapi.application.ReadAction
@@ -26,7 +27,7 @@ class PasBuildConsoleFilter(
     override fun applyFilter(line: String, entireLength: Int): Filter.Result? {
         val located = PasBuildDiagnostics.parse(line) ?: return null
         val message = located.message
-        val file = find(message.file ?: return null) ?: return null
+        val file = message.file?.let(::find) ?: message.unit?.let(::findUnit) ?: return null
 
         val hyperlink = OpenFileHyperlinkInfo(
             project,
@@ -34,11 +35,20 @@ class PasBuildConsoleFilter(
             (message.line ?: 1) - 1,
             ((message.column ?: 1) - 1).coerceAtLeast(0),
         )
-        // The link spans the `File.pas(line,col)` prefix of the compiler's text, after PasBuild's own tag.
-        val open = line.indexOf('(', located.offset)
-        val close = line.indexOf(')', open + 1).takeIf { open >= 0 && it > 0 } ?: return null
+        // The link spans the words that say where, after PasBuild's own tag.
         val lineStart = entireLength - line.length
-        return Filter.Result(lineStart + located.offset, lineStart + close + 1, hyperlink)
+        return Filter.Result(lineStart + located.linkStart, lineStart + located.linkEnd, hyperlink)
+    }
+
+    /**
+     * The file of a unit Blaise named: the unit index, a keyed lookup — and, for a program, which no unit
+     * index holds, the resolver's own fallback on the file name.
+     */
+    private fun findUnit(name: String): VirtualFile? {
+        if (DumbService.isDumb(project)) return null
+        return ReadAction.computeBlocking<VirtualFile?, RuntimeException> {
+            PascalUnitResolver.findUnit(project, name, GlobalSearchScope.projectScope(project))?.virtualFile
+        }
     }
 
     private fun find(rawPath: String): VirtualFile? {

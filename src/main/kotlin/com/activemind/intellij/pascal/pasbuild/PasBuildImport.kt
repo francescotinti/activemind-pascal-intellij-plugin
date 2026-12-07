@@ -1,6 +1,7 @@
 package com.activemind.intellij.pascal.pasbuild
 
 import com.activemind.intellij.pascal.PascalBundle
+import com.activemind.intellij.pascal.toolchain.PascalCompilerKind
 import java.nio.file.Files
 import java.nio.file.Path
 
@@ -33,6 +34,11 @@ data class PasBuildImportPlan(
      * located them: indexed as a read-only library, never as content. Empty when the tool was not asked.
      */
     val libraryRoots: List<Path> = emptyList(),
+    /**
+     * The compiler the project file declares it builds with — the first one named, as PasBuild itself
+     * chooses — or null when it declares none and the project's own setting stands (ADR-0004).
+     */
+    val compiler: PascalCompilerKind? = null,
 ) {
     val isEmpty: Boolean
         get() = sourceRoots.isEmpty() && testRoots.isEmpty() && defines.isEmpty() && mainSource == null
@@ -96,6 +102,11 @@ object PasBuildImport {
         }
         resolved?.modules?.flatMap { it.defines }?.forEach(::define)
 
+        // The root's declaration first, then the modules in order: the first known name decides.
+        val compiler = (listOf(reactor.root) + modules).firstNotNullOfOrNull { module ->
+            module.compilers.firstNotNullOfOrNull { knownCompiler(it.name) }
+        }
+
         modules.forEach { module ->
             (module.project.unitPaths + module.project.includePaths).distinct().forEach { path ->
                 val condition = path.condition ?: return@forEach
@@ -125,12 +136,16 @@ object PasBuildImport {
                     module.project.dependencies.joinToString { it.name },
                 )
             }
+            // PasBuild refuses to build a module with a compiler it does not declare (measured): one
+            // editor configuration cannot be right for it and for the rest of the project.
             val compilers = module.compilers
-            if (compilers.isNotEmpty() && compilers.none { it.name.equals(FPC, ignoreCase = true) }) {
+            val editor = compiler ?: PascalCompilerKind.FPC
+            if (compilers.isNotEmpty() && compilers.none { knownCompiler(it.name) == editor }) {
                 warnings += PascalBundle.message(
                     "pasbuild.import.warning.compiler",
                     module.project.name ?: module.directory.fileName,
                     compilers.joinToString { it.name },
+                    editor.displayName,
                 )
             }
         }
@@ -158,6 +173,7 @@ object PasBuildImport {
             executable = application?.let { answerFor(it)?.executable ?: executableOf(it, windows) },
             warnings = warnings,
             libraryRoots = resolved?.let { libraryRootsOf(reactor, it, isDirectory, holdsSources) }.orEmpty(),
+            compiler = compiler,
         )
     }
 
@@ -201,7 +217,12 @@ object PasBuildImport {
         return module.outputDirectory.resolve(if (windows) "$name.exe" else name)
     }
 
-    private const val FPC = "fpc"
+    /** `<name>` of a `<compiler>`, in any case, as one of the compilers the plugin drives; null for another. */
+    fun knownCompiler(name: String): PascalCompilerKind? = when (name.trim().lowercase()) {
+        "fpc" -> PascalCompilerKind.FPC
+        "blaise" -> PascalCompilerKind.BLAISE
+        else -> null
+    }
 
     /** More than any project declares; a bound on what another program's answer can make the IDE index. */
     const val MAX_LIBRARY_ROOTS = 64

@@ -120,7 +120,10 @@ object PasBuildProgramBuilder {
         }
 
         if (configuration.buildBeforeRun) {
-            val request = PasBuildRequest(pasbuild, build.projectFile, listOf("compile"), build.profiles)
+            val request = PasBuildRequest(
+                pasbuild, build.projectFile, listOf("compile"), build.profiles,
+                compiler = PasBuildCompilerChoice.executableFor(toolchain),
+            )
             val output = PascalProgramBuild.runUnderProgress(
                 project,
                 PascalBundle.message("pasbuild.build.progress"),

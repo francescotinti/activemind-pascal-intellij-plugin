@@ -1,5 +1,6 @@
 package com.activemind.intellij.pascal.pasbuild
 
+import com.activemind.intellij.pascal.toolchain.PascalCompilerKind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -172,12 +173,47 @@ class PasBuildImportTest {
         assertTrue(plan.warnings.single(), plan.warnings.single().contains("WINDOWS"))
     }
 
+    /** PasBuild builds with the first compiler `project.xml` declares (measured, 1.11.1); so does the import. */
     @Test
-    fun `external dependencies and a compiler other than fpc are said, not hidden`() {
+    fun `the compiler proposed is the first one declared`() {
+        fun declaring(vararg names: String) = plan(
+            reactor(
+                "project.xml" to "<project><name>app</name><compilers>" +
+                    names.joinToString("") { "<compiler><name>$it</name></compiler>" } +
+                    "</compilers><build><mainSource>Main.pas</mainSource></build></project>",
+            ),
+        )
+
+        assertEquals(PascalCompilerKind.BLAISE, declaring("Blaise", "fpc").compiler)
+        assertEquals(PascalCompilerKind.FPC, declaring("fpc", "blaise").compiler)
+        assertEquals("a name the plugin does not know is skipped", PascalCompilerKind.BLAISE, declaring("turbo", "blaise").compiler)
+        assertNull("nothing declared, nothing proposed: the project's setting stays", declaring().compiler)
+        assertEquals(emptyList<String>(), declaring("blaise").warnings)
+    }
+
+    @Test
+    fun `a module that cannot be built with the proposed compiler is said`() {
+        val reactor = reactor(
+            "project.xml" to """
+                <project><name>all</name><build><packaging>pom</packaging></build>
+                  <modules><module>a</module><module>b</module></modules></project>""",
+            "a/project.xml" to "<project><name>a</name><compilers><compiler><name>blaise</name></compiler></compilers><build><packaging>library</packaging></build></project>",
+            "b/project.xml" to "<project><name>b</name><compilers><compiler><name>fpc</name></compiler></compilers><build><packaging>library</packaging></build></project>",
+        )
+
+        val plan = plan(reactor)
+
+        assertEquals("the first module that declares one decides", PascalCompilerKind.BLAISE, plan.compiler)
+        val warning = plan.warnings.single()
+        assertTrue(warning, warning.contains("'b'") && warning.contains("fpc") && warning.contains("Blaise"))
+    }
+
+    @Test
+    fun `external dependencies and a compiler the plugin does not know are said, not hidden`() {
         val reactor = reactor(
             "project.xml" to """
                 <project><name>app</name>
-                  <compilers><compiler><name>blaise</name></compiler></compilers>
+                  <compilers><compiler><name>turbo</name></compiler></compilers>
                   <build><mainSource>Main.pas</mainSource></build>
                   <dependencies><dependency><name>fpgui-framework</name><version>1.0.0</version></dependency></dependencies>
                 </project>""",
@@ -187,7 +223,7 @@ class PasBuildImportTest {
 
         assertEquals(2, warnings.size)
         assertTrue(warnings.toString(), warnings.any { it.contains("fpgui-framework") })
-        assertTrue(warnings.toString(), warnings.any { it.contains("blaise") })
+        assertTrue(warnings.toString(), warnings.any { it.contains("turbo") })
     }
 
     @Test

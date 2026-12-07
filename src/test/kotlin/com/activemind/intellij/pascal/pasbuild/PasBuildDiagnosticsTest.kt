@@ -28,8 +28,42 @@ class PasBuildDiagnosticsTest {
         assertEquals(11, located.message.line)
     }
 
+    /** Through PasBuild, Blaise's errors come as prose (measured, PasBuild 1.11.1 with Blaise 0.16.2). */
+    @Test
+    fun `a Blaise error is read, with the unit it names and the words to link`() {
+        val line = "[ERROR]   Semantic error: Undeclared identifier 'Nope' at line 4 col 34 in Main"
+        val located = PasBuildDiagnostics.parse(line)!!
+
+        assertEquals(PascalSeverity.ERROR, located.message.severity)
+        assertEquals("Undeclared identifier 'Nope'", located.message.message)
+        assertEquals("Main", located.message.unit)
+        assertNull(located.message.file)
+        assertEquals(4, located.message.line)
+        assertEquals(34, located.message.column)
+        assertEquals("line 4 col 34 in Main", line.substring(located.linkStart, located.linkEnd))
+    }
+
+    @Test
+    fun `a Blaise parse error names a file`() {
+        val located = PasBuildDiagnostics.parse("Parse error: Expected ')' but got ';' at line 3 col 12 in src/main/pascal/Main.pas\n")!!
+
+        assertEquals("src/main/pascal/Main.pas", located.message.file)
+        assertNull(located.message.unit)
+        assertEquals(3, located.message.line)
+    }
+
+    @Test
+    fun `the link of an fpc line is its file and position`() {
+        val line = """[ERROR] Helper.pas(8,17) Error: Identifier not found "Two""""
+        val located = PasBuildDiagnostics.parse(line)!!
+
+        assertEquals("Helper.pas(8,17)", line.substring(located.linkStart, located.linkEnd))
+    }
+
     @Test
     fun `PasBuild's own lines are not diagnostics`() {
+        assertNull(PasBuildDiagnostics.parse("[ERROR] pbbl cannot be built with blaise: it declares fpc (<compilers> in project.xml)"))
+        assertNull(PasBuildDiagnostics.parse("[ERROR] Compiler output (last 1 lines):"))
         assertNull(PasBuildDiagnostics.parse("[INFO] Executing goal: compile"))
         assertNull(PasBuildDiagnostics.parse("[ERROR] Fatal: Compilation aborted"))
         assertNull(PasBuildDiagnostics.parse("[ERROR] Build failed with exit code: 1 (see target/pasbuild-status/compile/compiler.log for details)"))

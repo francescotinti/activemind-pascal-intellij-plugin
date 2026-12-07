@@ -96,6 +96,20 @@ class PasBuildProgramBuilderTest : BasePlatformTestCase() {
         assertEquals(listOf("compile"), Files.readAllLines(recorded))
     }
 
+    /** Run builds with the same binary the editor is configured for, not whichever PasBuild finds (ADR-0004). */
+    fun testRunUnderBlaiseTellsPasBuildWhichBlaise() {
+        if (SystemInfo.isWindows) return
+        val configuration = imported()
+        PascalToolchainSettings.getInstance(project).apply {
+            compilerKind = com.activemind.intellij.pascal.toolchain.PascalCompilerKind.BLAISE
+            state.blaiseExecutablePath = "/opt/blaise/blaise"
+        }
+
+        PascalProgramBuild.build(configuration, debugInfo = false)
+
+        assertEquals(listOf("compile", "--compiler", "/opt/blaise/blaise"), Files.readAllLines(recorded))
+    }
+
     fun testDebugAddsTheDebugProfile() {
         if (SystemInfo.isWindows) return
 

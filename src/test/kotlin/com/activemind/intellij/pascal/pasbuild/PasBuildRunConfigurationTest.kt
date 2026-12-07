@@ -83,6 +83,31 @@ class PasBuildRunConfigurationTest : BasePlatformTestCase() {
         )
     }
 
+    /**
+     * PasBuild is told which compiler the IDE uses (ADR-0004). Measured on 1.11.1: a project that declares
+     * `blaise` and is run without `--compiler` looks for a `blaise` on the PATH and fails — the binary the
+     * settings name is the one the editor's library sources came from, and must be the one that builds.
+     */
+    fun testPasBuildIsGivenTheCompilerTheProjectIsSetTo() {
+        val toolchain = com.activemind.intellij.pascal.toolchain.PascalToolchainSettings.getInstance(project)
+        try {
+            val configuration = configuration().apply {
+                projectFilePath = projectFile().toString()
+                pasbuildPath = tool.toString()
+            }
+            assertEquals("nothing configured: PasBuild chooses", listOf("compile"), PasBuildCommandLineBuilder.argumentsFor(configuration.request()!!))
+
+            toolchain.fpcExecutablePath = "/opt/fpc/bin/fpc"
+            toolchain.state.blaiseExecutablePath = "/opt/blaise/blaise"
+            assertEquals(listOf("compile", "--compiler", "/opt/fpc/bin/fpc"), PasBuildCommandLineBuilder.argumentsFor(configuration.request()!!))
+
+            toolchain.compilerKind = com.activemind.intellij.pascal.toolchain.PascalCompilerKind.BLAISE
+            assertEquals(listOf("compile", "--compiler", "/opt/blaise/blaise"), PasBuildCommandLineBuilder.argumentsFor(configuration.request()!!))
+        } finally {
+            toolchain.loadState(com.activemind.intellij.pascal.toolchain.PascalToolchainState())
+        }
+    }
+
     fun testTheExecutableFallsBackToTheProjectSetting() {
         val configuration = configuration().apply { projectFilePath = projectFile().toString() }
         PasBuildSettings.getInstance(project).state.pasbuildExecutablePath = tool.toString()
@@ -97,6 +122,24 @@ class PasBuildRunConfigurationTest : BasePlatformTestCase() {
             pasbuildPath = directory.resolve("missing").toString()
         }
         assertNotNull(errorFrom(configuration))
+    }
+
+    /** Blaise names the unit, not the file (ADR-0004): the link goes to the unit of that name. */
+    fun testABlaiseErrorThatNamesAUnitIsLinkedToThatUnit() {
+        val helper = myFixture.addFileToProject("src/main/pascal/util/helper_impl.pas", "unit Helper;\ninterface\nimplementation\nend.\n")
+        val filter = PasBuildConsoleFilter(project, null, emptyList())
+        val line = "[ERROR]   Semantic error: Undeclared identifier 'Two' at line 3 col 1 in Helper"
+
+        val result = filter.applyFilter(line, line.length)
+
+        assertNotNull("a unit of that name is declared in the project", result)
+        val item = result!!.resultItems.single()
+        assertEquals("line 3 col 1 in Helper", line.substring(item.highlightStartOffset, item.highlightEndOffset))
+        val link = item.hyperlinkInfo as com.intellij.execution.filters.OpenFileHyperlinkInfo
+        assertEquals("found by the unit it declares, not by its file name", helper.virtualFile, link.virtualFile)
+
+        val stranger = "[ERROR]   Semantic error: Undeclared identifier 'Two' at line 3 col 1 in NoSuchUnit"
+        assertNull(filter.applyFilter(stranger, stranger.length))
     }
 
     fun testACompilerErrorWithABareFileNameIsLinkedToTheFileOfThatName() {

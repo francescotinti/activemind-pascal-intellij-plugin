@@ -1,5 +1,6 @@
 package com.activemind.intellij.pascal.pasbuild
 
+import com.activemind.intellij.pascal.toolchain.PascalCompilerKind
 import com.activemind.intellij.pascal.toolchain.PascalToolchainState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -19,6 +20,7 @@ class PasBuildImporterTest {
         mainSource: String? = "src/main/pascal/Main.pas",
         profiles: List<String> = emptyList(),
         libraries: List<Path> = emptyList(),
+        compiler: PascalCompilerKind? = null,
     ) = PasBuildImportPlan(
         projectFile = base.resolve("project.xml"),
         sourceRoots = sources.map(base::resolve),
@@ -30,7 +32,25 @@ class PasBuildImporterTest {
         executable = base.resolve("target/demo"),
         warnings = emptyList(),
         libraryRoots = libraries,
+        compiler = compiler,
     )
+
+    /**
+     * The compiler `project.xml` declares becomes the project's (ADR-0004), and that is a change of
+     * configuration to announce (0-bis 14). A project file that declares none leaves the setting alone.
+     */
+    @Test
+    fun `the declared compiler is written, announced once, and left alone when nothing is declared`() {
+        val pasbuild = PasBuildState()
+        val toolchain = PascalToolchainState()
+
+        assertTrue(PasBuildImporter.applyToSettings(plan(defines = emptyList(), compiler = PascalCompilerKind.BLAISE), pasbuild, toolchain))
+        assertEquals("BLAISE", toolchain.compilerKind)
+        assertFalse("the same again changes nothing", PasBuildImporter.applyToSettings(plan(defines = emptyList(), compiler = PascalCompilerKind.BLAISE), pasbuild, toolchain))
+
+        assertFalse(PasBuildImporter.applyToSettings(plan(defines = emptyList()), pasbuild, toolchain))
+        assertEquals("the user's or the last import's choice stays", "BLAISE", toolchain.compilerKind)
+    }
 
     @Test
     fun `the dependency sources the tool named are recorded, and a reload without them forgets them`() {

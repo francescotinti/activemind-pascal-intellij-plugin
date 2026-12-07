@@ -1,6 +1,7 @@
 package com.activemind.intellij.pascal.pasbuild
 
 import com.activemind.intellij.pascal.PascalBundle
+import com.activemind.intellij.pascal.toolchain.PascalToolchainSettings
 import com.activemind.intellij.pascal.lang.PascalIcons
 import com.intellij.execution.ExecutionException
 import com.intellij.execution.Executor
@@ -127,6 +128,7 @@ class PasBuildRunConfiguration(
             goals = goalList(),
             profiles = profileList(),
             module = moduleName,
+            compiler = PasBuildCompilerChoice.executableFor(PascalToolchainSettings.getInstance(project).state),
             offline = offline,
             verbose = verbose,
             extraArguments = extraArguments,

@@ -60,7 +60,10 @@ class PasBuildImportAction : AnAction() {
         val profiles = dialog.profiles()
         // The one process of an import, and only because the dialog said it would run (§27.4).
         val outcome = if (dialog.askPasBuild && pasbuild != null) {
-            runCatching { PasBuildResolve.run(project, pasbuild, shown.projectFile, profiles) }
+            // On behalf of the compiler the import is about to set, not the one set before it.
+            val toolchain = PascalToolchainSettings.getInstance(project)
+            val compiler = PasBuildCompilerChoice.executableFor(toolchain.state, shown.compiler ?: toolchain.compilerKind)
+            runCatching { PasBuildResolve.run(project, pasbuild, shown.projectFile, profiles, compiler) }
                 .getOrElse { PasBuildResolveOutcome.Failed(it.message ?: it.javaClass.simpleName) }
         } else {
             null
