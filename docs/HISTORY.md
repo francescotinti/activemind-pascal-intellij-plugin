@@ -5246,3 +5246,13 @@ builder trasforma ogni token saltato in `PsiWhiteSpace` e ne perde il tipo: `<%=
 misurato come rifiutato:** `Exit(valore)`, l'assegnazione al nome della funzione, `&nome`, un'etichetta mai
 posta, una dichiarazione in `<% %>` — in `docs/ROADMAP.md`. I nomi (`Pointer`, `TObject`, `Text`) restano
 silenziosi per decisione dell'owner.
+
+## 2026-12-07 — 1.48.0: le pagine Pascal Server Pages
+
+Rilascio chiesto dall'owner subito dopo il push dei due commit delle pagine. Contiene anche la minima di
+PasBuild (1.10.0), che era sotto «Unreleased». Gate sul commit di rilascio: suite con la RTL vera,
+`fpcIntegrationTest --rerun` con i quattro strumenti, `verifyPlugin` sulle tre build, `buildPlugin`; risultati
+in `~/.cache/activemind-pascal-toolchains/work/gate-1.48.0/`. **Corpus non rieseguito**: né `Pascal.bnf` né
+`Pascal.flex` sono cambiati dalla 1.47.0, i numeri restano quelli. **Non eseguito, dichiarato:** l'installazione
+dello ZIP nell'IDE in uso e la prova a mano di una pagina (colori dei due linguaggi, completamento HTML, Invio
+e commenti dentro un blocco): è dell'owner, come per la 1.47.0; un difetto si corregge in avanti.

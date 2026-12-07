@@ -7,7 +7,7 @@ What a 2.0 would need, why, and what it would cost. Written 2026-07-28; last rev
 state was reached and what remains unproven. This file is the only forward-looking document, and it is
 opinionated on purpose: a list of everything possible would help nobody choose.
 
-## Where 1.47.0 stands
+## Where 1.48.0 stands
 
 - **The debugger exists** (1.37.0, ADR-0003): Linux x86_64 with GDB/MI — breakpoints, continue/pause/stop,
   step over/into/out (into stays in the project's code), call stack, locals and arguments with strings as
@@ -32,7 +32,9 @@ opinionated on purpose: a list of everything possible would help nobody choose.
   `blaise.cfg`, predefined symbols), and then the editor reads Blaise's dialect — what it adds, what it lacks,
   the names and primitive types it provides — while a Free Pascal project is read as before. Not run before the
   release: the manual pass in the installed IDE.
-- 1490 tests green (32 opt-in platform tests skipped without their environment), `fpcIntegrationTest` 32/32
+- **Pascal Server Pages** (1.48.0): `.psp` pages open with two trees, Pascal and HTML, and are judged by what
+  Pascal Script was measured to compile; `Pascal.bnf` unchanged, so the corpus numbers below are 1.47.0's.
+- 1514 tests green (32 opt-in platform tests skipped without their environment), `fpcIntegrationTest` 32/32
   against real fpc, gdb, PasBuild 1.11.1 and Blaise 0.16.2; Plugin Verifier reports `Compatible` against `262.8665.337`
   (the compile target), `262.11879.100` (2026.2.4) and `263.7307.200` (2026.3), with no deprecated, experimental
   or internal API.
@@ -376,7 +378,7 @@ Asked for by the owner. Planned as three releases, shipped as one (the owner's c
 Left out on purpose, to be picked up when asked for: debugging Blaise programs through `pdr-dap`; a tool
 window of PasBuild goals; the dependency tree; `publish` and registries; one IDE module per PasBuild module.
 
-## Pascal Server Pages — asked for on 2026-12-07, editor support delivered (unreleased)
+## Pascal Server Pages — asked for on 2026-12-07, editor support shipped in 1.48.0
 
 `.psp` pages open with two trees, Pascal and HTML (`docs/HISTORY.md`, 2026-12-07). The server is the owner's
 separate project and is still a prototype, so what follows waits for its format and its API to settle:

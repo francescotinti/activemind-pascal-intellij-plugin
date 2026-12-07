@@ -156,7 +156,7 @@ project is read exactly as before. A
 PasBuild `project.xml` that declares `<compilers>` sets the compiler on import, and PasBuild runs are given
 `--compiler` with the executable you configured.
 
-**Pascal Server Pages** *(unreleased)*. A `.psp` file is HTML with Pascal blocks — `<% statements %>`,
+**Pascal Server Pages** *(since 1.48.0)*. A `.psp` file is HTML with Pascal blocks — `<% statements %>`,
 `<%= expression %>`, `<%! declarations %>` — which a Pascal Server Pages server runs as one Pascal Script
 program per page. The editor shows both languages at once: the HTML with the IDE's own HTML support, the
 blocks as Pascal, with syntax errors, folding, and navigation, completion and rename of what the page declares,

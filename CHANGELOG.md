@@ -7,7 +7,9 @@ All notable, user-visible changes to the Object Pascal plugin. Format based on
 Engineering detail — decisions, verified facts and things deliberately left out — lives in
 `docs/HISTORY.md`. This file records only what a user of the plugin would notice.
 
-## [Unreleased]
+## [1.48.0] — 2026-12-07
+
+Pascal Server Pages (`.psp`) open in the editor, judged by their own compiler, Pascal Script.
 
 ### Added
 - **Pascal Server Pages (`.psp`) open in the editor.** A page is HTML with `<% statements %>`,
