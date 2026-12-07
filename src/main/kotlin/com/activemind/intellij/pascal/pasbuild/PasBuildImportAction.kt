@@ -117,7 +117,7 @@ class PasBuildImportAction : AnAction() {
             val toolchain = PascalToolchainSettings.getInstance(project)
             val os = toolchain.state.targetOs.trim().lowercase().ifEmpty { PascalLibrarySources.hostOs() }
             val cpu = toolchain.state.targetCpu.trim().lowercase().ifEmpty { PascalLibrarySources.hostCpu() }
-            val target = PascalPredefinedSymbols.forTarget(os, cpu, toolchain.mode, strict = true)
+            val target = toolchain.driver.conditionalConfiguration(os, cpu, toolchain.mode, strict = true)
             return PasBuildImport.plan(
                 reactor = reactor,
                 activeProfiles = profiles,

@@ -47,7 +47,7 @@ class PascalBuildRequest(
             mainSource: Path,
             mode: PascalMode,
         ): PascalBuildRequest = PascalBuildRequest(
-            compiler = Path.of(settings.fpcExecutablePath),
+            compiler = Path.of(PascalCompilerDriver.of(settings).executableOf(settings)),
             mainSource = mainSource,
             mode = mode,
             outputUnitDirectory = settings.outputUnitDirectory.toPathOrNull(),

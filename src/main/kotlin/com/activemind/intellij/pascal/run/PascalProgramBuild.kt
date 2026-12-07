@@ -4,7 +4,7 @@ import com.activemind.intellij.pascal.PascalBundle
 import com.activemind.intellij.pascal.pasbuild.PasBuildProgramBuilder
 import com.activemind.intellij.pascal.toolchain.PascalBuildRequest
 import com.activemind.intellij.pascal.toolchain.PascalCommandLineBuilder
-import com.activemind.intellij.pascal.toolchain.PascalCompilerOutputParser
+import com.activemind.intellij.pascal.toolchain.PascalCompilerDriver
 import com.activemind.intellij.pascal.toolchain.PascalToolchainSettings
 import com.intellij.execution.ExecutionException
 import com.intellij.execution.configurations.GeneralCommandLine
@@ -67,7 +67,7 @@ object PascalProgramBuild {
             compile(configuration, request)
         }
 
-        val executable = PascalCommandLineBuilder.expectedExecutable(request)
+        val executable = driverOf(configuration).expectedExecutable(request)
         if (!Files.isRegularFile(executable)) {
             throw ExecutionException(PascalBundle.message("run.build.failed"))
         }
@@ -105,6 +105,9 @@ object PascalProgramBuild {
             }
     }
 
+    private fun driverOf(configuration: PascalRunConfiguration): PascalCompilerDriver =
+        PascalCompilerDriver.forProject(configuration.project)
+
     /** The configured directory, otherwise the main source's own. */
     fun workingDirectoryFor(configuration: PascalRunConfiguration): Path {
         val configured = configuration.workingDirectory.trim()
@@ -129,13 +132,15 @@ object PascalProgramBuild {
         request.outputExecutableDirectory?.let { Files.createDirectories(it) }
         request.outputUnitDirectory?.let { Files.createDirectories(it) }
 
-        val commandLine = PascalCommandLineBuilder.commandLineFor(request)
+        val driver = driverOf(configuration)
+        val commandLine = driver.commandLineFor(request)
         val output = runUnderProgress(configuration.project, PascalBundle.message("run.build.progress"), commandLine)
         if (output.exitCode == 0) return
 
-        val diagnostics = PascalCompilerOutputParser
-            .parseAll(output.stdoutLines.asSequence() + output.stderrLines.asSequence())
+        val diagnostics = (output.stdoutLines.asSequence() + output.stderrLines.asSequence())
+            .mapNotNull(driver::parseDiagnostic)
             .filter { it.severity.isFailure }
+            .toList()
 
         val detail = diagnostics.joinToString("\n") { it.rawLine }
             .ifBlank { output.stdout.ifBlank { output.stderr } }

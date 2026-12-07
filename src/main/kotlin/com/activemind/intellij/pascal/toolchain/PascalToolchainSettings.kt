@@ -28,7 +28,16 @@ enum class PascalMode(val flag: String, val displayName: String) {
  * detected values that would go stale — the version and target are probed, never persisted.
  */
 class PascalToolchainState {
+    /**
+     * A [PascalCompilerKind] by name (ADR-0004). The `fpc*` fields below keep their names — they are in
+     * every existing `.idea/pascal.xml` — and belong to Free Pascal whichever compiler is chosen here.
+     */
+    var compilerKind: String = PascalCompilerKind.FPC.name
+
     var fpcExecutablePath: String = ""
+
+    /** The `blaise` executable; its RTL and standard library are found from the `blaise.cfg` beside it. */
+    var blaiseExecutablePath: String = ""
 
     /** Empty means "find it": see [PascalLibrarySources.detect]. Stored so a user can override it. */
     var fpcSourceDirectory: String = ""
@@ -69,6 +78,13 @@ class PascalToolchainSettings : PersistentStateComponent<PascalToolchainState> {
     var fpcExecutablePath: String
         get() = state.fpcExecutablePath
         set(value) { state.fpcExecutablePath = value.trim() }
+
+    var compilerKind: PascalCompilerKind
+        get() = PascalCompilerKind.byName(state.compilerKind)
+        set(value) { state.compilerKind = value.name }
+
+    /** The compiler the project builds with, as the thing that answers for it. */
+    val driver: PascalCompilerDriver get() = PascalCompilerDriver.of(state)
 
     var mode: PascalMode
         get() = PascalMode.byName(state.mode)

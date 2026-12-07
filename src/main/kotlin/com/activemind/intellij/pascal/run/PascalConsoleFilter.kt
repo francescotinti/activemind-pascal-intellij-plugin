@@ -1,5 +1,6 @@
 package com.activemind.intellij.pascal.run
 
+import com.activemind.intellij.pascal.toolchain.PascalCompilerDriver
 import com.activemind.intellij.pascal.toolchain.PascalCompilerOutputParser
 import com.intellij.execution.filters.Filter
 import com.intellij.execution.filters.OpenFileHyperlinkInfo
@@ -21,7 +22,7 @@ class PascalConsoleFilter(
 ) : Filter {
 
     override fun applyFilter(line: String, entireLength: Int): Filter.Result? {
-        val message = PascalCompilerOutputParser.parse(line) ?: return null
+        val message = PascalCompilerDriver.forProject(project).parseDiagnostic(line) ?: return null
         if (!message.isNavigable) return null
 
         val file = resolve(message.file ?: return null) ?: return null

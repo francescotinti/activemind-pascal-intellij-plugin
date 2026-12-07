@@ -18,10 +18,8 @@ import com.intellij.psi.search.GlobalSearchScope
 object PascalImplicitUnits {
 
     fun namesFor(file: PascalFile): List<String> {
-        val mode = PascalToolchainSettings.getInstance(file.project).mode
-        val names = mutableListOf("System")
-        if (mode == PascalMode.OBJFPC || mode == PascalMode.DELPHI) names += "ObjPas"
-        return names
+        val settings = PascalToolchainSettings.getInstance(file.project)
+        return settings.driver.implicitUnitNames(settings.mode)
     }
 
     /** The `System` unit of the project, or null when no FPC sources are configured. */

@@ -135,8 +135,10 @@ class PascalDefinesSettings(private val project: Project) {
         val os = state.targetOs.trim().lowercase().ifEmpty { PascalLibrarySources.hostOs() }
         val cpu = state.targetCpu.trim().lowercase().ifEmpty { PascalLibrarySources.hostCpu() }
         val defines = activeDefines()
-        return PascalPredefinedSymbols.forTarget(os, cpu, settings.mode, strict = true, defines) to
-            PascalPredefinedSymbols.forTarget(os, cpu, settings.mode, strict = false, defines)
+        // Which symbols a compiler defines by itself is the compiler's to say (ADR-0004).
+        val driver = settings.driver
+        return driver.conditionalConfiguration(os, cpu, settings.mode, strict = true, defines) to
+            driver.conditionalConfiguration(os, cpu, settings.mode, strict = false, defines)
     }
 
     companion object {

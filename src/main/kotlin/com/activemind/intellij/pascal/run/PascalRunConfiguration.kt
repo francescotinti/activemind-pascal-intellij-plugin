@@ -128,7 +128,8 @@ class PascalRunConfiguration(
             PasBuildProgramBuilder.problemOf(this)?.let { throw RuntimeConfigurationError(it) }
             return
         }
-        if (PascalToolchainSettings.getInstance(project).fpcExecutablePath.isEmpty()) {
+        val toolchain = PascalToolchainSettings.getInstance(project)
+        if (toolchain.driver.executableOf(toolchain.state).isEmpty()) {
             throw RuntimeConfigurationError(PascalBundle.message("run.error.noCompiler"))
         }
     }
