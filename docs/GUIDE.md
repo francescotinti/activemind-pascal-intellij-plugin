@@ -142,13 +142,13 @@ change before it changes, never removing what you configured by hand, and never 
 files. A *Lazarus (lazbuild)* run configuration builds the project with `lazbuild`, with clickable
 diagnostics.
 
-**Blaise** *(unreleased, towards 1.46.0)*. *Settings → Tools → Free Pascal → Compiler* chooses between Free
+**Blaise** *(since 1.47.0)*. *Settings → Tools → Free Pascal → Compiler* chooses between Free
 Pascal and [Blaise](https://github.com/graemeg/blaise); set the Blaise executable below it. Run then builds with
 `blaise`, `{$IFDEF BLAISE}` is live, and Blaise's own standard library and RTL — found from the `blaise.cfg`
 beside the executable — are indexed as *Blaise Sources*. Every toolchain setting Blaise has a word for is passed
 to it, the extra arguments whole; the mode and the include paths have none (Blaise has no include files) and the
 run configuration warns about the second. Debug is refused with the reason: GDB does not read Blaise's debug
-information. The editor reads the language of the project's compiler *(towards 1.47.0)*: in a Blaise project,
+information. The editor reads the language of the project's compiler: in a Blaise project,
 Blaise's own forms (`'''` strings, lambdas, anonymous routines, a `var` among statements, `static`…) are
 read, what Blaise does not have (`with`, `goto`, helpers, variant records, a call without `()`…) is a syntax
 error, and the names that need no `uses` are Blaise's (`Int32`, `IntToStr`; not `Integer`). A Free Pascal
@@ -156,7 +156,7 @@ project is read exactly as before. A
 PasBuild `project.xml` that declares `<compilers>` sets the compiler on import, and PasBuild runs are given
 `--compiler` with the executable you configured.
 
-**PasBuild** *(unreleased, towards 1.45.0)*. *Tools → Import PasBuild Project…* reads a
+**PasBuild** *(since 1.47.0)*. *Tools → Import PasBuild Project…* reads a
 [PasBuild](https://github.com/graemeg/pasbuild) `project.xml`, multi-module projects included, and marks each
 module's `src/main/pascal` as sources and `src/test/pascal` as tests, excludes each `target/`, and brings the
 defines of the profiles you choose, the main source and the unit paths into the Free Pascal settings; run it

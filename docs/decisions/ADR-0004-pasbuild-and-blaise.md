@@ -1,7 +1,7 @@
 # ADR-0004 — PasBuild is a second build system and Blaise a second compiler, behind two seams
 
 - **Status:** Accepted
-- **Date:** 2026-12-07 (decided with the project owner; nothing shipped yet — first slice planned as 1.45.0)
+- **Date:** 2026-12-07 (decided with the project owner; shipped together as 1.47.0; 1.45.0 and 1.46.0 were working names of the first two phases, never published)
 - **Context of decision:** the owner asked for support of [PasBuild](https://github.com/graemeg/pasbuild)
   (a Maven-like build tool for Pascal, BSD-3-Clause) and of [Blaise](https://github.com/graemeg/blaise)
   (an Object Pascal compiler alternative to FPC, Apache-2.0 with a runtime exception).
@@ -102,7 +102,7 @@ Kept current while the three phases are delivered: one line per departure, with 
 and measured, commit by commit, is in `docs/HISTORY.md` (2026-12-07 onwards); this list is only the places
 where the result is **not** what the plan or the Decision above said.
 
-**Phase A — PasBuild with FPC (unreleased, towards 1.45.0)**
+**Phase A — PasBuild with FPC (released in 1.47.0; planned as 1.45.0)**
 
 | Planned | Built | Why |
 |---|---|---|
@@ -114,7 +114,7 @@ where the result is **not** what the plan or the Decision above said.
 | — | `fix(project)`: `PascalLibraryRoots.refresh()` compared roots computed after the setting was written and fired nothing (`fca7bd0`) | a pre-existing defect found by the dependency-library test; the Free Pascal sources took effect only at the next project open |
 | — | `PasBuildScaffold.nameFor` sanitises the project name | PasBuild refuses a name with spaces; found by the integration test |
 
-**Phase B — Blaise as a toolchain (unreleased, towards 1.46.0)**
+**Phase B — Blaise as a toolchain (released in 1.47.0; planned as 1.46.0)**
 
 | Planned | Built | Why |
 |---|---|---|
@@ -129,7 +129,11 @@ where the result is **not** what the plan or the Decision above said.
 | — | `BlaiseDiagnostics.parseText` and a unit link in the PasBuild console | through PasBuild, Blaise's errors arrive as prose, not JSON (measured) |
 | Driver: probe, arguments, executable, messages, library roots, symbols, implicit units, debug support | also `describe`, `definesIn`, `settingsWithoutEffect` | each is a question that had an fpc-only answer written at a call site |
 
-**Phase C — the Blaise dialect (unreleased, towards 1.47.0)**
+**Phase C — the Blaise dialect (released in 1.47.0)**
+
+One departure covers all three: **the plan was three releases, the owner chose one** (2026-12-07). The phases
+are consecutive commits of one branch and only the final state passed the gate, so one artefact is what was
+actually verified.
 
 | Planned | Built | Why |
 |---|---|---|

@@ -389,9 +389,12 @@ class PascalCorpusTest : BasePlatformTestCase() {
          * Re-measured at 1.36.0 (juxtaposed literals, `absolute`, compound assignments, calling conventions,
          * assigned enums, the `uses` recovery): **62.4% clean**, 18 878 error elements, 6.17 per 1000 lines.
          *
+         * Re-measured at 1.47.0 (an `asm … end` routine body, `E = class(TObject);`, `file of T`): **67.53%
+         * clean**, 17 325 error elements, 5.67 per 1000 lines.
+         *
          * The floor sits a little under it. Raise it as triage lands; never lower it to make a run pass —
          * a threshold moved to accommodate a regression is a threshold that has stopped doing anything.
          */
-        const val CLEAN_SHARE_FLOOR = 0.67
+        const val CLEAN_SHARE_FLOOR = 0.675
     }
 }

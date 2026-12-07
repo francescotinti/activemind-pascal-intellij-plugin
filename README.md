@@ -16,6 +16,7 @@ not an LSP wrapper. Free Pascal stays the compiler; the plugin is the IDE around
 - **Class diagram** — inheritance and interface implementation for the whole project (needs the bundled Diagrams plugin, which requires an Ultimate subscription).
 - **Analysis** — six inspections with quick fixes; `{$IFDEF}` branches evaluated, dead code greyed out.
 - **Build and run** — FPC run configurations with clickable diagnostics; Lazarus `.lpi` import and `lazbuild`.
+- **PasBuild and Blaise** — import a [PasBuild](https://github.com/graemeg/pasbuild) `project.xml`, run its goals, build Run and Debug through it; choose [Blaise](https://github.com/graemeg/blaise) as the project's compiler and the editor reads Blaise's dialect.
 - **Debugging** — GDB on Linux x86_64: breakpoints with Pascal conditions, exceptions, stepping, variables, Evaluate and watches.
 
 Each of these is described in full in the **[user guide](docs/GUIDE.md)**.

@@ -7,7 +7,7 @@ What a 2.0 would need, why, and what it would cost. Written 2026-07-28; last rev
 state was reached and what remains unproven. This file is the only forward-looking document, and it is
 opinionated on purpose: a list of everything possible would help nobody choose.
 
-## Where 1.44.1 stands
+## Where 1.47.0 stands
 
 - **The debugger exists** (1.37.0, ADR-0003): Linux x86_64 with GDB/MI — breakpoints, continue/pause/stop,
   step over/into/out (into stays in the project's code), call stack, locals and arguments with strings as
@@ -26,13 +26,20 @@ opinionated on purpose: a list of everything possible would help nobody choose.
   comes from a presentation cache the data model fills under its own read action, because 2026.3 forbids the
   lock inside `paint()` and the Diagrams plugin builds its nodes there. The first release run on 2026.3, confirmed
   by the owner in the installed IDE on 2026-11-07.
-- 1232 tests green (13 opt-in platform tests skipped without their environment), `fpcIntegrationTest` 13/13
-  against real fpc and gdb (7 compiler, 6 debugger); Plugin Verifier reports `Compatible` against `262.8665.337`
+- **PasBuild and Blaise** (1.47.0, ADR-0004, ADR-0005): a PasBuild `project.xml` is imported (roots, defines,
+  profiles, dependencies through `pasbuild resolve --offline`), its goals are run configurations, Run and Debug
+  can build through it; Blaise can be the project's compiler (command line, diagnostics, library sources from
+  `blaise.cfg`, predefined symbols), and then the editor reads Blaise's dialect — what it adds, what it lacks,
+  the names and primitive types it provides — while a Free Pascal project is read as before. Not run before the
+  release: the manual pass in the installed IDE.
+- 1490 tests green (32 opt-in platform tests skipped without their environment), `fpcIntegrationTest` 32/32
+  against real fpc, gdb, PasBuild 1.11.1 and Blaise 0.16.2; Plugin Verifier reports `Compatible` against `262.8665.337`
   (the compile target), `262.11879.100` (2026.2.4) and `263.7307.200` (2026.3), with no deprecated, experimental
   or internal API.
-- Corpus: **62.4 % of Free Pascal's own 7 595 source files parse with zero error elements** (4 742 files),
-  at **6.17 error elements per 1000 lines** (18 878 elements) over 3.06 M lines, zero exceptions, zero files
-  abandoned. Measured at 1.36.0 (`PASCAL_CORPUS_DIR=/usr/share/fpcsrc`); 1.32.0 was 52.8 % and 9.73. What is
+- Corpus: **67.5 % of Free Pascal's own 7 595 source files parse with zero error elements** (5 129 files),
+  at **5.67 error elements per 1000 lines** (17 325 elements) over 3.06 M lines, zero exceptions, zero files
+  abandoned. Measured at 1.47.0 (`PASCAL_CORPUS_DIR=/usr/share/fpcsrc`); 1.36.0 was 62.4 % and 6.17, 1.32.0
+  52.8 % and 9.73. Blaise's own sources read as Blaise: 165 of 165 files clean, 202 377 lines. What is
   left at the top of the worst-50 is out of scope by specification: inline assembler (`jidctasm.pas`),
   Objective-Pascal bindings (`cocoaint`), the Amiga/MorphOS RTL, half-translated C headers (`httpd13`).
 - Editing, navigation, completion (including the standard library), refactoring, inspections, FPC build
@@ -328,32 +335,31 @@ a line is not.
   really comes up with a live module. Both links broke at some point precisely because only the pieces
   on either side of them were covered.
 
-## PasBuild and Blaise — decided 2026-12-07 (ADR-0004), nothing shipped yet
+## PasBuild and Blaise — decided 2026-12-07 (ADR-0004), shipped in 1.47.0
 
-Asked for by the owner. Three releases, in this order; the measurements they rest on are in ADR-0004 and in
+Asked for by the owner. Planned as three releases, shipped as one (the owner's choice); in this order; the measurements they rest on are in ADR-0004 and in
 `docs/HISTORY.md` (2026-12-07).
 
-1. **PasBuild with FPC** — *in progress on `feature/pasbuild-blaise`, unreleased*: the reader, the reactor,
+1. **PasBuild with FPC** — *released in 1.47.0*: the reader, the reactor,
    the import with its action, PasBuild goals as a run configuration with clickable errors, Run and Debug
    through `pasbuild compile`, the executable in Settings are done and tested against PasBuild 1.11.1
    (`PasBuildIntegrationTest`); the import asks `pasbuild resolve --offline` and indexes dependency
    sources outside the project as a second library; a banner on `project.xml` offers Import and Reload; the
-   New Project wizard has a PasBuild layout; *Test toolchain* reads PasBuild's version. **Still to do before
-   1.45.0:** the owner's manual pass in the IDE (import of a multi-module project, the banner, the wizard,
-   Run, Debug), fixing the minimum supported PasBuild version in `CLAUDE.md` §2.1, the version bump and tag. The plan was: a hardened reader of `project.xml` (modules, source and test directories,
+   New Project wizard has a PasBuild layout; *Test toolchain* reads PasBuild's version. **Still open:**
+   the owner's manual pass in the IDE (import of a multi-module project, the banner, the wizard,
+   Run, Debug) and fixing the minimum supported PasBuild version in `CLAUDE.md` §2.1. The plan was: a hardened reader of `project.xml` (modules, source and test directories,
    profiles, declared compilers); an explicit Import/Reload that marks source and test roots and excludes
    `target/`, refined by `pasbuild resolve` when the tool is there; PasBuild goals as a run configuration;
    "build with PasBuild" for Run and Debug behind a `PascalProgramBuilder` seam; the executable in Settings;
    a PasBuild layout in the New Project wizard.
-2. **Blaise as a toolchain** — *done on `feature/pasbuild-blaise`, unreleased (towards 1.46.0)*: the
+2. **Blaise as a toolchain** — *released in 1.47.0*: the
    `PascalCompilerDriver` seam with fpc behind it unchanged; the Blaise driver (probe, command line, JSON
    diagnostics, library sources from `blaise.cfg`, predefined symbols, no implicit units); the compiler
    choice in Settings; Debug refuses with the reason; a PasBuild import proposes the declared compiler and
    every PasBuild run passes `--compiler`. Tested against Blaise 0.16.2 (`BlaiseIntegrationTest` 8, plus one
-   in `PasBuildIntegrationTest` with both tools). The grammar stays fpc's — a declared limit. **Still to do
-   before 1.46.0:** the owner's manual pass in the IDE (choose Blaise, Test toolchain, Run a program, a
-   failing build, import of a project that declares `blaise`), the version bump and tag — after 1.45.0.
-3. **The Blaise dialect** — *done on `feature/pasbuild-blaise`, unreleased (towards 1.47.0)*, per file and
+   in `PasBuildIntegrationTest` with both tools). **Still open:** the owner's manual pass in the IDE (choose Blaise, Test toolchain, Run a program, a
+   failing build, import of a project that declares `blaise`).
+3. **The Blaise dialect** — *released in 1.47.0*, per file and
    in both directions (ADR-0005): what Blaise adds is read, what Blaise lacks is refused, the compiler's own
    names are Blaise's — in a Blaise project only. Blaise's sources read as Blaise: **165 of 165 files clean,
    202 377 lines** (125 of 162 before), measured with `PASCAL_CORPUS_MAX_LINES=100000`: the default limit of
@@ -363,7 +369,7 @@ Asked for by the owner. Three releases, in this order; the measurements they res
    bodies, `E = class(TObject);`, `file of T`), none from the dialect: the numbers were identical across
    every dialect commit. Measure with `PASCAL_CORPUS_COMPILER=blaise PASCAL_CORPUS_DIR=<blaise>/… ./gradlew
    corpusTest`. **Open:** a lambda's untyped parameter has no type; no documentation cards for
-   Blaise intrinsics; what Blaise refuses for its meaning rather than its shape is the compiler's to say. **Owner's pass before 1.47.0:** open a Blaise project in the IDE (highlighting
+   Blaise intrinsics; what Blaise refuses for its meaning rather than its shape is the compiler's to say. **Owner's pass, not run before the release:** open a Blaise project in the IDE (highlighting
    of a `'''` string, a lambda, `with` refused, `Int32` resolved, switch the compiler back and forth).
 
 Left out on purpose, to be picked up when asked for: debugging Blaise programs through `pdr-dap`; a tool

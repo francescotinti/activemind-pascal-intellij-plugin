@@ -2,7 +2,7 @@
 
 ## Active Mind Object Pascal — plugin linguistico nativo per IntelliJ IDEA
 
-**Stato:** 1.44.1 · 1232 test verdi (13 opt-in saltati) · `fpcIntegrationTest` 13/13 · dettaglio in `docs/ROADMAP.md` «Where … stands»  
+**Stato:** 1.47.0 · 1490 test verdi (32 opt-in saltati) · `fpcIntegrationTest` 32/32 · dettaglio in `docs/ROADMAP.md` «Where … stands»  
 **Target di compilazione:** IntelliJ IDEA 2026.2.0.1, build `262.8665.337`, `since-build 262`  
 **Verificato su:** `262.8665.337`, `262.11879.100` (2026.2.4) e `263.7307.200` (2026.3, la build in uso) — tutte `Compatible`  
 **Plugin ID:** `com.activemind.pascal` — **permanente dopo la pubblicazione** · **Package radice:** `com.activemind.intellij.pascal` · **Vendor:** Active Mind · **Licenza:** Artistic License 2.0  
@@ -27,7 +27,7 @@ pesano solo in un package è in `.claude/rules/` (caricato quando si tocca quel 
 | `docs/TESTING.md` · `docs/BUILD.md` · `docs/RELEASE.md` | test e fixture; prerequisiti e sandbox; gate, CI, pubblicazione |
 | `docs/TROUBLESHOOTING.md` · `docs/VERIFICATION.md` | sintomi ricorrenti; fact-check di versioni e API con le fonti |
 | `docs/SCOPE.md` · `docs/GRAMMAR-COVERAGE.md` · `docs/GRAMMAR-DESIGN.md` | cosa è in ambito; cosa è supportato e a che profondità; le decisioni del parser |
-| `docs/CONVENTIONS.md` · `docs/PLUGIN-XML.md` · `docs/REFERENCES.md` · `docs/decisions/` | convenzioni di codice; extension point; fonti; ADR |
+| `docs/CONVENTIONS.md` · `docs/PLUGIN-XML.md` · `docs/REFERENCES.md` · `docs/decisions/` | convenzioni di codice; extension point; fonti; ADR (0004 PasBuild e Blaise, 0005 il dialetto è del compilatore) |
 | `docs/SPEC.md` · `docs/20260727_fable5.md` | archivio: specifica di bootstrap e milestone 0–12; analisi del 2026-07-27. Non si aggiornano |
 | skill `intellij-plugin-development` | le lezioni di piattaforma riutilizzabili: **non duplicarle qui** |
 | skill `activemind-pascal-workflow` (`.claude/skills/`) | il metodo di questo progetto: ricette, comandi, indice dei sintomi |
@@ -246,6 +246,7 @@ in `.claude/rules/tests.md`; due regole sono imposte da hook (`.claude/settings.
 FPC_SOURCE_DIR=/usr/share/fpcsrc ./gradlew test             # con la RTL vera (PascalRtlIntegrationTest): il gate di ogni release
 FPC_EXECUTABLE=/usr/bin/fpc GDB_EXECUTABLE=/usr/bin/gdb ./gradlew fpcIntegrationTest --rerun   # fpc e gdb veri; senza --rerun riusa il risultato
 PASCAL_CORPUS_DIR=/usr/share/fpcsrc ./gradlew corpusTest    # corpus reale dopo OGNI modifica alla grammatica; i numeri si confrontano, non si guardano verdi
+PASCAL_CORPUS_COMPILER=blaise PASCAL_CORPUS_MAX_LINES=100000 PASCAL_CORPUS_DIR=<blaise> ./gradlew corpusTest   # i sorgenti di Blaise letti come Blaise: il controllo di ogni regola di dialetto (ADR-0005)
 ./gradlew fetchCorpus && ./gradlew corpusTest               # in CI (checkout fresco: prima prepareTestSandbox)
 ```
 
@@ -287,7 +288,9 @@ Si **respinge** una modifica che: aggiunge una classe non registrata o non usata
 dichiara una feature senza test; trasforma il resolver in una scansione globale; usa regex per parsing strutturale
 o search/replace per un Rename; abbassa la copertura per far passare la build; aggiunge `@Suppress("UnstableApiUsage")`
 globale; imposta `until-build` senza strategia; decide nel debugger dentro gli adapter XDebugger invece che nel
-motore testabile senza piattaforma (ADR-0003); viola §4.4, §4.5 o §27. Si **accetta** una modifica piccola, che
+motore testabile senza piattaforma (ADR-0003); aggiunge alla grammatica o al lexer, per ogni file, una forma che
+un solo compilatore accetta — o chiede a una tabella globale ciò che è del compilatore (nomi forniti, tipi
+primitivi) invece che al `PascalCompilerDriver` (ADR-0005); viola §4.4, §4.5 o §27. Si **accetta** una modifica piccola, che
 deriva da `docs/ROADMAP.md`, ha test, usa solo API pubbliche, conserva le prestazioni, documenta le scelte, passa
 build e verifier, e degrada in modo sicuro quando l'informazione manca. **Il principio che ordina tutto il resto:**
 qualunque proposta che salti parser, PSI o resolve per arrivare prima a completion o refactoring va respinta.

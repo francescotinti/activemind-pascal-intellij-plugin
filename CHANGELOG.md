@@ -7,79 +7,11 @@ All notable, user-visible changes to the Object Pascal plugin. Format based on
 Engineering detail — decisions, verified facts and things deliberately left out — lives in
 `docs/HISTORY.md`. This file records only what a user of the plugin would notice.
 
-## [Unreleased] — towards 1.47.0
+## [1.47.0] — 2026-12-07
 
-### Added
-- **The Blaise dialect, in Blaise projects.** When the project's compiler is Blaise, the editor reads the
-  language Blaise compiles — and only then: a Free Pascal project is read exactly as before.
-  - *What Blaise adds:* multi-line strings between `'''` lines, digit separators (`1_000`, `$FF_FF`),
-    lambdas (`X -> X * 2`, `(A, B) -> A + B`), anonymous `function … begin … end` and `procedure … begin … end`,
-    `reference to` routine types, a `var Name: Type := value;` among statements, `static` routines, attributes
-    on members (`[Weak]`, `[Unretained]`), generic methods (`function TList<T>.Map<R>(…)`). Parameters and
-    variables declared this way resolve, rename and complete like any other.
-  - *What Blaise does not have* is a syntax error, as it is for the compiler: `with`, `goto` and `label`,
-    `resourcestring`, `exports`, `library`, `constref`, `generic`/`specialize`, `object` types, helpers,
-    variant records, `absolute`, `file of`, `string[N]`, `class var`, `+=` and its kin, a bare `inherited;`,
-    interface GUIDs, program parameters, `uses … in`, `&name`, a global `operator`, and a call written
-    without its parentheses (`Run;` — Blaise wants `Run();`). The words Blaise does not reserve (`exports`,
-    `label`, `with`…) are ordinary names there.
-  - *The names the compiler provides* are Blaise's: `Int32`, `UInt8`, `Float64`, `IntToStr`, `Format`,
-    `LineEnding`… need no `uses`, and `Integer`, `Double`, `Char` are reported as unknown. Completion offers
-    the same list. Expressions are typed with Blaise's types: an integer literal is an `Int64`, so
-    *Introduce Variable* writes a declaration Blaise compiles.
-
-### Fixed
-- **A routine whose body is an `asm … end` block** is read as a routine with a body: the routines after it are
-  no longer lost (it was most of the errors shown in the RTL's assembler units).
-- **`E = class(TObject);`** — a class with an ancestor and no body, the way exception classes are declared —
-  as the last type of its section no longer takes the routines after it as its methods.
-- **`file of T`** is read as a type.
-- **`function TList<T>.Map<R>(…)`** written outside its class (Delphi mode) is named `Map` and belongs to
-  `TList`; it was named `TList` and belonged to nothing.
-
-### Known limits
-- The type of a lambda's untyped parameter is not inferred: features that need it say nothing rather than
-  guess.
-- Quick documentation has no card for a Blaise intrinsic (the existing cards describe Free Pascal's).
-
-## [Unreleased] — towards 1.46.0
-
-### Added
-- **Blaise as the project's compiler** (*Settings → Tools → Free Pascal → Compiler*). Choose
-  [Blaise](https://github.com/graemeg/blaise) and set its executable: Run builds with `blaise`, and the editor
-  follows the compiler —
-  - `{$IFDEF BLAISE}` is live and `{$IFDEF FPC}` is greyed out, with Blaise's own symbols for the target
-    (`LINUX`, `UNIX`, `WINDOWS`, `DARWIN`, `FREEBSD`, `CPUX86_64`, `CPUARM64`…);
-  - Blaise's standard library and RTL sources, found from the `blaise.cfg` beside the executable, are indexed as
-    **Blaise Sources** under *External Libraries*: `uses SysUtils` resolves into Blaise's `sysutils.pas`, not
-    Free Pascal's;
-  - a failed build reports each error at its file, line and column, also when Blaise names only the unit.
-
-  Everything in the toolchain settings that Blaise has a word for is passed to it: unit paths, library paths,
-  the unit output directory, defines, the target (`win64` becomes `windows-x86_64`, and so on) and the extra
-  arguments, whole. An extra argument written for Free Pascal is respelled when Blaise has an exact equivalent
-  (`-dNAME`, `-Fu`, `-Fl`, `-FU`); any other is passed as written, and if Blaise does not know it the build
-  stops with Blaise's own message naming it. *Test toolchain* shows the Blaise version (0.16.0 is the minimum).
-- **PasBuild projects that build with Blaise.** Importing a `project.xml` that declares `<compilers>` sets the
-  project's compiler to the first one declared — the one PasBuild itself builds with — and the dialog shows it
-  before you confirm. A Blaise error in a PasBuild console is a link to the unit it names.
-
-### Changed
-- **PasBuild is told which compiler to use.** Every PasBuild run started from the IDE passes `--compiler` with
-  the executable set for the project's compiler, so the build and the editor are about the same binary. When no
-  compiler executable is set, nothing is passed and PasBuild chooses as it does from a terminal.
-
-### Known limits
-- **The editor still reads Free Pascal's dialect** in this step; the Blaise dialect is the next one (above).
-- **No debugging of Blaise programs.** The debugger drives GDB, and GDB does not read the debug information
-  Blaise emits; Debug says so and does not start. Run works.
-- **Two settings have no meaning for Blaise** and are not passed: the compiler mode (Blaise has one dialect) and
-  the include paths (Blaise has no include files — `{$I file.inc}` is ignored by the compiler). The run
-  configuration shows a warning when include paths are set.
-- Only the `blaise.cfg` beside the executable is read for the library sources, not `~/.blaise.cfg`.
-- Verified on Linux x86-64 with Blaise 0.16.2; Windows and macOS hosts have not been tried.
-
-## [Unreleased] — towards 1.45.0
+Two tools join Free Pascal: **PasBuild** as a build system and **Blaise** as a compiler, with the editor reading
+Blaise's own dialect in the projects that use it. A Free Pascal project that uses neither is read and built
+exactly as before. (1.45.0 and 1.46.0 were the working names of the first two steps and were never published.)
 
 ### Added
 - **Import a PasBuild project** (*Tools → Import PasBuild Project…*). The plugin reads a
@@ -125,7 +57,55 @@ Engineering detail — decisions, verified facts and things deliberately left ou
   *Test toolchain* also asks PasBuild for its version and shows it; a version older than the one the plugin was
   tested with (1.11.1) is reported as untested, not refused.
 
+- **Blaise as the project's compiler** (*Settings → Tools → Free Pascal → Compiler*). Choose
+  [Blaise](https://github.com/graemeg/blaise) and set its executable: Run builds with `blaise`, and the editor
+  follows the compiler —
+  - `{$IFDEF BLAISE}` is live and `{$IFDEF FPC}` is greyed out, with Blaise's own symbols for the target
+    (`LINUX`, `UNIX`, `WINDOWS`, `DARWIN`, `FREEBSD`, `CPUX86_64`, `CPUARM64`…);
+  - Blaise's standard library and RTL sources, found from the `blaise.cfg` beside the executable, are indexed as
+    **Blaise Sources** under *External Libraries*: `uses SysUtils` resolves into Blaise's `sysutils.pas`, not
+    Free Pascal's;
+  - a failed build reports each error at its file, line and column, also when Blaise names only the unit.
+
+  Everything in the toolchain settings that Blaise has a word for is passed to it: unit paths, library paths,
+  the unit output directory, defines, the target (`win64` becomes `windows-x86_64`, and so on) and the extra
+  arguments, whole. An extra argument written for Free Pascal is respelled when Blaise has an exact equivalent
+  (`-dNAME`, `-Fu`, `-Fl`, `-FU`); any other is passed as written, and if Blaise does not know it the build
+  stops with Blaise's own message naming it. *Test toolchain* shows the Blaise version (0.16.0 is the minimum).
+- **PasBuild projects that build with Blaise.** Importing a `project.xml` that declares `<compilers>` sets the
+  project's compiler to the first one declared — the one PasBuild itself builds with — and the dialog shows it
+  before you confirm. A Blaise error in a PasBuild console is a link to the unit it names.
+- **The Blaise dialect, in Blaise projects.** When the project's compiler is Blaise, the editor reads the
+  language Blaise compiles — and only then: a Free Pascal project is read exactly as before.
+  - *What Blaise adds:* multi-line strings between `'''` lines, digit separators (`1_000`, `$FF_FF`),
+    lambdas (`X -> X * 2`, `(A, B) -> A + B`), anonymous `function … begin … end` and `procedure … begin … end`,
+    `reference to` routine types, a `var Name: Type := value;` among statements, `static` routines, attributes
+    on members (`[Weak]`, `[Unretained]`), generic methods (`function TList<T>.Map<R>(…)`). Parameters and
+    variables declared this way resolve, rename and complete like any other.
+  - *What Blaise does not have* is a syntax error, as it is for the compiler: `with`, `goto` and `label`,
+    `resourcestring`, `exports`, `library`, `constref`, `generic`/`specialize`, `object` types, helpers,
+    variant records, `absolute`, `file of`, `string[N]`, `class var`, `+=` and its kin, a bare `inherited;`,
+    interface GUIDs, program parameters, `uses … in`, `&name`, a global `operator`, and a call written
+    without its parentheses (`Run;` — Blaise wants `Run();`). The words Blaise does not reserve (`exports`,
+    `label`, `with`…) are ordinary names there.
+  - *The names the compiler provides* are Blaise's: `Int32`, `UInt8`, `Float64`, `IntToStr`, `Format`,
+    `LineEnding`… need no `uses`, and `Integer`, `Double`, `Char` are reported as unknown. Completion offers
+    the same list. Expressions are typed with Blaise's types: an integer literal is an `Int64`, so
+    *Introduce Variable* writes a declaration Blaise compiles.
+
+### Changed
+- **PasBuild is told which compiler to use.** Every PasBuild run started from the IDE passes `--compiler` with
+  the executable set for the project's compiler, so the build and the editor are about the same binary. When no
+  compiler executable is set, nothing is passed and PasBuild chooses as it does from a terminal.
+
 ### Fixed
+- **A routine whose body is an `asm … end` block** is read as a routine with a body: the routines after it are
+  no longer lost (it was most of the errors shown in the RTL's assembler units).
+- **`E = class(TObject);`** — a class with an ancestor and no body, the way exception classes are declared —
+  as the last type of its section no longer takes the routines after it as its methods.
+- **`file of T`** is read as a type.
+- **`function TList<T>.Map<R>(…)`** written outside its class (Delphi mode) is named `Map` and belongs to
+  `TList`; it was named `TList` and belonged to nothing.
 - **Setting the Free Pascal sources directory took effect only after reopening the project.** The RTL was
   indexed at the next open instead of when *Apply* was pressed; the same held for a Lazarus import that changed
   the target. Now the sources are indexed at once.
@@ -137,6 +117,16 @@ Engineering detail — decisions, verified facts and things deliberately left ou
 - A reactor is one IDE module: two PasBuild modules declaring a unit of the same name are ambiguous.
 - A directory compiled only on another platform (`<path condition="WINDOWS">`) stays visible in the editor; the
   import says which ones.
+- **No debugging of Blaise programs.** The debugger drives GDB, and GDB does not read the debug information
+  Blaise emits; Debug says so and does not start. Run works.
+- **Two settings have no meaning for Blaise** and are not passed: the compiler mode (Blaise has one dialect) and
+  the include paths (Blaise has no include files — `{$I file.inc}` is ignored by the compiler). The run
+  configuration shows a warning when include paths are set.
+- Only the `blaise.cfg` beside the executable is read for the library sources, not `~/.blaise.cfg`.
+- Verified on Linux x86-64 with Blaise 0.16.2; Windows and macOS hosts have not been tried.
+- The type of a lambda's untyped parameter is not inferred: features that need it say nothing rather than
+  guess.
+- Quick documentation has no card for a Blaise intrinsic (the existing cards describe Free Pascal's).
 
 ## [1.44.1] — 2026-11-07
 

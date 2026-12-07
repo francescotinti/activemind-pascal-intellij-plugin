@@ -5145,3 +5145,21 @@ Tre dei limiti scritti sopra sono stati chiusi dopo il gate:
 Controllo: tutti i 165 file di Blaise (limite alzato) ancora puliti — i sorgenti del compilatore non chiamano
 mai senza parentesi; fpcsrc identico (5129, 17 325). Suite 1490 verde. Restano dichiarati: il tipo del
 parametro non tipizzato di una lambda e le schede di documentazione degli intrinseci di Blaise.
+
+## 2026-12-07 — 1.47.0: PasBuild, Blaise e il dialetto Blaise, in un solo rilascio
+
+Il piano (ADR-0004) prevedeva tre rilasci, 1.45.0, 1.46.0 e 1.47.0, uno per fase. Le tre fasi sono però 45+
+commit consecutivi di un solo branch e soltanto lo stato finale è passato dal gate: all'owner sono state messe
+davanti tre strade (una release 1.45.0, una release 1.47.0, tre release con lo stesso codice) e ha scelto
+**una sola, 1.47.0**. 1.45.0 e 1.46.0 restano nomi di lavoro mai pubblicati; il changelog li unisce in una voce.
+
+Gate sul commit di rilascio: suite con la RTL vera, `fpcIntegrationTest --rerun` con fpc, gdb, PasBuild 1.11.1
+e Blaise 0.16.2, `verifyPlugin` sulle tre build della matrice, `buildPlugin`, corpus di fpcsrc (pavimento
+alzato a 67,5%) e i 165 file di Blaise letti come Blaise. I numeri sono in `docs/ROADMAP.md` «Where 1.47.0
+stands».
+
+**Non eseguito, dichiarato:** l'installazione dello ZIP nell'IDE in uso e il passaggio manuale delle tre fasi
+(import di un progetto PasBuild multi-modulo, banner, wizard, Run e Debug via PasBuild; scelta di Blaise, Test
+toolchain, Run, build fallita; un file Blaise aperto nell'editor). L'owner ha chiesto il rilascio «intanto»,
+con il suo test a seguire: un difetto che solo l'IDE installato mostra si corregge in avanti con una patch.
+Resta aperta anche la minima di PasBuild in `CLAUDE.md` §2.1.
