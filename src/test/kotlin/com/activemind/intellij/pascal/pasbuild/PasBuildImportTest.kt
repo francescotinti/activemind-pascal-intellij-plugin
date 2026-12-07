@@ -165,7 +165,7 @@ class PasBuildImportTest {
                   </unitPaths></build></project>""",
         )
 
-        val plan = plan(reactor, isDefined = { symbol -> when (symbol) { "UNIX" -> true; "WINDOWS" -> false; else -> null } })
+        val plan = plan(reactor, isDefined = { symbol -> when (symbol) { "UNIX" -> true; else -> false } })
 
         assertEquals(1, plan.warnings.size)
         assertTrue(plan.warnings.single(), plan.warnings.single().contains("gdi"))

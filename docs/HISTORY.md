@@ -4869,3 +4869,31 @@ I due binari sono in `~/.cache/activemind-pascal-toolchains/` (fuori dal reposit
 release dei due progetti. **Non misurato:** una dipendenza esterna installata in `~/.pasbuild/repository`
 (nessuna è stata installata), le dipendenze remote dal registry, PasBuild che compila con Blaise, Windows e
 macOS. Nessun test eseguito: il cambiamento non tocca il codice.
+
+## 2026-12-07 — PasBuild, prima parte: dal `project.xml` alle root del modulo (non rilasciata)
+
+Punti 1-6 della fase A di ADR-0004, un commit ciascuno sul branch `feature/pasbuild-blaise`:
+`util/PascalSafeXml` (il parse irrobustito tolto a `LazarusProjectReader`, con il tetto di 16 MiB che §27.2
+chiedeva e che mancava), `PasBuildProjectReader`/`PasBuildModel`, `PasBuildReactorReader`, `PasBuildImport.plan`,
+`PascalProjectModule.applyRoots`, `PasBuildSettings`/`PasBuildProjectService`/`PasBuildImporter`, e l'azione
+`Pascal.ImportPasBuildProject` con dialogo e riepilogo.
+
+Trovato lungo la strada, e perché il codice è com'è:
+
+- `<testSourceDirectory>` vale sotto `<test>`; sotto `<build>` `pasbuild resolve` 1.11.1 lo ignora. Il lettore
+  era stato scritto leggendo entrambi i posti: la misura lo ha corretto prima del commit;
+- `project.xml` è un nome comune (Maven 1): un file la cui radice non è `<project>` o che non ha nessuno degli
+  elementi di PasBuild non viene reclamato, altrimenti l'import verrebbe offerto su file altrui;
+- `seen += file` con `file: Path` non compila come ci si aspetta: un `Path` è un `Iterable<Path>` dei propri
+  segmenti e Kotlin sceglie `plus(Iterable)`. `seen.add(file)`;
+- una condizione di `<path condition="…">` può nominare un define del progetto stesso: il bersaglio non lo
+  conosce, quindi il piano guarda prima i simboli predefiniti del target e poi i define raccolti;
+- l'import registra **ciò che ha aggiunto davvero**: un define che l'utente aveva già non diventa «dell'import»
+  e un reload non lo toglie. `configurationChanged()` parte solo se l'insieme dei define è cambiato.
+
+Verifiche: suite completa 1285 test verdi (13 opt-in saltati), senza `FPC_SOURCE_DIR`; mutation check sul tetto
+di dimensione, sul rifiuto dei file non PasBuild e sull'esclusione di `target/`. **Non eseguito:** l'import in
+un IDE vero (il dialogo è un `DialogWrapper`, la creazione del modulo non si prova in una fixture light):
+resta il passaggio manuale dell'owner su `~/.cache/activemind-pascal-toolchains/work/{single,multi}`;
+`fpcIntegrationTest`; la suite con la RTL. Restano i punti 7-11 (resolve, run configuration, build prima di
+Run/Debug, impostazioni, wizard) e la notifica su `project.xml`.

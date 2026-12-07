@@ -467,6 +467,14 @@
             <add-to-group group-id="ToolsMenu" anchor="last"/>
         </action>
 
+        <!-- Importing a PasBuild project is a user action too (ADR-0004, CLAUDE.md §27.4). -->
+        <action
+            id="Pascal.ImportPasBuildProject"
+            class="com.activemind.intellij.pascal.pasbuild.PasBuildImportAction"
+            icon="/icons/pascal.svg">
+            <add-to-group group-id="ToolsMenu" anchor="last"/>
+        </action>
+
         <!--
             Generate accessors (CLAUDE.md §14.4). Reachable from two places on purpose: the Structure
             View, where a multi-selection of fields is natural, and Alt+Insert, where an IntelliJ user

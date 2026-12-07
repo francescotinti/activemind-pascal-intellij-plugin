@@ -83,8 +83,9 @@ object PasBuildImport {
         modules.forEach { module ->
             (module.project.unitPaths + module.project.includePaths).distinct().forEach { path ->
                 val condition = path.condition ?: return@forEach
-                val holds = isDefined(condition) ?: defines.containsKey(condition.lowercase()).takeIf { it }
-                if (holds != true) {
+                // A condition may name a define of the project itself; the target knows nothing of those.
+                val holds = isDefined(condition) == true || defines.containsKey(condition.lowercase())
+                if (!holds) {
                     warnings += PascalBundle.message(
                         "pasbuild.import.warning.conditionalPath",
                         module.sourceDirectory.resolve(path.path).normalize(),

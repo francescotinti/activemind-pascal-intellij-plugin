@@ -7,6 +7,25 @@ All notable, user-visible changes to the Object Pascal plugin. Format based on
 Engineering detail — decisions, verified facts and things deliberately left out — lives in
 `docs/HISTORY.md`. This file records only what a user of the plugin would notice.
 
+## [Unreleased] — towards 1.45.0
+
+### Added
+- **Import a PasBuild project** (*Tools → Import PasBuild Project…*). The plugin reads a
+  [PasBuild](https://github.com/graemeg/pasbuild) `project.xml` — single projects and multi-module ones, nested
+  aggregators included — and marks each module's `src/main/pascal` as sources and `src/test/pascal` as tests,
+  excludes each `target/`, and brings the defines of the project and of the profiles you choose, the main source
+  and the unit paths into the Free Pascal settings. Everything is shown before it is applied. Running the action
+  again reloads: what the previous import added is replaced, what you configured by hand is left alone.
+  `project.xml` is never modified and nothing is imported just because a project was opened.
+
+### Known limits
+- PasBuild itself is not run yet: there is no PasBuild run configuration and Run still compiles with `fpc`
+  directly. External dependencies (`<dependencies>`) are named in the import summary but not located, so their
+  units are unresolved in the editor.
+- A reactor is one IDE module: two PasBuild modules declaring a unit of the same name are ambiguous.
+- A directory compiled only on another platform (`<path condition="WINDOWS">`) stays visible in the editor; the
+  import says which ones.
+
 ## [1.44.1] — 2026-11-07
 
 ### Fixed
