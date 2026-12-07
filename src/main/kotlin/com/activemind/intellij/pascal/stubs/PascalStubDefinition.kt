@@ -134,8 +134,11 @@ class PascalStubDefinition : LanguageStubDefinition {
      * guard (ADR-0005), so a Blaise project's files parse into a different tree; a Free Pascal file does not.
      *
      * Version 22 is a grammar change: `file of T`.
+     *
+     * Version 23 is a grammar change: under Blaise `operator` opens a routine only after `class`, and
+     * a statement that is a bare reference carries an error.
      */
-    override val stubVersion: Int get() = 22
+    override val stubVersion: Int get() = 23
 
     override val builder: StubBuilder get() = PascalStubBuilder()
 }

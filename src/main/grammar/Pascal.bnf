@@ -319,7 +319,9 @@ private routineResult ::= IDENTIFIER? ':' typeRef
 private routineName ::= operatorSymbol | qualifiedName typeParamList? ('.' IDENTIFIER methodTypeParams?)*
 private methodTypeParams ::= <<blaiseDialect>> typeParamList
 private operatorSymbol ::= '+' | '-' | '*' | '/' | '=' | '<>' | '<' | '>' | '<=' | '>=' | ':='
-private routineKind ::= PROCEDURE | FUNCTION | CONSTRUCTOR | DESTRUCTOR | OPERATOR
+// Blaise has `class operator Add(…)` in a record and nothing else: a global `operator + (…)` is a parse
+// error there (measured), so under Blaise the keyword is taken only right after `class`.
+private routineKind ::= PROCEDURE | FUNCTION | CONSTRUCTOR | DESTRUCTOR | <<operatorKeywordAllowed>> OPERATOR
 
 // A directive may carry arguments: `external 'gdi32' name 'AccessCheck'`, `external 'user32' index 7`.
 // Verified with fpc 3.2.3 — the probes that "failed" did so at link time and on a mismatched calling
@@ -558,7 +560,7 @@ private finallyPart ::= FINALLY statementList?
 raiseStatement ::= RAISE expr? { pin=1 }
 gotoStatement ::= GOTO (IDENTIFIER | INTEGER_LITERAL) { pin=1 }
 // Blaise wants the method named: a bare `inherited;` is "Expected method name" there.
-inheritedStatement ::= INHERITED (qualifiedName argumentList? | <<freePascalDialect>>) { pin=1 }
+inheritedStatement ::= INHERITED (qualifiedName (argumentList | <<callParensCheck>>) | <<freePascalDialect>>) { pin=1 }
 
 // `asm … end` — the contents are another language, so they are consumed token by token rather than
 // parsed. The plugin only needs to know where the block ends; pretending to understand assembly would be
@@ -570,7 +572,11 @@ private asmElement ::= !END <<consumeAnyToken>>
 labelledStatement ::= (IDENTIFIER | INTEGER_LITERAL) ':' statement?
 
 // `A += 1`, `A -= 1`, `A *= 2`, `R /= 2`: the C-style operators (`{$COPERATORS}`, on by default in objfpc).
-assignmentOrCall ::= expr (assignmentOperator expr)?
+// `<<callParensCheck>>` always succeeds and consumes nothing. Under Blaise it leaves an error where a
+// finished statement is a bare reference — `Run;`, `Obj.Free;`, `WriteLn;` — because Blaise wants
+// `Run();` ("Bare reference to 'Run' requires () for a call", a parse error there). `Exit`, `Break` and
+// `Continue` are statements in Blaise and stay bare.
+assignmentOrCall ::= expr (assignmentOperator expr | <<callParensCheck>>)
 private assignmentOperator ::= ':=' | <<freePascalDialect>> ('+=' | '-=' | '*=' | '/=')
 
 

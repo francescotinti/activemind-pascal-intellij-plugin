@@ -105,6 +105,67 @@ public class PascalParserUtil extends GeneratedParserUtilBase {
     }
 
     /**
+     * Zero-width and always true (ADR-0005, point 7): under Blaise, marks a finished statement that is a bare
+     * reference. Silent in Free Pascal, and silent while the statement is still being typed — only a
+     * statement that has reached its `;`, `end`, `else`, `until`… is judged.
+     */
+    public static boolean callParensCheck(PsiBuilder builder, int level) {
+        if (!blaiseDialect(builder, level)) {
+            return true;
+        }
+        IElementType next = builder.getTokenType();
+        if (next != PascalTypes.SEMI && next != PascalTypes.END && next != PascalTypes.ELSE
+                && next != PascalTypes.UNTIL && next != PascalTypes.EXCEPT && next != PascalTypes.FINALLY) {
+            return true;
+        }
+        for (int back = -1; back > -MAX_LOOKAHEAD; back--) {
+            IElementType previous = builder.rawLookup(back);
+            if (previous == null) {
+                return true;
+            }
+            if (previous == com.intellij.psi.TokenType.WHITE_SPACE
+                    || com.activemind.intellij.pascal.psi.PascalTokenSets.INSTANCE.getCOMMENTS().contains(previous)) {
+                continue;
+            }
+            if (previous == PascalTypes.RPAREN) {
+                return true;
+            }
+            if (previous == PascalTypes.IDENTIFIER) {
+                String word = builder.getOriginalText()
+                        .subSequence(builder.rawTokenTypeStart(back), builder.rawTokenTypeStart(back + 1)).toString();
+                if (word.equalsIgnoreCase("exit") || word.equalsIgnoreCase("break") || word.equalsIgnoreCase("continue")) {
+                    return true;
+                }
+            }
+            builder.error("Blaise requires () for a call");
+            return true;
+        }
+        return true;
+    }
+
+    /**
+     * Zero-width: may `operator` open a routine here? Always in Free Pascal; in Blaise only as
+     * `class operator` (ADR-0005, point 7).
+     */
+    public static boolean operatorKeywordAllowed(PsiBuilder builder, int level) {
+        if (!blaiseDialect(builder, level)) {
+            return true;
+        }
+        for (int back = -1; back > -MAX_LOOKAHEAD; back--) {
+            IElementType previous = builder.rawLookup(back);
+            if (previous == null) {
+                return false;
+            }
+            if (previous == com.intellij.psi.TokenType.WHITE_SPACE
+                    || com.activemind.intellij.pascal.psi.PascalTokenSets.INSTANCE.getCOMMENTS().contains(previous)) {
+                continue;
+            }
+            return previous == PascalTypes.CLASS;
+        }
+        return false;
+    }
+
+    /**
      * Blaise's `static` in front of a routine keyword (ADR-0005): `static function Make: T;`.
      *
      * `static` is an identifier to the lexer and a legal name in both languages, so three things must hold

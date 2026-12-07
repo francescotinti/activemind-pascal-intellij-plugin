@@ -54,6 +54,7 @@ class PascalBlaiseOmissionsTest : BasePlatformTestCase() {
         "object type" to declaring("type TOb = object X: Integer; end;"),
         "absolute" to declaring("var A: Integer; B: Integer absolute A;"),
         "file of" to declaring("var F: file of Integer;"),
+        "global operator" to declaring("type TV = record X: Integer; end;\noperator + (A, B: TV) R: TV;\nbegin\n  R.X := A.X + B.X;\nend;"),
         "variant record" to declaring("type TR = record case Integer of 0: (A: Integer); 1: (B: Int64); end;"),
         "compound assignment" to inRoutine("I += 1;"),
         "class var" to declaring("type TC = class class var N: Integer; end;"),
@@ -98,6 +99,64 @@ class PascalBlaiseOmissionsTest : BasePlatformTestCase() {
 
         assertEquals(emptyList<String>(), errorsOf(file))
         assertEquals(words, PsiTreeUtil.findChildrenOfType(file, PascalVarDecl::class.java).map { it.name })
+    }
+
+    // ---------------------------------------------------------------- a call needs its parentheses
+
+    private fun callProgram(statement: String) =
+        "program p;\ntype TC = class procedure M; virtual; end;\n  TD = class(TC) procedure M; override; procedure N; end;\n" +
+            "procedure TC.M;\nbegin\nend;\nprocedure TD.N;\nbegin\nend;\nprocedure TD.M;\nvar O: TD; I: Integer;\nbegin\n" +
+            "  $statement\nend;\nbegin\nend."
+
+    /** Each statement was put to `blaise --check`: "Bare reference to '…' requires () for a call". */
+    private val bareCalls = listOf("N;", "O.N;", "WriteLn;", "Halt;", "inherited M;", "if I = 1 then N else N();", "repeat N until I = 1;")
+
+    /** …and each of these passes it. */
+    private val properStatements = listOf(
+        "N();", "O.N();", "WriteLn();", "inherited M();", "Exit;", "I := 1;",
+        "while I < 3 do begin I := I + 1; if I = 2 then Break; if I = 1 then Continue; end;",
+    )
+
+    fun testInABlaiseProjectACallWithoutParenthesesIsAnError() {
+        compiler(PascalCompilerKind.BLAISE)
+
+        for (statement in bareCalls) {
+            val errors = errorsOf(myFixture.configureByText("p.pas", callProgram(statement)))
+            assertEquals(statement, listOf("Blaise requires () for a call"), errors.map { it.substringBefore(" at '") })
+        }
+        for (statement in properStatements) {
+            assertEquals(statement, emptyList<String>(), errorsOf(myFixture.configureByText("p.pas", callProgram(statement))))
+        }
+    }
+
+    fun testInAFreePascalProjectBothSpellingsAreCalls() {
+        compiler(PascalCompilerKind.FPC)
+
+        for (statement in bareCalls + properStatements) {
+            assertEquals(statement, emptyList<String>(), errorsOf(myFixture.configureByText("p.pas", callProgram(statement))))
+        }
+    }
+
+    /** A statement still being typed is not judged: no second error on top of the parser's own. */
+    fun testInABlaiseProjectAnUnfinishedStatementIsNotBlamedForItsParentheses() {
+        compiler(PascalCompilerKind.BLAISE)
+
+        val errors = errorsOf(myFixture.configureByText("p.pas", callProgram("O.")))
+
+        assertTrue(errors.toString(), errors.isNotEmpty() && errors.none { it.startsWith("Blaise requires") })
+    }
+
+    /** `class operator` is the form Blaise has (its fixture passes `blaise --check`): it must survive the guard. */
+    fun testInABlaiseProjectAClassOperatorIsStillRead() {
+        compiler(PascalCompilerKind.BLAISE)
+
+        val file = myFixture.configureByText(
+            "p.pas",
+            "program p;\ntype TV = record X: Int32; class operator Add(A, B: TV): TV; end;\n" +
+                "class operator TV.Add(A, B: TV): TV;\nbegin\n  Result.X := A.X + B.X;\nend;\nbegin\nend.",
+        )
+
+        assertEquals(emptyList<String>(), errorsOf(file))
     }
 
     /** And in Free Pascal the same words are reserved, as ever: the same text does not parse. */
