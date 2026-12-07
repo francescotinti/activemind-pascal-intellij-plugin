@@ -1,0 +1,177 @@
+package com.activemind.intellij.pascal.pasbuild
+
+import com.intellij.execution.process.CapturingProcessHandler
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import org.junit.Test
+import java.nio.file.Files
+import java.nio.file.Path
+
+/**
+ * The plugin's reading of a PasBuild project against PasBuild itself (ADR-0004).
+ *
+ * **Opt-in.** Without `PASBUILD_EXECUTABLE` every test is skipped; PasBuild in turn needs `fpc` on the PATH.
+ *
+ * ```
+ * PASBUILD_EXECUTABLE=~/.cache/activemind-pascal-toolchains/pasbuild-1.11.1/pasbuild ./gradlew fpcIntegrationTest --rerun
+ * ```
+ *
+ * The witnesses are things a wrong reading cannot produce: the executable the *plan* predicts exists
+ * after the *tool* built, and the file the tool blames is the one the plugin's chooser picks.
+ */
+class PasBuildIntegrationTest {
+
+    private val pasbuild: Path? =
+        System.getenv("PASBUILD_EXECUTABLE")?.trim()?.takeIf { it.isNotEmpty() }?.let(Path::of)
+
+    private val workspaces = mutableListOf<Path>()
+
+    private fun requirePasBuild(): Path {
+        assumeTrue("set PASBUILD_EXECUTABLE to run the PasBuild integration tests", pasbuild != null)
+        return pasbuild!!
+    }
+
+    @After
+    fun cleanUp() {
+        workspaces.forEach { it.toFile().deleteRecursively() }
+    }
+
+    private fun workspace(vararg files: Pair<String, String>): Path {
+        val root = Files.createTempDirectory("pasbuild-it").toRealPath().also(workspaces::add)
+        files.forEach { (relative, text) ->
+            val file = root.resolve(relative)
+            Files.createDirectories(file.parent)
+            Files.writeString(file, text.trimIndent() + "\n")
+        }
+        return root
+    }
+
+    private fun run(root: Path, vararg goals: String, profiles: List<String> = emptyList()): Pair<Int, String> {
+        val request = PasBuildRequest(requirePasBuild(), root.resolve("project.xml"), goals.toList(), profiles)
+        val output = CapturingProcessHandler(PasBuildCommandLineBuilder.commandLineFor(request)).runProcess(120_000)
+        return output.exitCode to (output.stdout + output.stderr)
+    }
+
+    private fun reactor(root: Path): PasBuildReactor =
+        PasBuildReactorReader.read(root.resolve("project.xml")) { path ->
+            path.takeIf(Files::isRegularFile)?.let(Files::readString)
+        } ?: error("the plugin could not read its own fixture")
+
+    private val helper = """
+        unit Helper;
+        {${'$'}mode objfpc}{${'$'}H+}
+        interface
+        function Twice(A: Integer): Integer;
+        implementation
+        function Twice(A: Integer): Integer;
+        begin
+          Result := A * 2;
+        end;
+        end.
+    """
+
+    private val application = arrayOf(
+        "project.xml" to """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <project>
+              <name>demo</name>
+              <version>1.0.0</version>
+              <build>
+                <mainSource>Main.pas</mainSource>
+                <executableName>demo</executableName>
+                <defines><define>APPDEF</define></defines>
+              </build>
+              <profiles>
+                <profile><id>debug</id><defines><define>DEBUG</define></defines>
+                  <compilerOptions><option>-g</option></compilerOptions></profile>
+              </profiles>
+            </project>""",
+        "src/main/pascal/Main.pas" to """
+            program Main;
+            {${'$'}mode objfpc}{${'$'}H+}
+            uses Helper;
+            begin
+              WriteLn(Twice(21));
+            end.""",
+    )
+
+    @Test
+    fun theExecutableThePlanPredictsIsTheOnePasBuildBuilds() {
+        val root = workspace(*application, "src/main/pascal/util/Helper.pas" to helper)
+        val plan = PasBuildImport.plan(reactor(root))
+        assertNotNull(plan.executable)
+
+        val (exitCode, output) = run(root, "compile")
+
+        assertEquals(output, 0, exitCode)
+        assertTrue("PasBuild built ${plan.executable}?\n$output", Files.isExecutable(plan.executable!!))
+        assertTrue("target/ is where the plan excludes", plan.excludedRoots.single().let(Files::isDirectory))
+    }
+
+    @Test
+    fun resolveAgreesWithThePlanOnRootsDefinesAndExecutable() {
+        val root = workspace(*application, "src/main/pascal/util/Helper.pas" to helper)
+        val plan = PasBuildImport.plan(reactor(root), activeProfiles = listOf("debug"))
+
+        val (exitCode, json) = run(root, "resolve", profiles = listOf("debug"))
+
+        assertEquals(json, 0, exitCode)
+        // `source` and `testSource` under "directories", `executable` under "output": the same keys exist elsewhere.
+        fun value(section: String, key: String): String? =
+            Regex(""""$section"\s*:\s*\{[^}]*?"$key"\s*:\s*"([^"]*)"""").find(json)?.groupValues?.get(1)
+        assertEquals(plan.sourceRoots.single(), root.resolve(value("directories", "source")!!))
+        assertEquals("the convention, whether the directory exists or not", "src/test/pascal", value("directories", "testSource"))
+        assertEquals(plan.executable, root.resolve(value("output", "executable")!!))
+        plan.defines.forEach { define -> assertTrue("$define in\n$json", json.contains("\"$define\"")) }
+        assertEquals(listOf("APPDEF", "DEBUG"), plan.defines)
+    }
+
+    @Test
+    fun aCompileErrorIsReadAndItsBareFileNameFindsTheFile() {
+        val root = workspace(*application, "src/main/pascal/util/Helper.pas" to helper.replace("A * 2", "A * Two"))
+
+        val (exitCode, output) = run(root, "compile")
+
+        assertTrue("the build must fail:\n$output", exitCode != 0)
+        val located = output.lines().mapNotNull(PasBuildDiagnostics::parse)
+        val error = located.firstOrNull { it.message.message.contains("Two") }
+        assertNotNull("no diagnostic read from:\n$output", error)
+        assertEquals("fpc prints the bare name", "Helper.pas", error!!.message.file)
+        assertEquals(8, error.message.line)
+
+        val file = root.resolve("src/main/pascal/util/Helper.pas")
+        val plan = PasBuildImport.plan(reactor(root))
+        assertEquals(file, PasBuildDiagnostics.choose(listOf(file), plan.sourceRoots))
+    }
+
+    @Test
+    fun aReactorIsReadInTheOrderPasBuildBuildsItsDeclaredModules() {
+        val root = workspace(
+            "project.xml" to """
+                <project><name>multi</name><version>1.0.0</version><build><packaging>pom</packaging></build>
+                  <modules><module>core</module><module>app</module></modules></project>""",
+            "core/project.xml" to "<project><name>core</name><build><packaging>library</packaging></build></project>",
+            "core/src/main/pascal/Helper.pas" to helper,
+            "app/project.xml" to """
+                <project><name>app</name>
+                  <build><mainSource>Main.pas</mainSource><executableName>app</executableName></build>
+                  <moduleDependencies><module>../core</module></moduleDependencies></project>""",
+            "app/src/main/pascal/Main.pas" to application[1].second,
+        )
+        val plan = PasBuildImport.plan(reactor(root))
+
+        val (exitCode, output) = run(root, "compile")
+
+        assertEquals(output, 0, exitCode)
+        assertEquals(root.resolve("app/target/app"), plan.executable)
+        assertTrue(output, Files.isExecutable(plan.executable!!))
+        assertTrue(
+            "the library's generated bootstrap program is under a directory the plan excludes",
+            Files.isRegularFile(root.resolve("core/target/bootstrap_program.pas")) &&
+                root.resolve("core/target") in plan.excludedRoots,
+        )
+    }
+}

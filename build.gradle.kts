@@ -158,6 +158,7 @@ tasks {
         // a compiler being installed (CLAUDE.md §22.4).
         System.getenv("FPC_EXECUTABLE")?.let { environment("FPC_EXECUTABLE", it) }
         System.getenv("GDB_EXECUTABLE")?.let { environment("GDB_EXECUTABLE", it) }
+        System.getenv("PASBUILD_EXECUTABLE")?.let { environment("PASBUILD_EXECUTABLE", it) }
     }
 }
 
@@ -204,10 +205,13 @@ tasks.register<Test>("fpcIntegrationTest") {
     filter {
         includeTestsMatching("*PascalFpcIntegrationTest*")
         includeTestsMatching("*PascalGdbIntegrationTest*")
+        includeTestsMatching("*PasBuildIntegrationTest*")
     }
 
     System.getenv("FPC_EXECUTABLE")?.let { environment("FPC_EXECUTABLE", it) }
     System.getenv("GDB_EXECUTABLE")?.let { environment("GDB_EXECUTABLE", it) }
+    // PasBuild (ADR-0004) drives the fpc found on the PATH; it opts in on its own variable.
+    System.getenv("PASBUILD_EXECUTABLE")?.let { environment("PASBUILD_EXECUTABLE", it) }
 
     // Always re-run: the result depends on which compiler is installed, which Gradle cannot see.
     outputs.upToDateWhen { false }

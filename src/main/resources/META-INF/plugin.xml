@@ -255,6 +255,12 @@
         <configurationType
             implementation="com.activemind.intellij.pascal.lazarus.LazbuildRunConfigurationType"/>
 
+        <!-- PasBuild goals (ADR-0004): a tool of its own, like lazbuild. -->
+        <configurationType
+            implementation="com.activemind.intellij.pascal.pasbuild.PasBuildRunConfigurationType"/>
+        <runConfigurationProducer
+            implementation="com.activemind.intellij.pascal.pasbuild.PasBuildRunConfigurationProducer"/>
+
         <psi.referenceContributor
             language="Object Pascal"
             implementation="com.activemind.intellij.pascal.directives.PascalIncludeReferenceContributor"/>

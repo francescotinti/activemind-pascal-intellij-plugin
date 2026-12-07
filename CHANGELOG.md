@@ -18,9 +18,15 @@ Engineering detail — decisions, verified facts and things deliberately left ou
   again reloads: what the previous import added is replaced, what you configured by hand is left alone.
   `project.xml` is never modified and nothing is imported just because a project was opened.
 
+- **PasBuild goals as a run configuration** (*Run → Edit Configurations → PasBuild*, or right-click a
+  `project.xml` → Run): `compile`, `test`, `package`, `clean` and the other goals, with profiles (`-p`), a module
+  (`-m`), verbose and offline switches. A compile error in the console is a link to the file — PasBuild and fpc
+  print only its name, so the plugin finds it among the project's sources, and offers no link when two files
+  share that name. The `pasbuild` executable is taken from the configuration, else from the `PATH`.
+
 ### Known limits
-- PasBuild itself is not run yet: there is no PasBuild run configuration and Run still compiles with `fpc`
-  directly. External dependencies (`<dependencies>`) are named in the import summary but not located, so their
+- Run and Debug of the program itself still compile with `fpc` directly, not through PasBuild. External
+  dependencies (`<dependencies>`) are named in the import summary but not located, so their
   units are unresolved in the editor.
 - A reactor is one IDE module: two PasBuild modules declaring a unit of the same name are ambiguous.
 - A directory compiled only on another platform (`<path condition="WINDOWS">`) stays visible in the editor; the
