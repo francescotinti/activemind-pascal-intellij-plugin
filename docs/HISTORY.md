@@ -4897,3 +4897,35 @@ un IDE vero (il dialogo è un `DialogWrapper`, la creazione del modulo non si pr
 resta il passaggio manuale dell'owner su `~/.cache/activemind-pascal-toolchains/work/{single,multi}`;
 `fpcIntegrationTest`; la suite con la RTL. Restano i punti 7-11 (resolve, run configuration, build prima di
 Run/Debug, impostazioni, wizard) e la notifica su `project.xml`.
+
+## 2026-12-07 — PasBuild, seconda parte: goal, Run e Debug (non rilasciata)
+
+Punti 8, 9 e 10 della fase A: `PasBuildRunConfigurationType` con editor e producer, `PasBuildConsoleFilter`
+sopra `PasBuildDiagnostics`, `PasBuildProgramPlanner`/`PasBuildProgramBuilder` dietro l'interruttore «Build with
+PasBuild» della configurazione Free Pascal, il campo dell'eseguibile in Settings.
+
+- **Il filtro della console non poteva essere quello di fpc.** La misura lo aveva detto e il test d'integrazione
+  lo fissa: PasBuild antepone `[ERROR] ` e fpc stampa il solo nome del file. Il file si cerca per nome
+  nell'indice dei nomi (una lookup, nessuna scansione); un candidato sotto le root importate batte uno altrove,
+  due candidati ugualmente buoni non danno link.
+- **Il build per Run/Debug non ha preso la forma di un'interfaccia `PascalProgramBuilder`** come scriveva il
+  piano: `PascalProgramBuild.build` smista a `PasBuildProgramBuilder` quando la configurazione lo chiede, e la
+  decisione sta in `PasBuildProgramPlanner`, senza piattaforma. Un'interfaccia con due implementazioni e un solo
+  punto di chiamata non aggiungeva nulla; la cucitura del *compilatore* (fase B) resta da fare.
+- **Il reattore si costruisce dalla radice**, senza `-m`: che `-m app` costruisca anche le dipendenze di modulo
+  non è stato misurato, e dalla radice l'ordine è quello di PasBuild.
+- **`-gh` non è informazione di debug**: un profilo `debug` che passa solo l'heap trace viene rifiutato come
+  uno che non esiste, con le righe da aggiungere.
+- `UsefulTestCase.assertThrows` restituisce `void`: in un `BasePlatformTestCase` per leggere l'eccezione serve
+  `org.junit.Assert.assertThrows` con un `ThrowingRunnable` esplicito.
+- **Ambiente:** `/tmp` di questa macchina è un tmpfs a quota esaurita (cartelle di un altro progetto). I test
+  che linkano falliscono lì con «final link failed: Spazio esaurito», *anche quelli di gdb che non c'entrano*:
+  `JAVA_TOOL_OPTIONS=-Djava.io.tmpdir=…` sposta le directory temporanee dei test. Non è un difetto del codice.
+
+Verifiche: suite completa 1317 verde (18 opt-in saltati) prima del campo in Settings; `fpcIntegrationTest
+--rerun` 17/17 e poi `PasBuildIntegrationTest` 5/5 con pasbuild 1.11.1, fpc 3.2.3, gdb 18.1 — il build chiesto
+dal planner si ferma in gdb a `Helper.pas:8` e legge il parametro; `verifyPlugin` `Compatible` su 262.8665.337,
+262.11879.100 e 263.7307.200 fino al commit della run configuration. **Non eseguito:** verifier e suite completa
+sugli ultimi due commit; nulla in un IDE vero (import, dialoghi, Run, Debug: passaggio dell'owner); la suite
+con la RTL. **Non fatto della fase A:** `pasbuild resolve` e le dipendenze come libreria, la notifica su
+`project.xml`, il layout PasBuild nel wizard, la sonda di versione.

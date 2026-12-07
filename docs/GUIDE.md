@@ -142,6 +142,15 @@ change before it changes, never removing what you configured by hand, and never 
 files. A *Lazarus (lazbuild)* run configuration builds the project with `lazbuild`, with clickable
 diagnostics.
 
+**PasBuild** *(unreleased, towards 1.45.0)*. *Tools → Import PasBuild Project…* reads a
+[PasBuild](https://github.com/graemeg/pasbuild) `project.xml`, multi-module projects included, and marks each
+module's `src/main/pascal` as sources and `src/test/pascal` as tests, excludes each `target/`, and brings the
+defines of the profiles you choose, the main source and the unit paths into the Free Pascal settings; run it
+again to reload. A *PasBuild* run configuration runs goals (`compile`, `test`, `package`…) with clickable
+compiler errors, and *Build with PasBuild* on a Free Pascal configuration makes Run and Debug build through
+`pasbuild compile` — Debug needs a profile in `project.xml` that passes `-g` (by default the one named
+`debug`). External dependencies are not located yet, and a reactor is one IDE module.
+
 **Debugging.** On Linux, with GDB: the *Debug* button on a *Free Pascal* configuration builds with debug
 information and stops on your breakpoints — on a condition written in Pascal, as a log or temporary
 breakpoint, or where an exception is raised (the *Pascal Exceptions* entry, on by default), with its class

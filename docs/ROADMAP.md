@@ -333,7 +333,12 @@ a line is not.
 Asked for by the owner. Three releases, in this order; the measurements they rest on are in ADR-0004 and in
 `docs/HISTORY.md` (2026-12-07).
 
-1. **PasBuild with FPC.** A hardened reader of `project.xml` (modules, source and test directories,
+1. **PasBuild with FPC** — *in progress on `feature/pasbuild-blaise`, unreleased*: the reader, the reactor,
+   the import with its action, PasBuild goals as a run configuration with clickable errors, Run and Debug
+   through `pasbuild compile`, the executable in Settings are done and tested against PasBuild 1.11.1
+   (`PasBuildIntegrationTest`). **Still to do before 1.45.0:** `pasbuild resolve` and the dependency
+   sources as a library; the notification on `project.xml`; the PasBuild layout in the wizard; a version
+   probe; the manual pass in the IDE. The plan was: a hardened reader of `project.xml` (modules, source and test directories,
    profiles, declared compilers); an explicit Import/Reload that marks source and test roots and excludes
    `target/`, refined by `pasbuild resolve` when the tool is there; PasBuild goals as a run configuration;
    "build with PasBuild" for Run and Debug behind a `PascalProgramBuilder` seam; the executable in Settings;

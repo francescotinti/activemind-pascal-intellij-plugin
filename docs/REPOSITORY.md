@@ -32,7 +32,8 @@ activemind-pascal-intellij-plugin/
 │   │   │   ├── refactoring/ inspections/ formatter/        # layer E — funzioni IDE
 │   │   │   ├── generate/ hierarchy/                        # layer E — scrive codice, legge gerarchie
 │   │   │   ├── diagram/                                    # layer E — solo con il plugin Diagrams; PascalDiagramPresentation è la cache del paint (1.44.1)
-│   │   │   ├── lazarus/ util/
+│   │   │   ├── lazarus/ util/                              # util/PascalSafeXml: il parse irrobustito dei file di progetto
+│   │   │   ├── pasbuild/                                   # layer C+D — project.xml, reattore, import, goal, build per Run/Debug (ADR-0004)
 │   │   │   └── PascalBundle.kt
 │   │   └── resources/
 │   │       ├── META-INF/
