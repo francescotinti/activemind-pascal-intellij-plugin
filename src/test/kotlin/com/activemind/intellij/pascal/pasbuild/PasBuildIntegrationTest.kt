@@ -147,6 +147,36 @@ class PasBuildIntegrationTest {
         assertEquals(file, PasBuildDiagnostics.choose(listOf(file), plan.sourceRoots))
     }
 
+    /**
+     * The whole point of the debug profile: what the planner asks PasBuild for is a program gdb can stop
+     * in and read a parameter of. A build without `-g` cannot produce the witness.
+     */
+    @Test
+    fun aDebugBuildPlannedByThePluginIsDebuggableWithGdb() {
+        val gdb = System.getenv("GDB_EXECUTABLE")?.trim()?.takeIf { it.isNotEmpty() }
+        assumeTrue("set GDB_EXECUTABLE too", gdb != null)
+        val debuggable = application[0].second.replace("<option>-g</option>", "<option>-g</option><option>-gw3</option><option>-O-</option>")
+        val root = workspace("project.xml" to debuggable, application[1], "src/main/pascal/util/Helper.pas" to helper)
+
+        val decision = PasBuildProgramPlanner.decide(
+            reactor(root), root.resolve("src/main/pascal/Main.pas"), emptyList(), debugInfo = true, debugProfile = "debug", windows = false,
+        )
+        assertTrue("$decision", decision is PasBuildProgramDecision.Build)
+        val build = decision as PasBuildProgramDecision.Build
+        val (exitCode, output) = run(root, "compile", profiles = build.profiles)
+        assertEquals(output, 0, exitCode)
+
+        val session = CapturingProcessHandler(
+            com.intellij.execution.configurations.GeneralCommandLine(
+                gdb!!, "-nx", "-batch", "-ex", "set language pascal", "-ex", "break Helper.pas:8", "-ex", "run", "-ex", "print A",
+                build.executable.toString(),
+            ).withWorkingDirectory(root),
+        ).runProcess(60_000)
+
+        val text = session.stdout + session.stderr
+        assertTrue("gdb stopped in Twice and read its parameter?\n$text", Regex("""\$1 = 21\b""").containsMatchIn(text))
+    }
+
     @Test
     fun aReactorIsReadInTheOrderPasBuildBuildsItsDeclaredModules() {
         val root = workspace(

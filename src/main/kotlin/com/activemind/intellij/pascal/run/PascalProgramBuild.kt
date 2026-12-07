@@ -1,6 +1,7 @@
 package com.activemind.intellij.pascal.run
 
 import com.activemind.intellij.pascal.PascalBundle
+import com.activemind.intellij.pascal.pasbuild.PasBuildProgramBuilder
 import com.activemind.intellij.pascal.toolchain.PascalBuildRequest
 import com.activemind.intellij.pascal.toolchain.PascalCommandLineBuilder
 import com.activemind.intellij.pascal.toolchain.PascalCompilerOutputParser
@@ -11,6 +12,7 @@ import com.intellij.execution.process.CapturingProcessHandler
 import com.intellij.execution.process.ProcessOutput
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.fileEditor.FileDocumentManager
+import com.intellij.openapi.project.Project
 import com.intellij.platform.ide.progress.runWithModalProgressBlocking
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.job
@@ -49,6 +51,9 @@ object PascalProgramBuild {
      */
     @Throws(ExecutionException::class)
     fun build(configuration: PascalRunConfiguration, debugInfo: Boolean): PascalBuiltProgram {
+        // Who builds is the configuration's choice (ADR-0004); what follows is fpc invoked directly.
+        if (configuration.buildWithPasBuild) return PasBuildProgramBuilder.build(configuration, debugInfo)
+
         val request = requestFor(configuration, debugInfo)
 
         // Save first: fpc reads from disk and would otherwise compile a stale file (§4.4).
@@ -121,12 +126,7 @@ object PascalProgramBuild {
         request.outputUnitDirectory?.let { Files.createDirectories(it) }
 
         val commandLine = PascalCommandLineBuilder.commandLineFor(request)
-        val output = runWithModalProgressBlocking(
-            configuration.project,
-            PascalBundle.message("run.build.progress"),
-        ) {
-            runCompiler(commandLine)
-        }
+        val output = runUnderProgress(configuration.project, PascalBundle.message("run.build.progress"), commandLine)
         if (output.exitCode == 0) return
 
         val diagnostics = PascalCompilerOutputParser
@@ -137,6 +137,13 @@ object PascalProgramBuild {
             .ifBlank { output.stdout.ifBlank { output.stderr } }
         throw ExecutionException(PascalBundle.message("run.build.failed") + "\n" + detail)
     }
+
+    /** A build tool's process under a modal, cancellable progress: every builder waits the same way. */
+    fun runUnderProgress(project: Project, title: String, commandLine: GeneralCommandLine): ProcessOutput =
+        runWithModalProgressBlocking(project, title) { runCompiler(commandLine) }
+
+    /** Save first: a build tool reads from disk and would otherwise compile a stale file (§4.4). */
+    fun saveDocuments() = saveAllDocuments()
 
     /**
      * Waits for the compiler off the EDT, killing it if the user cancels.

@@ -1,6 +1,7 @@
 package com.activemind.intellij.pascal.run
 
 import com.activemind.intellij.pascal.PascalBundle
+import com.activemind.intellij.pascal.pasbuild.PasBuildProgramBuilder
 import com.activemind.intellij.pascal.lang.PascalIcons
 import com.activemind.intellij.pascal.toolchain.PascalMode
 import com.activemind.intellij.pascal.toolchain.PascalToolchainSettings
@@ -27,6 +28,12 @@ class PascalRunConfigurationOptions : RunConfigurationOptions() {
     var programArguments: String? by string("")
     var workingDirectory: String? by string("")
     var buildBeforeRun: Boolean by property(true)
+
+    /** Build through `pasbuild compile` on the imported `project.xml` instead of calling fpc (ADR-0004). */
+    var buildWithPasBuild: Boolean by property(false)
+
+    /** The PasBuild profile a Debug build adds; it is the project's profile that carries `-g`. */
+    var pasBuildDebugProfile: String? by string(PascalRunConfiguration.DEFAULT_DEBUG_PROFILE)
 }
 
 class PascalRunConfigurationType : ConfigurationType {
@@ -82,6 +89,14 @@ class PascalRunConfiguration(
         get() = options.buildBeforeRun
         set(value) { options.buildBeforeRun = value }
 
+    var buildWithPasBuild: Boolean
+        get() = options.buildWithPasBuild
+        set(value) { options.buildWithPasBuild = value }
+
+    var pasBuildDebugProfile: String
+        get() = options.pasBuildDebugProfile.orEmpty()
+        set(value) { options.pasBuildDebugProfile = value }
+
     override fun getConfigurationEditor(): SettingsEditor<out RunConfiguration> =
         PascalRunSettingsEditor()
 
@@ -108,6 +123,11 @@ class PascalRunConfiguration(
         if (!Files.isRegularFile(mainPath)) {
             throw RuntimeConfigurationError(PascalBundle.message("run.error.mainSourceMissing", main))
         }
+        if (buildWithPasBuild) {
+            // PasBuild finds the compiler itself; what must be there is PasBuild and an imported project.
+            PasBuildProgramBuilder.problemOf(this)?.let { throw RuntimeConfigurationError(it) }
+            return
+        }
         if (PascalToolchainSettings.getInstance(project).fpcExecutablePath.isEmpty()) {
             throw RuntimeConfigurationError(PascalBundle.message("run.error.noCompiler"))
         }
@@ -115,4 +135,8 @@ class PascalRunConfiguration(
 
     /** The mode is a project-wide decision, not a per-configuration one, until a case for it appears. */
     val mode: PascalMode get() = PascalToolchainSettings.getInstance(project).mode
+
+    companion object {
+        const val DEFAULT_DEBUG_PROFILE = "debug"
+    }
 }

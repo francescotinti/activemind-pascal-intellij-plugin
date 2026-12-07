@@ -21,12 +21,16 @@ class PascalRunSettingsEditor : SettingsEditor<PascalRunConfiguration>() {
     private var programArguments: String = ""
     private var workingDirectory: String = ""
     private var buildBeforeRun: Boolean = true
+    private var buildWithPasBuild: Boolean = false
+    private var pasBuildDebugProfile: String = ""
 
     override fun resetEditorFrom(configuration: PascalRunConfiguration) {
         mainSource = configuration.mainSourcePath
         programArguments = configuration.programArguments
         workingDirectory = configuration.workingDirectory
         buildBeforeRun = configuration.buildBeforeRun
+        buildWithPasBuild = configuration.buildWithPasBuild
+        pasBuildDebugProfile = configuration.pasBuildDebugProfile
         panel.reset()
     }
 
@@ -36,6 +40,8 @@ class PascalRunSettingsEditor : SettingsEditor<PascalRunConfiguration>() {
         configuration.programArguments = programArguments
         configuration.workingDirectory = workingDirectory
         configuration.buildBeforeRun = buildBeforeRun
+        configuration.buildWithPasBuild = buildWithPasBuild
+        configuration.pasBuildDebugProfile = pasBuildDebugProfile.trim()
     }
 
     /**
@@ -57,6 +63,9 @@ class PascalRunSettingsEditor : SettingsEditor<PascalRunConfiguration>() {
             row("Program arguments:") { textField().bindText(::programArguments).align(AlignX.FILL) }
             row("Working directory:") { textField().bindText(::workingDirectory).align(AlignX.FILL) }
             row { checkBox("Build before run").bindSelected(::buildBeforeRun) }
+            row { checkBox("Build with PasBuild (the imported project.xml) instead of calling fpc").bindSelected(::buildWithPasBuild) }
+            row("PasBuild profile for Debug:") { textField().bindText(::pasBuildDebugProfile) }
+                .comment("Added to the imported profiles when debugging; it must pass -g to the compiler.")
         }
     }
 

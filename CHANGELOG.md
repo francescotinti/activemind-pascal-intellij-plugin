@@ -24,8 +24,15 @@ Engineering detail — decisions, verified facts and things deliberately left ou
   print only its name, so the plugin finds it among the project's sources, and offers no link when two files
   share that name. The `pasbuild` executable is taken from the configuration, else from the `PATH`.
 
+- **Run and Debug through PasBuild.** A Free Pascal run configuration has a new switch, *Build with PasBuild*:
+  Run then calls `pasbuild compile` on the imported `project.xml`, with the imported profiles, and starts the
+  executable PasBuild produced; a multi-module project is built from its root, libraries first. Debug adds a
+  profile of the project (`debug` unless you name another) — PasBuild has no way to pass a compiler flag from
+  outside, so the debug information must come from `project.xml`. When that profile is missing, or passes no
+  `-g`, Debug does not start and tells you the lines to add. A failed build shows the compiler's error.
+
 ### Known limits
-- Run and Debug of the program itself still compile with `fpc` directly, not through PasBuild. External
+- *Build with PasBuild* is off by default: an existing configuration keeps calling `fpc`. External
   dependencies (`<dependencies>`) are named in the import summary but not located, so their
   units are unresolved in the editor.
 - A reactor is one IDE module: two PasBuild modules declaring a unit of the same name are ambiguous.
