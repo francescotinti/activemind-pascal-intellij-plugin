@@ -5,9 +5,12 @@ import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.module.ModuleManager
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.roots.ContentEntry
+import com.intellij.openapi.roots.ModifiableRootModel
 import com.intellij.openapi.roots.ModuleRootModificationUtil
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VfsUtil
+import com.intellij.openapi.vfs.VfsUtilCore
 import java.nio.file.Path
 
 private val LOG = logger<PascalProjectModule>()
@@ -89,4 +92,65 @@ object PascalProjectModule {
             if (sources != null) entry.addSourceFolder(sources, false)
         }
     }
+
+    /**
+     * Replaces the roots a build-tool import contributed last time with the ones it contributes now
+     * (ADR-0004), creating the module first when the project has none.
+     *
+     * Only what [previous] names is ever removed: a source folder or an exclusion the user made by hand
+     * is not this method's to touch, which is why the caller records what it contributed. Like
+     * [ensureExists], it needs a project that is already open (0-bis 3) and takes its own write action.
+     *
+     * @param contentRoot the directory of the root project file; it becomes a content root when no
+     *   existing one already contains it.
+     */
+    fun applyRoots(project: Project, contentRoot: Path, previous: PascalContributedRoots, next: PascalContributedRoots): Module? {
+        val module = ensureExists(project, contentRoot, null) ?: return null
+        return try {
+            ModuleRootModificationUtil.updateModel(module) { model -> updateRoots(model, contentRoot, previous, next) }
+            module
+        } catch (e: Exception) {
+            LOG.warn("could not update the roots of the Pascal module for $contentRoot", e)
+            module
+        }
+    }
+
+    /** The decision of [applyRoots], on a model somebody else commits: this is what the tests drive. */
+    fun updateRoots(model: ModifiableRootModel, contentRoot: Path, previous: PascalContributedRoots, next: PascalContributedRoots) {
+        val previousSources = (previous.sources + previous.tests).map(::urlOf).toSet()
+        val previousExcluded = previous.excluded.map(::urlOf).toSet()
+        for (entry in model.contentEntries) {
+            entry.sourceFolders.filter { it.url in previousSources }.forEach(entry::removeSourceFolder)
+            previousExcluded.forEach { entry.removeExcludeFolder(it) }
+        }
+
+        fun entryFor(path: Path): ContentEntry? {
+            val url = urlOf(path)
+            return model.contentEntries.firstOrNull { url == it.url || url.startsWith(it.url.trimEnd('/') + "/") }
+        }
+
+        if (entryFor(contentRoot) == null) model.addContentEntry(urlOf(contentRoot))
+
+        fun addSource(path: Path, isTest: Boolean) {
+            // A module directory named with `../` may lie outside the root: it gets a content entry of its own.
+            val entry = entryFor(path) ?: model.addContentEntry(urlOf(path))
+            val url = urlOf(path)
+            // A folder the user already marked keeps the marking the user gave it.
+            if (entry.sourceFolders.none { it.url == url }) entry.addSourceFolder(url, isTest)
+        }
+        next.sources.forEach { addSource(it, isTest = false) }
+        next.tests.forEach { addSource(it, isTest = true) }
+        // An exclusion outside every content root excludes nothing; one inside may not exist yet, which is
+        // the point — `target/` is excluded before the first build puts anything in it.
+        next.excluded.forEach { path -> entryFor(path)?.addExcludeFolder(urlOf(path)) }
+    }
+
+    private fun urlOf(path: Path): String = VfsUtilCore.pathToUrl(path.toAbsolutePath().normalize().toString())
 }
+
+/** The source, test and excluded directories an import added to the module, so that it can take them back. */
+data class PascalContributedRoots(
+    val sources: List<Path> = emptyList(),
+    val tests: List<Path> = emptyList(),
+    val excluded: List<Path> = emptyList(),
+)
