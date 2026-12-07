@@ -52,9 +52,10 @@ knows, and every later dialect would widen it further. The owner stopped it on s
    `PascalBlaiseOmissionsTest` runs one table both ways. Blaise's own sources are the control: every file
    clean after the change — 165 of 165, 202 377 lines, **with the corpus size limit lifted**
    (`PASCAL_CORPUS_MAX_LINES=100000`): the default run skips the three largest files of the compiler, 80 000
-   lines between them, and "162 of 162" alone would not have shown that nothing Blaise uses was taken away. **Still read in a Blaise project,
-   declared:** a global `operator` declaration, a call without `()`, a `var` section declaring several
-   names inline, and everything Blaise refuses for its meaning rather than its shape.
+   lines between them, and "162 of 162" alone would not have shown that nothing Blaise uses was taken away. A global `operator` and a call
+   without its parentheses followed (`<<operatorKeywordAllowed>>`, `<<callParensCheck>>`), and the names
+   and primitive types the compiler provides are asked of the driver (`builtins`, `primitives`). **Still
+   read in a Blaise project, declared:** everything Blaise refuses for its meaning rather than its shape.
 
 ## Consequences
 

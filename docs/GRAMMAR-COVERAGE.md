@@ -81,7 +81,7 @@ Foundational lexer/parser decisions for all tranches are fixed in `docs/GRAMMAR-
 | `static` routines, member attributes, `reference to`, generic methods | ✅ | ✅ | ✅ | ✅ | — | ✅ | done |
 | lambdas `A -> expr`, anonymous routines | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | parameters and locals resolve; an untyped lambda parameter has no type |
 | `var N: T := v;` among statements | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | a `varDecl`, visible in its statement list only |
-| what Blaise lacks (`with`, `goto`, helpers, variant records, `+=`, …) | ✅ | ✅ | — | — | — | ✅ | refused under Blaise, `PascalBlaiseOmissionsTest`; a global `operator` and a call without `()` are still read |
+| what Blaise lacks (`with`, `goto`, helpers, variant records, `+=`, …) | ✅ | ✅ | — | — | — | ✅ | refused under Blaise, `PascalBlaiseOmissionsTest`; so are a global `operator` and a call without `()` |
 | compiler-provided names (`Int32`, `IntToStr`, …) | — | — | — | ✅ | ✅ | ✅ | `BlaiseBuiltins`, measured against 0.16.2 |
 | exports clause | ✅ | ✅ | ✅ | ⬜ | — | ✅ | done (`exports Foo, Foo name 'Bar';`); `package` files still planned |
 | dotted unit names | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | done — indexed under the full name |

@@ -141,8 +141,9 @@ where the result is **not** what the plan or the Decision above said.
 | Builtin names "ideally from the compiler" | a measured static list, with an opt-in differential against the real compiler | Blaise has no command that prints its symbol table; the differential (both directions) is what keeps the list honest |
 | — | quick-documentation cards for intrinsics are not shown under Blaise | the texts describe Free Pascal's routines |
 
-Not done in phase C, declared: a global `operator` and a call without `()` are still read under Blaise;
-expression typing knows Free Pascal's primitive type names only; a lambda's untyped parameter has no type.
+Not done in phase C, declared: a lambda's untyped parameter has no type; no documentation cards for Blaise's
+intrinsics. (A global `operator`, a call without `()` and the primitive types in expression typing were on
+this list at the first gate and were done afterwards: see HISTORY, «Seguito, stesso giorno».)
 
 ## Alternatives considered
 

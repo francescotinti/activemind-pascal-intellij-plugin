@@ -5128,3 +5128,20 @@ lambda non ha tipo; niente schede di documentazione per gli intrinseci di Blaise
 
 **Non eseguito:** il passaggio manuale nell'IDE (dell'owner, alla fine, per le tre fasi). Nessun bump di
 versione, tag o push.
+
+### Seguito, stesso giorno — i limiti dichiarati al primo gate
+
+Tre dei limiti scritti sopra sono stati chiusi dopo il gate:
+
+- **Tipi primitivi per compilatore** (`PascalCompilerDriver.primitives`). Sotto Blaise un letterale intero
+  era `Integer` e Introduce Variable scriveva `var N: Integer;` in un file il cui compilatore dice «Unknown
+  type». I tipi dei letterali sono letti dai messaggi «Type mismatch … got '<tipo>'» di Blaise: intero
+  `Int64`, reale `Float64`, `'a'` e `#65` `string` (non esiste un tipo carattere).
+- **Chiamata senza `()`**: `Run;`, `Obj.Free;`, `WriteLn;`, `inherited M;` sono errori di parsing in Blaise.
+  `<<callParensCheck>>` è a larghezza zero e riesce sempre: lascia l'errore solo su un'istruzione arrivata
+  alla sua fine; `Exit`, `Break`, `Continue` restano nudi.
+- **`operator` globale**: sotto Blaise la parola apre una routine solo dopo `class`.
+
+Controllo: tutti i 165 file di Blaise (limite alzato) ancora puliti — i sorgenti del compilatore non chiamano
+mai senza parentesi; fpcsrc identico (5129, 17 325). Suite 1490 verde. Restano dichiarati: il tipo del
+parametro non tipizzato di una lambda e le schede di documentazione degli intrinseci di Blaise.

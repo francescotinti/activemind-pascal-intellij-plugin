@@ -362,9 +362,8 @@ Asked for by the owner. Three releases, in this order; the measurements they res
    18 878 at 1.44.1, every point of it from three Free Pascal fixes the measurement found (`asm` routine
    bodies, `E = class(TObject);`, `file of T`), none from the dialect: the numbers were identical across
    every dialect commit. Measure with `PASCAL_CORPUS_COMPILER=blaise PASCAL_CORPUS_DIR=<blaise>/… ./gradlew
-   corpusTest`. **Open:** a global `operator` and a call without `()` are still read under Blaise; expression
-   typing does not know Blaise's primitive types; a lambda's untyped parameter has no type; no documentation
-   cards for Blaise intrinsics. **Owner's pass before 1.47.0:** open a Blaise project in the IDE (highlighting
+   corpusTest`. **Open:** a lambda's untyped parameter has no type; no documentation cards for
+   Blaise intrinsics; what Blaise refuses for its meaning rather than its shape is the compiler's to say. **Owner's pass before 1.47.0:** open a Blaise project in the IDE (highlighting
    of a `'''` string, a lambda, `with` refused, `Int32` resolved, switch the compiler back and forth).
 
 Left out on purpose, to be picked up when asked for: debugging Blaise programs through `pdr-dap`; a tool

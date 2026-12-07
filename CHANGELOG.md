@@ -20,11 +20,13 @@ Engineering detail — decisions, verified facts and things deliberately left ou
   - *What Blaise does not have* is a syntax error, as it is for the compiler: `with`, `goto` and `label`,
     `resourcestring`, `exports`, `library`, `constref`, `generic`/`specialize`, `object` types, helpers,
     variant records, `absolute`, `file of`, `string[N]`, `class var`, `+=` and its kin, a bare `inherited;`,
-    interface GUIDs, program parameters, `uses … in`, `&name`. The words Blaise does not reserve (`exports`,
+    interface GUIDs, program parameters, `uses … in`, `&name`, a global `operator`, and a call written
+    without its parentheses (`Run;` — Blaise wants `Run();`). The words Blaise does not reserve (`exports`,
     `label`, `with`…) are ordinary names there.
   - *The names the compiler provides* are Blaise's: `Int32`, `UInt8`, `Float64`, `IntToStr`, `Format`,
     `LineEnding`… need no `uses`, and `Integer`, `Double`, `Char` are reported as unknown. Completion offers
-    the same list.
+    the same list. Expressions are typed with Blaise's types: an integer literal is an `Int64`, so
+    *Introduce Variable* writes a declaration Blaise compiles.
 
 ### Fixed
 - **A routine whose body is an `asm … end` block** is read as a routine with a body: the routines after it are
@@ -36,10 +38,8 @@ Engineering detail — decisions, verified facts and things deliberately left ou
   `TList`; it was named `TList` and belonged to nothing.
 
 ### Known limits
-- In a Blaise project a global `operator` declaration and a call written without `()` are still accepted,
-  though Blaise refuses them.
-- The type of a lambda's untyped parameter is not inferred, and expressions of Blaise's own types (`Int32`…)
-  have no known type yet: features that need a type say nothing rather than guess.
+- The type of a lambda's untyped parameter is not inferred: features that need it say nothing rather than
+  guess.
 - Quick documentation has no card for a Blaise intrinsic (the existing cards describe Free Pascal's).
 
 ## [Unreleased] — towards 1.46.0
