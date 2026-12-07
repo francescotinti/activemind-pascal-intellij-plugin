@@ -24,11 +24,13 @@ object PascalTypeNameReferences {
      */
     fun ownerSegmentOf(element: PsiElement): PsiReference? {
         // On a routine declaration the name sits one level down, inside the heading.
-        val qualified = element.node.findChildByType(PascalTypes.QUALIFIED_NAME)
-            ?: element.node.findChildByType(PascalTypes.ROUTINE_HEADING)
-                ?.findChildByType(PascalTypes.QUALIFIED_NAME)
+        // Through the heading's own reading of its name: `TList<T>.Get` is two segments although its
+        // `qualifiedName` holds one (`PascalRoutineNames`).
+        val identifiers = element.node.findChildByType(PascalTypes.ROUTINE_HEADING)
+            ?.let(com.activemind.intellij.pascal.psi.impl.PascalRoutineNames::segmentsOf)
+            ?: element.node.findChildByType(PascalTypes.QUALIFIED_NAME)
+                ?.getChildren(null)?.filter { it.elementType == PascalTypes.IDENTIFIER }
             ?: return null
-        val identifiers = qualified.getChildren(null).filter { it.elementType == PascalTypes.IDENTIFIER }
         if (identifiers.size < 2) return null
 
         val owner = identifiers.first()

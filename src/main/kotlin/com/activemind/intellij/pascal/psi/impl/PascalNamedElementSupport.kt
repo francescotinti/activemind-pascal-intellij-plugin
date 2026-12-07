@@ -43,12 +43,35 @@ internal object PascalNamedElementSupport {
         // First-for-lists also makes the AST agree with the stub, which stores names in document order.
         // While they disagreed, a field's name depended on whether its file happened to be parsed — the
         // hardest class of bug to reproduce.
-        val qualified = node.findChildByType(PascalTypes.QUALIFIED_NAME)
-            ?: node.findChildByType(PascalTypes.ROUTINE_HEADING)
-                ?.findChildByType(PascalTypes.QUALIFIED_NAME)
-        return qualified?.getChildren(null)
+        node.findChildByType(PascalTypes.ROUTINE_HEADING)?.let { heading ->
+            return routineNameSegments(heading).lastOrNull()?.psi
+        }
+        return node.findChildByType(PascalTypes.QUALIFIED_NAME)?.getChildren(null)
             ?.lastOrNull { it.elementType == PascalTypes.IDENTIFIER }
             ?.psi
+    }
+
+    /**
+     * Every segment of the name a routine heading declares, owner first: `TPerson`, `Describe`.
+     *
+     * Not simply the identifiers of the heading's `qualifiedName`: in `function TList<T>.Get: T;` the type
+     * parameters interrupt the name, so the grammar reads `TList` as the qualified name and `.Get` after
+     * it. Reading the qualified name alone called that method `TList` and gave it no owner (found
+     * 2026-12-07; Delphi mode had it since generics were added). The segments after the qualified name are
+     * the identifiers that directly follow a `.` — which is what tells them from the result name of an
+     * operator (`operator + (A, B: T) R: T`), the heading's other direct identifier.
+     */
+    fun routineNameSegments(heading: ASTNode): List<ASTNode> {
+        val segments = mutableListOf<ASTNode>()
+        heading.findChildByType(PascalTypes.QUALIFIED_NAME)?.getChildren(null)
+            ?.filterTo(segments) { it.elementType == PascalTypes.IDENTIFIER }
+        var previous: ASTNode? = null
+        for (child in heading.getChildren(null)) {
+            if (child.elementType == PascalTypes.PARAMETER_LIST) break
+            if (child.elementType == PascalTypes.IDENTIFIER && previous?.elementType == PascalTypes.DOT) segments += child
+            if (child.psi !is com.intellij.psi.PsiWhiteSpace && child.psi !is com.intellij.psi.PsiComment) previous = child
+        }
+        return segments
     }
 
     fun rename(element: PsiElement, identifier: PsiElement?, newName: String): PsiElement {

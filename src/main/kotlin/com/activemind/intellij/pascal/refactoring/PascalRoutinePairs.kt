@@ -8,6 +8,7 @@ import com.activemind.intellij.pascal.psi.PascalParameterList
 import com.activemind.intellij.pascal.psi.PascalRoutineDecl
 import com.activemind.intellij.pascal.psi.PascalTypeDecl
 import com.activemind.intellij.pascal.psi.PascalTypes
+import com.activemind.intellij.pascal.psi.impl.PascalRoutineNames
 import com.activemind.intellij.pascal.util.toPascalKey
 import com.intellij.psi.PsiElement
 import com.intellij.psi.util.PsiTreeUtil
@@ -55,10 +56,8 @@ object PascalRoutinePairs {
     }
 
     private fun qualifierOf(routine: PascalRoutineDecl): String? {
-        val qualified = routine.node.findChildByType(PascalTypes.ROUTINE_HEADING)
-            ?.findChildByType(PascalTypes.QUALIFIED_NAME)
-            ?: return null
-        val identifiers = qualified.getChildren(null).filter { it.elementType == PascalTypes.IDENTIFIER }
+        val heading = routine.node.findChildByType(PascalTypes.ROUTINE_HEADING) ?: return null
+        val identifiers = PascalRoutineNames.segmentsOf(heading)
         return if (identifiers.size < 2) null else identifiers.first().text
     }
 

@@ -245,7 +245,7 @@ internal object PascalOverrideMethods {
         routine.routineDirectiveList.mapNotNull { it.firstChild?.text?.toPascalKey() }.toSet()
 
     private fun isGeneric(routine: PascalRoutineDecl): Boolean =
-        routine.node.findChildByType(PascalTypes.GENERIC) != null || routine.routineHeading?.typeParamList != null
+        routine.node.findChildByType(PascalTypes.GENERIC) != null || routine.routineHeading?.typeParamListList.orEmpty().isNotEmpty()
 
     /** `A, B` for `(const A: Integer; var B: string)`: every declared name, in order. */
     private fun argumentsOf(routine: PascalRoutineDecl): String =

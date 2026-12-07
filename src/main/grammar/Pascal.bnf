@@ -170,9 +170,12 @@ declaration ::= constSection | typeSection | varSection | threadVarSection
 // predicate stops at, and leaving it out let the recovery of an *optional* `uses` clause swallow the
 // `class` before `declaration` was ever offered it — which looked exactly like a grammar that did not
 // know the construct, while the rule for it was right there.
+// `staticModifier` is Blaise's `static function …` (ADR-0005): the word is an identifier to the lexer, so
+// without it here every recovery would eat it and leave the routine it introduces without it. In Free
+// Pascal the rule never matches and this set is what it was.
 private declarationStart ::= CONST | TYPE | VAR | THREADVAR | RESOURCESTRING | LABEL | EXPORTS
                            | PROCEDURE | FUNCTION | CONSTRUCTOR | DESTRUCTOR | OPERATOR
-                           | GENERIC | CLASS | PROPERTY
+                           | GENERIC | CLASS | PROPERTY | staticModifier
 // ASM belongs here beside BEGIN: it opens a routine's body too, and without it the recovery of the
 // `declaration*` tried before a body ate the whole assembler block up to its `end`.
 private declarationRecover ::= !(declarationStart | INTERFACE | IMPLEMENTATION
@@ -180,7 +183,9 @@ private declarationRecover ::= !(declarationStart | INTERFACE | IMPLEMENTATION
 
 // In a class body a `const` section is followed by the next visibility word (`const X = 1; public …`), and
 // constDecl pins on its first token: without the guard `public` would be committed to a constant.
-constSection ::= CONST (!visibilityWord constDecl)* { pin=1 }
+// `!staticModifier`, here and in typeSection: both declarations pin on their first identifier, and Blaise's
+// `static function T.Make…` right after a section would be committed to a constant or a type called `static`.
+constSection ::= CONST (!visibilityWord !staticModifier constDecl)* { pin=1 }
 // Same split as typeDecl: a missing `=` ends the declaration at the name instead of reading the next
 // name as this constant's value.
 constDecl ::= IDENTIFIER constDeclBody { pin=1 recoverWhile=memberRecover }
@@ -190,7 +195,7 @@ private constDeclBody ::= (':' typeRef)? '=' expr hintDirective* ';' { pin=2 }
 // never a declaration; without the guard `public` was committed as a type name and reported. The same
 // guard closes constSection. Everything else that starts with an identifier IS a declaration here — fpc says
 // `"=" expected` to a field written right after a nested type section — so typeDecl may pin on its name.
-typeSection ::= TYPE (!visibilityWord typeDecl)* { pin=1 }
+typeSection ::= TYPE (!visibilityWord !staticModifier typeDecl)* { pin=1 }
 private visibilityWord ::= <<contextualKeyword "private">> | <<contextualKeyword "protected">>
                          | <<contextualKeyword "public">> | <<contextualKeyword "published">>
                          | <<contextualKeyword "strict">>
@@ -266,7 +271,13 @@ private memberRecover ::= !(IDENTIFIER | declarationStart | BEGIN | ASM | END | 
 // instance, and equally legal in a class body and in the implementation that defines it. The pin moves
 // from 2 to 3 because an optional element now precedes the heading; pinning on `CLASS?` would commit to
 // a routine on sight of the `class` that opens a type declaration.
-routineDecl ::= GENERIC? CLASS? routineHeading ';' routineTail { pin=3 }
+// Blaise writes a type-level method `static function Make: T;`, in the type and again where it is defined
+// (ADR-0005; measured on 0.16.2, `stdlib-src/uuid.pas`). It takes the place `class` has.
+routineDecl ::= GENERIC? (CLASS | staticModifier)? routineHeading ';' routineTail { pin=3 }
+// A node of its own, so that the word is never a direct IDENTIFIER child of the routine — which is where
+// `nameIdentifierOf` looks for a name. The external rule holds all three conditions: the Blaise dialect,
+// the word, and a routine keyword right after it; `static: Integer;` is still a field.
+staticModifier ::= <<staticModifierWord>>
 
 // `external` and `forward` say the body lives elsewhere, so no body may follow. Without this the
 // body guard sees the `begin` that starts the enclosing program or library and hands it to the
@@ -294,7 +305,10 @@ private routineResult ::= IDENTIFIER? ':' typeRef
 // An operator is named by a SYMBOL rather than an identifier — `operator + (…)`, `operator := (…)` —
 // verified with fpc 3.2.3. The alternative comes first because a symbol can never start a qualified
 // name, so there is nothing to disambiguate.
-private routineName ::= operatorSymbol | qualifiedName typeParamList? ('.' IDENTIFIER)*
+// Blaise defines a generic method outside its class as `function TList<T>.Map<R>(…): …;` (ADR-0005,
+// `stdlib-src/generics.collections.pas`): the method's own parameters follow its name.
+private routineName ::= operatorSymbol | qualifiedName typeParamList? ('.' IDENTIFIER methodTypeParams?)*
+private methodTypeParams ::= <<blaiseDialect>> typeParamList
 private operatorSymbol ::= '+' | '-' | '*' | '/' | '=' | '<>' | '<' | '>' | '<=' | '>=' | ':='
 private routineKind ::= PROCEDURE | FUNCTION | CONSTRUCTOR | DESTRUCTOR | OPERATOR
 
@@ -352,7 +366,10 @@ enumType ::= '(' enumMember (',' enumMember)* ')'
 // `mBase := 200` — FPC accepts `:=` as well as `=` for an assigned enumeration value (`cupsdyn.pp`).
 enumMember ::= IDENTIFIER (('=' | ':=') expr)?
 subrangeType ::= expr '..' expr
-routineType ::= (PROCEDURE | FUNCTION) parameterList? (':' typeRef)? (OF OBJECT)?
+// `reference to function(A: T): R` — Blaise's closure type (ADR-0005). `reference` is a contextual word and
+// the group has no pin: without the `to`, or in Free Pascal, it is an ordinary type name again.
+routineType ::= referenceTo? (PROCEDURE | FUNCTION) parameterList? (':' typeRef)? (OF OBJECT)?
+private referenceTo ::= <<blaiseDialect>> <<contextualKeyword "reference">> TO
 
 // A stray `;` is tolerated between members for the same reason as in classBody below: it is what
 // recovery leaves behind when a field fails halfway (`FindHandle : {$ifdef X}Pointer{$else}THandle{$endif};`
@@ -409,11 +426,20 @@ ancestorRef ::= SPECIALIZE? qualifiedName typeArguments?
 // is decided by the `var` that follows it.
 // `type` and `const` sections live inside class bodies too (`TFPList` in `classesh.inc`: `public Type
 // TDirection = (…);`); typeSection is reused as is, constSection carries the look-ahead described above it.
-memberDecl ::= classVarSection | typeSection | constSection | fieldDecl | routineDecl | propertyDecl | visibilitySection
+memberDecl ::= memberAttribute | classVarSection | typeSection | constSection | fieldDecl | routineDecl | propertyDecl | visibilitySection
              { recoverWhile=memberDeclRecover }
+// `[Unretained] FOwner: TNode;`, `[Weak] FPeer: TNode;` — Blaise's attributes on a member (ADR-0005; 139 of them
+// in its own sources). A member of its own, so the field after it is an ordinary field with its own name. The
+// pin is on the bracket: in Blaise nothing else can begin a member with one (an interface's GUID is taken
+// before the body).
+memberAttribute ::= <<blaiseDialect>> '[' attributeItem (',' attributeItem)* ']' { pin=2 }
+private attributeItem ::= qualifiedName argumentList?
 classVarSection ::= CLASS VAR fieldDecl* { pin=2 }
 
-private memberDeclRecover ::= !(END | ';' | declarationStart | PROPERTY | IDENTIFIER | CASE | ')')
+// The bracket that opens a Blaise attribute is a place to stop, in Blaise only: two attributes may follow
+// one another, and the recovery runs after a successful member too.
+private memberDeclRecover ::= !(END | ';' | declarationStart | PROPERTY | IDENTIFIER | CASE | ')' | attributeStart)
+private attributeStart ::= <<blaiseDialect>> '[' 
 
 // A visibility marker is an identifier NOT followed by ':' ',' '=' or '(' — those shapes mean a
 // field, a list, an initialiser or a call instead.

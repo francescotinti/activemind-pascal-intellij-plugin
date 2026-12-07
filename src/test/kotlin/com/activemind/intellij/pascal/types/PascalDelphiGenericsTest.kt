@@ -313,6 +313,38 @@ class PascalDelphiGenericsTest : BasePlatformTestCase() {
         """.trimIndent()
     )
 
+    /**
+     * The same header names its method and its owner. The type parameters interrupt the qualified name, and
+     * reading that alone called the method `TList` and left `Item` in its body without an owner to belong to
+     * (found 2026-12-07 through Blaise's `function TList<T>.Map<R>`; Delphi mode had it all along).
+     */
+    fun testDelphiGenericImplementationIsNamedAfterItsMethodAndSeesItsOwner() {
+        myFixture.configureByText(
+            "U.pas",
+            """
+            unit U;
+            {${'$'}mode delphi}
+            interface
+            type
+              TList<T> = class
+                Item: T;
+                function Get: T;
+              end;
+            implementation
+            function TList<T>.Get: T;
+            begin
+              Result := It<caret>em;
+            end;
+            end.
+            """.trimIndent(),
+        )
+
+        val routines = com.intellij.psi.util.PsiTreeUtil.findChildrenOfType(myFixture.file, com.activemind.intellij.pascal.psi.PascalRoutineDecl::class.java)
+        assertEquals(listOf("Get", "Get"), routines.map { it.name })
+        val target = myFixture.getReferenceAtCaretPositionWithAssertion().resolve()
+        assertTrue(target?.text, target is com.activemind.intellij.pascal.psi.PascalFieldDecl && target.text.startsWith("Item: T"))
+    }
+
     fun testDelphiGenericConstructorCall() = assertParsesCleanly(
         """
         program P;

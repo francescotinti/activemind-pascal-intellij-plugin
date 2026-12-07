@@ -120,8 +120,12 @@ class PascalStubDefinition : LanguageStubDefinition {
      * Version 17 is the version-13 kind: no grammar change, but in a project whose compiler is Blaise the
      * lexer reads multi-line strings and digit separators as one token each (ADR-0005), so a file already
      * indexed there parses into a different tree.
+     *
+     * Version 18 is a grammar change: the declarations of the Blaise dialect — member attributes, `static`
+     * methods, generic methods defined outside their class, `reference to` routine types — each behind
+     * the dialect guard, so a Free Pascal file parses as it did.
      */
-    override val stubVersion: Int get() = 17
+    override val stubVersion: Int get() = 18
 
     override val builder: StubBuilder get() = PascalStubBuilder()
 }

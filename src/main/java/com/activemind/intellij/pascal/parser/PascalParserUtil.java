@@ -97,6 +97,30 @@ public class PascalParserUtil extends GeneratedParserUtilBase {
     }
 
     /**
+     * Blaise's `static` in front of a routine keyword (ADR-0005): `static function Make: T;`.
+     *
+     * `static` is an identifier to the lexer and a legal name in both languages, so three things must hold
+     * at once — the Blaise dialect, the word, and a routine keyword as the very next token. `static: Integer;`
+     * and `static := 1` therefore never match, and in Free Pascal nothing does.
+     */
+    public static boolean staticModifierWord(PsiBuilder builder, int level) {
+        if (!blaiseDialect(builder, level) || builder.getTokenType() != PascalTypes.IDENTIFIER) {
+            return false;
+        }
+        String text = builder.getTokenText();
+        if (text == null || !text.equalsIgnoreCase("static")) {
+            return false;
+        }
+        IElementType next = builder.lookAhead(1);
+        if (next != PascalTypes.FUNCTION && next != PascalTypes.PROCEDURE
+                && next != PascalTypes.CONSTRUCTOR && next != PascalTypes.DESTRUCTOR) {
+            return false;
+        }
+        builder.advanceLexer();
+        return true;
+    }
+
+    /**
      * Consumes exactly one token, whatever it is.
      *
      * Exists for `asm … end`, whose contents are a different language. The plugin has no business parsing
