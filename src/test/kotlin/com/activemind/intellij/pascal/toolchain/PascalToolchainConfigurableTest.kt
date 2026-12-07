@@ -134,4 +134,23 @@ class PascalToolchainConfigurableTest : BasePlatformTestCase() {
         )
         assertTrue("it must say what to do: '$message'", message.contains("fpc"))
     }
+
+    /** Test probes the PasBuild path that is typed, like the compiler's. */
+    fun testThePasBuildProbeUsesWhatWasTypedAndSaysAWrongPathIsWrong() {
+        val configurable = PascalToolchainConfigurable(project)
+        val panel = configurable.createPanel()
+        val fields = UIUtil.findComponentsOfType(panel, TextFieldWithBrowseButton::class.java)
+        // fpc, FPC sources, gdb, PasBuild — in the order of the page.
+        assertEquals(4, fields.size)
+        val field = fields[3]
+
+        field.text = "  /nowhere/pasbuild "
+
+        assertEquals("/nowhere/pasbuild", configurable.pasbuildCandidatePath())
+        assertEquals(
+            "a typed path is probed as typed, not silently replaced by the one on PATH",
+            java.nio.file.Path.of("/nowhere/pasbuild"),
+            configurable.pasbuildToProbe(configurable.pasbuildCandidatePath()),
+        )
+    }
 }

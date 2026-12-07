@@ -50,6 +50,8 @@ Engineering detail — decisions, verified facts and things deliberately left ou
   `-g`, Debug does not start and tells you the lines to add. A failed build shows the compiler's error.
 
 - **Settings → Tools → Free Pascal → PasBuild executable.** Optional; empty means the `pasbuild` on the `PATH`.
+  *Test toolchain* also asks PasBuild for its version and shows it; a version older than the one the plugin was
+  tested with (1.11.1) is reported as untested, not refused.
 
 ### Fixed
 - **Setting the Free Pascal sources directory took effect only after reopening the project.** The RTL was

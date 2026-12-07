@@ -2,6 +2,8 @@ package com.activemind.intellij.pascal.toolchain
 
 import com.activemind.intellij.pascal.PascalBundle
 import com.activemind.intellij.pascal.pasbuild.PasBuildExecutable
+import com.activemind.intellij.pascal.pasbuild.PasBuildProbe
+import com.activemind.intellij.pascal.pasbuild.PasBuildProbeResult
 import com.activemind.intellij.pascal.pasbuild.PasBuildSettings
 import com.activemind.intellij.pascal.editor.PascalEditorFont
 import com.activemind.intellij.pascal.editor.PascalEditorFontSettings
@@ -32,6 +34,10 @@ class PascalToolchainConfigurable(private val project: Project) :
 
     private val settings = PascalToolchainSettings.getInstance(project)
     private val status = JLabel(" ")
+    private val pasbuildStatus = JLabel(" ")
+
+    /** Like [executableField]: the button tests the PasBuild path in front of the user. */
+    private var pasbuildField: TextFieldWithBrowseButton? = null
 
     private val fontSettings = PascalEditorFontSettings.getInstance()
 
@@ -87,6 +93,7 @@ class PascalToolchainConfigurable(private val project: Project) :
                 FileChooserDescriptorFactory.createSingleFileNoJarsDescriptor()
                     .withTitle(PascalBundle.message("settings.toolchain.pasbuild")),
             ).bindText(::pasbuildPath).align(AlignX.FILL)
+                .applyToComponent { pasbuildField = this }
         }.comment(pasbuildComment())
 
         // The target and the defines decide which RTL directories are indexed and which `{$IFDEF}` branches
@@ -111,6 +118,7 @@ class PascalToolchainConfigurable(private val project: Project) :
             button(PascalBundle.message("settings.toolchain.test")) { probeInBackground() }
         }
         row { cell(status).align(AlignX.FILL) }
+        row { cell(pasbuildStatus).align(AlignX.FILL) }
 
         // The platform has no per-language font, so this is the plugin's own override rather than an
         // editor setting; it lives here so everything Pascal-specific is on one page.
@@ -216,23 +224,40 @@ class PascalToolchainConfigurable(private val project: Project) :
      */
     private fun probeInBackground() {
         val candidate = candidatePath()
-        if (candidate.isEmpty()) {
-            status.text = statusForCandidate()
-            return
-        }
+        if (candidate.isEmpty()) status.text = statusForCandidate()
+        val pasbuildCandidate = pasbuildCandidatePath()
+
         object : Task.Backgroundable(project, PascalBundle.message("settings.toolchain.test"), true) {
             private var result: PascalToolchainProbe? = null
+            private var pasbuild: PasBuildProbeResult? = null
 
             override fun run(indicator: ProgressIndicator) {
                 indicator.isIndeterminate = true
-                result = PascalToolchainDetector.probe(Path.of(candidate))
+                if (candidate.isNotEmpty()) result = PascalToolchainDetector.probe(Path.of(candidate))
+                // Optional (ADR-0004): no PasBuild anywhere is not something to report on this button.
+                pasbuild = pasbuildToProbe(pasbuildCandidate)?.let(PasBuildProbe::probe)
             }
 
             override fun onSuccess() {
-                status.text = describe(result)
+                if (candidate.isNotEmpty()) status.text = describe(result)
+                pasbuildStatus.text = pasbuild?.let(PasBuildProbe::describe) ?: " "
             }
         }.queue()
     }
+
+    /** What the button will probe for PasBuild: the field's own text, like [candidatePath]. */
+    internal fun pasbuildCandidatePath(): String = (pasbuildField?.text ?: pasbuildPath).trim()
+
+    /**
+     * A typed path is probed as typed — so that a wrong one is *said* to be wrong — and an empty field
+     * means whatever is on the PATH, or nothing to probe.
+     */
+    internal fun pasbuildToProbe(candidate: String): Path? =
+        if (candidate.isEmpty()) {
+            PascalExecutables.findOnPath(PasBuildExecutable.NAME)
+        } else {
+            runCatching { Path.of(candidate) }.getOrNull()
+        }
 
     /** `DEBUG, USE_X FOO` — spaces, commas and semicolons all separate, because users write all three. */
     internal fun parseDefines(text: String): MutableList<String> =

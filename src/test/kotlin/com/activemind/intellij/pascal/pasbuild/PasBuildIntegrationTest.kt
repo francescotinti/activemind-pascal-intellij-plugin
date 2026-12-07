@@ -292,4 +292,15 @@ class PasBuildIntegrationTest {
         assertEquals(output, 0, exitCode)
         assertTrue("PasBuild built ${decision.executable}?\n$output", Files.isExecutable(decision.executable))
     }
+
+    @Test
+    fun theProbeReadsTheVersionOfTheRealTool() {
+        val result = PasBuildProbe.probe(requirePasBuild())
+
+        assertTrue(result.toString(), result is PasBuildProbeResult.Found)
+        val version = (result as PasBuildProbeResult.Found).version
+        assertTrue("a dotted number, not the compiler's: $version", Regex("""\d+\.\d+(\.\d+)*""").matches(version))
+        val (_, banner) = run(workspace(*application), "--version")
+        assertTrue("$version in the tool's own banner\n$banner", banner.contains("PasBuild version $version"))
+    }
 }
