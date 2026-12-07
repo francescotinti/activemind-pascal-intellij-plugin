@@ -148,7 +148,11 @@ Pascal and [Blaise](https://github.com/graemeg/blaise); set the Blaise executabl
 beside the executable — are indexed as *Blaise Sources*. Every toolchain setting Blaise has a word for is passed
 to it, the extra arguments whole; the mode and the include paths have none (Blaise has no include files) and the
 run configuration warns about the second. Debug is refused with the reason: GDB does not read Blaise's debug
-information. The editor still reads Free Pascal's dialect, so constructs only Blaise accepts show as errors. A
+information. The editor reads the language of the project's compiler *(towards 1.47.0)*: in a Blaise project,
+Blaise's own forms (`'''` strings, lambdas, anonymous routines, a `var` among statements, `static`…) are
+read, what Blaise does not have (`with`, `goto`, helpers, variant records, a call without `()`…) is a syntax
+error, and the names that need no `uses` are Blaise's (`Int32`, `IntToStr`; not `Integer`). A Free Pascal
+project is read exactly as before. A
 PasBuild `project.xml` that declares `<compilers>` sets the compiler on import, and PasBuild runs are given
 `--compiler` with the executable you configured.
 
