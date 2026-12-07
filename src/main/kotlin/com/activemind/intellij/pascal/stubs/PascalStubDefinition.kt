@@ -127,8 +127,10 @@ class PascalStubDefinition : LanguageStubDefinition {
      *
      * Version 19 is a grammar change: the expressions and statements of the Blaise dialect — lambdas,
      * anonymous routines, a `var` among statements — behind the same guard.
+     *
+     * Version 20 is a grammar change: a class body does not begin at the `;` that ends `E = class(TObject);`.
      */
-    override val stubVersion: Int get() = 19
+    override val stubVersion: Int get() = 20
 
     override val builder: StubBuilder get() = PascalStubBuilder()
 }

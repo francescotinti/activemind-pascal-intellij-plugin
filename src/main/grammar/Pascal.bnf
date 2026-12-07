@@ -398,7 +398,11 @@ interfaceGuid ::= '[' (STRING_LITERAL | qualifiedName) ']' { pin=1 }
 // fails, and the whole body — being optional — is abandoned. One unrecognised member used to erase the
 // entire class, throw its methods out to the enclosing section and, further out, break the type section
 // after it. §9.8 requires a broken declaration to cost the declaration, not everything around it.
-private classBody ::= (memberDecl | ';')* END
+// `!';'`: a body never BEGINS with the stray semicolon. `E = class(TObject);` is a whole declaration (fpc
+// 3.2.3; every exception class is written so), and that `;` is its own — taken as an empty member, it let
+// the body go on through the interface's routine headings and the implementation's routines, to close on
+// the unit's final `end`.
+private classBody ::= !';' (memberDecl | ';')* END
 private classKind ::= CLASS | OBJECT | INTERFACE
 
 // `TFoo = class helper for TBar` — injects members into an already-declared type.
