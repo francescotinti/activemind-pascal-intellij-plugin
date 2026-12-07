@@ -260,6 +260,9 @@
             implementation="com.activemind.intellij.pascal.pasbuild.PasBuildRunConfigurationType"/>
         <runConfigurationProducer
             implementation="com.activemind.intellij.pascal.pasbuild.PasBuildRunConfigurationProducer"/>
+        <!-- Offers the import on a PasBuild project.xml; it never imports by itself (CLAUDE.md §27.4). -->
+        <editorNotificationProvider
+            implementation="com.activemind.intellij.pascal.pasbuild.PasBuildEditorNotificationProvider"/>
 
         <psi.referenceContributor
             language="Object Pascal"
@@ -456,6 +459,13 @@
             bundle="messages.PascalBundle"
             key="notification.group.name"/>
     </extensions>
+
+    <applicationListeners>
+        <!-- Keeps the PasBuild banner honest when a module's project.xml changes on disk. -->
+        <listener
+            class="com.activemind.intellij.pascal.pasbuild.PasBuildProjectFileListener"
+            topic="com.intellij.openapi.vfs.newvfs.BulkFileListener"/>
+    </applicationListeners>
 
     <actions>
         <action

@@ -13,6 +13,7 @@ import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.project.Project
+import com.intellij.ui.EditorNotifications
 
 /**
  * Import — or reload — a PasBuild project (ADR-0004).
@@ -29,7 +30,11 @@ class PasBuildImportAction : AnAction() {
     }
 
     override fun actionPerformed(event: AnActionEvent) {
-        val project = event.project ?: return
+        start(event.project ?: return)
+    }
+
+    /** The import, from the menu or from the banner on a `project.xml`: one path, on the EDT. */
+    private fun import(project: Project) {
         val service = PasBuildProjectService.getInstance(project)
 
         // The index query and the reads belong under a cancellable progress, off the EDT (§4.4).
@@ -75,6 +80,8 @@ class PasBuildImportAction : AnAction() {
             PasBuildImportSummary.outcome(shown, plan, failure),
             if (failure == null) NotificationType.INFORMATION else NotificationType.WARNING,
         )
+        // The banner on project.xml asked for exactly this.
+        EditorNotifications.getInstance(project).updateAllNotifications()
     }
 
     private fun <T> underProgress(project: Project, work: () -> T): T? =
@@ -97,6 +104,8 @@ class PasBuildImportAction : AnAction() {
     companion object {
         const val ID = "Pascal.ImportPasBuildProject"
         private const val NOTIFICATION_GROUP = "Object Pascal"
+
+        fun start(project: Project) = PasBuildImportAction().import(project)
 
         /** The plan for the project's configured target: its symbols decide the conditional paths. */
         fun planFor(

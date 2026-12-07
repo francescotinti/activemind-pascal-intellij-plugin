@@ -26,6 +26,11 @@ Engineering detail — decisions, verified facts and things deliberately left ou
   their units resolve, complete and open with Ctrl+Click. If PasBuild cannot answer — a dependency that is not
   installed, a broken file — the import goes ahead with what `project.xml` says and tells you PasBuild's reason.
 
+- **A banner on a PasBuild `project.xml`.** Open one in a project where none was imported and the editor
+  offers *Import PasBuild project…*; after an import, when a file of that project — the root or any module —
+  no longer says what it said, it offers *Reload…*. A comment or a reformat is not a change. The banner only
+  offers: nothing is imported until you click.
+
 - **PasBuild goals as a run configuration** (*Run → Edit Configurations → PasBuild*, or right-click a
   `project.xml` → Run): `compile`, `test`, `package`, `clean` and the other goals, with profiles (`-p`), a module
   (`-m`), verbose and offline switches. A compile error in the console is a link to the file — PasBuild and fpc
