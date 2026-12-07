@@ -5010,3 +5010,52 @@ Verifiche: suite completa 1359 verde (21 opt-in saltati) dopo il wizard; `fpcInt
 progetto del wizard costruito con `-p debug`, la sonda). API in `docs/VERIFICATION.md` §8.5. **Non coperto da
 test automatici:** la pagina del wizard e l'import all'apertura (creazione di un progetto vero), l'aspetto e il
 rinfresco del banner, il dialogo di import con la casella: passaggio dell'owner nell'IDE.
+
+## 2026-12-07 — Blaise come toolchain (fase B di ADR-0004, non rilasciata)
+
+Sei commit su `feature/pasbuild-blaise`, uno per punto del piano, più una correzione chiesta dall'owner a metà.
+
+- **Cucitura** (`PascalCompilerDriver`, `FpcCompilerDriver`): invocazione, eseguibile atteso, lettura di una
+  riga, simboli predefiniti, unità implicite, sorgenti di libreria, define negli extra argument, «GDB lo
+  legge?». Refactor puro: suite identica prima e dopo. `PascalToolchainState` ha `compilerKind` e
+  `blaiseExecutablePath`; i campi `fpc*` non sono rinominati.
+- **Driver Blaise**, misurato su 0.16.2. La prima versione **scartava** gli extra argument non scritti con `--`
+  e la richiesta di debug, perché Blaise termina la build su un argomento che non conosce e un progetto nato
+  per fpc porta `-O2`. **L'owner l'ha fermata: «vengono scartate alcune informazioni e non passate al
+  compilatore».** È lo stesso difetto di §15.2 (un'impostazione salvata, mostrata e non passata), visto dal lato
+  opposto. Ora tutto ciò per cui Blaise ha una parola arriva a Blaise: gli extra argument interi e in ordine,
+  le grafie unite di fpc con equivalente esatto rispellate (`-dX`, `-Fu`, `-Fl`, `-FU`), il resto com'è scritto
+  — e Blaise lo rifiuta per nome, dove l'utente lo legge; il debug chiede `--debug-opdf`. Due cose non hanno
+  parola, **misurate e non supposte**: il modo, e gli include path — Blaise non ha file di include, `{$I x.inc}`
+  è compilato come un commento (programma di prova: l'eseguibile non stampa ciò che l'include conteneva). La
+  run configuration lo dice con un `RuntimeConfigurationWarning`.
+- **Diagnostica**: JSON su stdout, un oggetto per riga. Un errore di parsing nomina il file; tutto ciò che
+  viene dopo nomina l'unità **o il programma** per nome dichiarato (`"unit":"Hello"` per `program Hello` in
+  `Bad.pas`). `PascalProgramBuild` chiede all'indice delle unità, poi alla testata del sorgente principale; il
+  messaggio è riscritto nella forma `file(riga,col) Severità: testo`.
+- **Sorgenti di libreria** da `blaise.cfg` accanto al binario, senza processi; il test differenziale li
+  confronta con `--print-unit-paths`. Un progetto Blaise non indicizza l'albero FPC anche se configurato.
+  **Non aggiunto `blaiseSourceDirectory`** previsto dal piano: il compilatore stesso ha bisogno che `blaise.cfg`
+  sia giusto, un secondo posto dove dirlo divergerebbe.
+- **Simboli**: la tabella è quella del compilatore (`rtl-src/Blaise.pas`), con i suoi due `else` (un OS che non
+  nomina è Linux, una CPU che non è arm64 è x86-64: `linux-i386` definisce `CPUX86_64`). Le famiglie di FPC sono
+  *note non definite*. Nessuna unità implicita: la distribuzione non ha `System` né `ObjPas`.
+  **`stubVersion` non incrementato**: per un progetto FPC gli stub sono la stessa funzione degli stessi input;
+  il cambio di compilatore passa da `configurationChanged()` (pagina delle impostazioni, import PasBuild).
+- **PasBuild + Blaise**, misurato (non lo era): PasBuild usa il primo `<compiler>` dichiarato; con `blaise`
+  dichiarato e senza `--compiler` cerca `blaise` nel PATH e fallisce; con un compilatore non dichiarato rifiuta
+  per nome. Da qui: l'import propone il compilatore e ogni esecuzione di PasBuild dall'IDE passa `--compiler`
+  quando un eseguibile è configurato. Attraverso PasBuild l'errore di Blaise arriva in prosa
+  (`Semantic error: … at line 4 col 34 in Main`): letto da `BlaiseDiagnostics.parseText`.
+
+**Trappola pagata tre volte in un pomeriggio:** `java.nio.file.Path` è un `Iterable<Path>` dei propri segmenti.
+`lista + path`, `lista - path` e `mutableList += path` scelgono l'overload per `Iterable` e aggiungono o tolgono
+i *segmenti*: la radice RTL spariva dall'elenco senza alcun errore. Si scrive `+ listOf(path)`, `.add(path)`,
+`.filter { it != path }`.
+
+Verifiche: suite 1434 verde (31 opt-in saltati); `fpcIntegrationTest --rerun` 31/31 con fpc, gdb, PasBuild e
+Blaise veri (`BlaiseIntegrationTest` 8: build con unità e define, errore semantico in un'unità usata, errore di
+parsing, argomento sconosciuto rifiutato per nome, target Windows, radici = `--print-unit-paths`, simboli
+predefiniti differenziali, sonda). **Non verificato:** host Windows e macOS; target diversi da linux-x86_64 per
+esecuzione; un avviso nel JSON (`--warn-narrowing` non ne ha prodotti); un reattore PasBuild con moduli fpc e
+Blaise insieme; la pagina delle impostazioni e Run nell'IDE vero (passaggio dell'owner).

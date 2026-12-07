@@ -430,3 +430,18 @@ Letto con `javap -c -p` sui jar dell'IDE installato (`IU-263.7307.200`, `lib/int
 Un lettore di questo elenco con `grep` sull'intero output di `javap` sbaglia attribuzione: `Deprecated: true`
 segue il membro a cui appartiene, e il primo che compare in `EditorNotificationProvider` è di `CONST_NULL`, non
 di `collectNotificationData`.
+
+### 8.6 Blaise: avviso della run configuration, percorso di un VirtualFile — VERIFIED (2026-12-07, per 1.46.0)
+
+`javap -v -p` su `262.8665.337` e `263.7307.200`, annotazioni e attributo `Deprecated` del membro:
+
+- **Puliti**: `RuntimeConfigurationWarning(String)`; `VirtualFile.toNioPath()`, `VirtualFile.isInLocalFileSystem()`;
+  `ReadAction.computeBlocking` (già in uso, 0-bis 5); `PsiTreeUtil.getChildOfType`.
+- Nessun extension point nuovo: il driver del compilatore è codice del plugin, non una registrazione.
+- **Gson** come in §8.5, ora anche per `blaise --diagnostics=json`.
+
+Fatti su Blaise 0.16.2 e PasBuild 1.11.1, misurati eseguendoli (dettaglio in `docs/HISTORY.md`, stessa data):
+un argomento sconosciuto termina la build (`Unknown flag: -O2`, exit 1); `-d <sym>` e `-Fl <dir>` sono alias
+accettati, come parole separate; `{$I x.inc}` è compilato come un commento; `--output X` con target Windows
+produce `X.exe`; `--diagnostics=json` scrive su stdout un oggetto per riga, il testo va su stderr; PasBuild
+sceglie il primo `<compiler>` dichiarato e rifiuta per nome un `--compiler` non dichiarato.

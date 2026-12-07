@@ -142,6 +142,16 @@ change before it changes, never removing what you configured by hand, and never 
 files. A *Lazarus (lazbuild)* run configuration builds the project with `lazbuild`, with clickable
 diagnostics.
 
+**Blaise** *(unreleased, towards 1.46.0)*. *Settings → Tools → Free Pascal → Compiler* chooses between Free
+Pascal and [Blaise](https://github.com/graemeg/blaise); set the Blaise executable below it. Run then builds with
+`blaise`, `{$IFDEF BLAISE}` is live, and Blaise's own standard library and RTL — found from the `blaise.cfg`
+beside the executable — are indexed as *Blaise Sources*. Every toolchain setting Blaise has a word for is passed
+to it, the extra arguments whole; the mode and the include paths have none (Blaise has no include files) and the
+run configuration warns about the second. Debug is refused with the reason: GDB does not read Blaise's debug
+information. The editor still reads Free Pascal's dialect, so constructs only Blaise accepts show as errors. A
+PasBuild `project.xml` that declares `<compilers>` sets the compiler on import, and PasBuild runs are given
+`--compiler` with the executable you configured.
+
 **PasBuild** *(unreleased, towards 1.45.0)*. *Tools → Import PasBuild Project…* reads a
 [PasBuild](https://github.com/graemeg/pasbuild) `project.xml`, multi-module projects included, and marks each
 module's `src/main/pascal` as sources and `src/test/pascal` as tests, excludes each `target/`, and brings the

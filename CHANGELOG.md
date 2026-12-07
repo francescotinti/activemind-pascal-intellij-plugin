@@ -7,6 +7,45 @@ All notable, user-visible changes to the Object Pascal plugin. Format based on
 Engineering detail — decisions, verified facts and things deliberately left out — lives in
 `docs/HISTORY.md`. This file records only what a user of the plugin would notice.
 
+## [Unreleased] — towards 1.46.0
+
+### Added
+- **Blaise as the project's compiler** (*Settings → Tools → Free Pascal → Compiler*). Choose
+  [Blaise](https://github.com/graemeg/blaise) and set its executable: Run builds with `blaise`, and the editor
+  follows the compiler —
+  - `{$IFDEF BLAISE}` is live and `{$IFDEF FPC}` is greyed out, with Blaise's own symbols for the target
+    (`LINUX`, `UNIX`, `WINDOWS`, `DARWIN`, `FREEBSD`, `CPUX86_64`, `CPUARM64`…);
+  - Blaise's standard library and RTL sources, found from the `blaise.cfg` beside the executable, are indexed as
+    **Blaise Sources** under *External Libraries*: `uses SysUtils` resolves into Blaise's `sysutils.pas`, not
+    Free Pascal's;
+  - a failed build reports each error at its file, line and column, also when Blaise names only the unit.
+
+  Everything in the toolchain settings that Blaise has a word for is passed to it: unit paths, library paths,
+  the unit output directory, defines, the target (`win64` becomes `windows-x86_64`, and so on) and the extra
+  arguments, whole. An extra argument written for Free Pascal is respelled when Blaise has an exact equivalent
+  (`-dNAME`, `-Fu`, `-Fl`, `-FU`); any other is passed as written, and if Blaise does not know it the build
+  stops with Blaise's own message naming it. *Test toolchain* shows the Blaise version (0.16.0 is the minimum).
+- **PasBuild projects that build with Blaise.** Importing a `project.xml` that declares `<compilers>` sets the
+  project's compiler to the first one declared — the one PasBuild itself builds with — and the dialog shows it
+  before you confirm. A Blaise error in a PasBuild console is a link to the unit it names.
+
+### Changed
+- **PasBuild is told which compiler to use.** Every PasBuild run started from the IDE passes `--compiler` with
+  the executable set for the project's compiler, so the build and the editor are about the same binary. When no
+  compiler executable is set, nothing is passed and PasBuild chooses as it does from a terminal.
+
+### Known limits
+- **The editor still reads Free Pascal's dialect.** Constructs only Blaise accepts are shown as syntax errors,
+  and names only the Blaise compiler provides (`Int`, for one) may not resolve. The build is unaffected.
+  The Blaise dialect is the next step.
+- **No debugging of Blaise programs.** The debugger drives GDB, and GDB does not read the debug information
+  Blaise emits; Debug says so and does not start. Run works.
+- **Two settings have no meaning for Blaise** and are not passed: the compiler mode (Blaise has one dialect) and
+  the include paths (Blaise has no include files — `{$I file.inc}` is ignored by the compiler). The run
+  configuration shows a warning when include paths are set.
+- Only the `blaise.cfg` beside the executable is read for the library sources, not `~/.blaise.cfg`.
+- Verified on Linux x86-64 with Blaise 0.16.2; Windows and macOS hosts have not been tried.
+
 ## [Unreleased] — towards 1.45.0
 
 ### Added

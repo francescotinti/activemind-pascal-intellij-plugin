@@ -345,9 +345,14 @@ Asked for by the owner. Three releases, in this order; the measurements they res
    `target/`, refined by `pasbuild resolve` when the tool is there; PasBuild goals as a run configuration;
    "build with PasBuild" for Run and Debug behind a `PascalProgramBuilder` seam; the executable in Settings;
    a PasBuild layout in the New Project wizard.
-2. **Blaise as a toolchain.** A `PascalCompilerDriver` seam with fpc behind it unchanged, then the Blaise
-   driver: probe, command line, diagnostics, RTL and standard library sources, predefined symbols. Debug
-   refuses with the reason. The grammar stays fpc's — a declared limit.
+2. **Blaise as a toolchain** — *done on `feature/pasbuild-blaise`, unreleased (towards 1.46.0)*: the
+   `PascalCompilerDriver` seam with fpc behind it unchanged; the Blaise driver (probe, command line, JSON
+   diagnostics, library sources from `blaise.cfg`, predefined symbols, no implicit units); the compiler
+   choice in Settings; Debug refuses with the reason; a PasBuild import proposes the declared compiler and
+   every PasBuild run passes `--compiler`. Tested against Blaise 0.16.2 (`BlaiseIntegrationTest` 8, plus one
+   in `PasBuildIntegrationTest` with both tools). The grammar stays fpc's — a declared limit. **Still to do
+   before 1.46.0:** the owner's manual pass in the IDE (choose Blaise, Test toolchain, Run a program, a
+   failing build, import of a project that declares `blaise`), the version bump and tag — after 1.45.0.
 3. **The Blaise dialect.** Starts from `corpusTest` over the Blaise sources; one construct at a time with
    `blaise --check` as the authority; an ADR where a construct conflicts with fpc's lexing.
 
