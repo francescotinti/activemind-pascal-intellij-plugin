@@ -94,6 +94,23 @@ class PascalToolchainConfigurableTest : BasePlatformTestCase() {
         }
     }
 
+    /** "Build with PasBuild" reads this path (ADR-0004): shown and not saved, it would build with another PasBuild. */
+    fun testApplyWritesThePasBuildPathAndResetReadsItBack() {
+        val state = com.activemind.intellij.pascal.pasbuild.PasBuildSettings.getInstance(project).state
+        val configurable = PascalToolchainConfigurable(project)
+        try {
+            configurable.pasbuildPath = "  /opt/pasbuild/pasbuild "
+            configurable.apply()
+            assertEquals("/opt/pasbuild/pasbuild", state.pasbuildExecutablePath)
+
+            state.pasbuildExecutablePath = "/usr/local/bin/pasbuild"
+            configurable.reset()
+            assertEquals("/usr/local/bin/pasbuild", configurable.pasbuildPath)
+        } finally {
+            state.pasbuildExecutablePath = ""
+        }
+    }
+
     fun testResetReadsTheStateBack() {
         val state = PascalToolchainSettings.getInstance(project).state
         state.defines = mutableListOf("A", "B")

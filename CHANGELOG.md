@@ -31,6 +31,8 @@ Engineering detail — decisions, verified facts and things deliberately left ou
   outside, so the debug information must come from `project.xml`. When that profile is missing, or passes no
   `-g`, Debug does not start and tells you the lines to add. A failed build shows the compiler's error.
 
+- **Settings → Tools → Free Pascal → PasBuild executable.** Optional; empty means the `pasbuild` on the `PATH`.
+
 ### Known limits
 - *Build with PasBuild* is off by default: an existing configuration keeps calling `fpc`. External
   dependencies (`<dependencies>`) are named in the import summary but not located, so their

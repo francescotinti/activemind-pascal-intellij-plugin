@@ -1,6 +1,8 @@
 package com.activemind.intellij.pascal.toolchain
 
 import com.activemind.intellij.pascal.PascalBundle
+import com.activemind.intellij.pascal.pasbuild.PasBuildExecutable
+import com.activemind.intellij.pascal.pasbuild.PasBuildSettings
 import com.activemind.intellij.pascal.editor.PascalEditorFont
 import com.activemind.intellij.pascal.editor.PascalEditorFontSettings
 import com.intellij.openapi.fileChooser.FileChooserDescriptorFactory
@@ -36,6 +38,8 @@ class PascalToolchainConfigurable(private val project: Project) :
     private var executablePath: String = settings.fpcExecutablePath
     private var sourceDirectory: String = settings.fpcSourceDirectory
     internal var gdbPath: String = settings.gdbExecutablePath
+    private val pasbuildSettings = PasBuildSettings.getInstance(project)
+    internal var pasbuildPath: String = pasbuildSettings.state.pasbuildExecutablePath
     private var mode: PascalMode = settings.mode
     internal var defines: String = settings.state.defines.joinToString(" ")
     internal var targetOs: String = settings.state.targetOs
@@ -78,6 +82,12 @@ class PascalToolchainConfigurable(private val project: Project) :
                     .withTitle(PascalBundle.message("settings.toolchain.gdb")),
             ).bindText(::gdbPath).align(AlignX.FILL)
         }.comment(gdbComment())
+        row(PascalBundle.message("settings.toolchain.pasbuild")) {
+            textFieldWithBrowseButton(
+                FileChooserDescriptorFactory.createSingleFileNoJarsDescriptor()
+                    .withTitle(PascalBundle.message("settings.toolchain.pasbuild")),
+            ).bindText(::pasbuildPath).align(AlignX.FILL)
+        }.comment(pasbuildComment())
 
         // The target and the defines decide which RTL directories are indexed and which `{$IFDEF}` branches
         // are live — in the editor and, from 1.28.0, in the indices. An empty target means the host, shown
@@ -149,6 +159,17 @@ class PascalToolchainConfigurable(private val project: Project) :
         return PascalBundle.message("settings.toolchain.gdb.comment", state)
     }
 
+    /** PasBuild is optional (ADR-0004): the comment says what an empty field resolves to, not that it is missing. */
+    private fun pasbuildComment(): String {
+        val detected = PascalExecutables.findOnPath(PasBuildExecutable.NAME)
+        val state = if (detected != null) {
+            PascalBundle.message("settings.toolchain.gdb.detected", detected.toString())
+        } else {
+            PascalBundle.message("settings.toolchain.pasbuild.missing")
+        }
+        return PascalBundle.message("settings.toolchain.pasbuild.comment", state)
+    }
+
     override fun apply() {
         super.apply()
         val state = settings.state
@@ -158,6 +179,7 @@ class PascalToolchainConfigurable(private val project: Project) :
         settings.fpcExecutablePath = executablePath
         settings.fpcSourceDirectory = sourceDirectory
         settings.gdbExecutablePath = gdbPath
+        pasbuildSettings.state.pasbuildExecutablePath = pasbuildPath.trim()
         settings.mode = mode
         state.targetOs = targetOs.trim()
         state.targetCpu = targetCpu.trim()
@@ -176,6 +198,7 @@ class PascalToolchainConfigurable(private val project: Project) :
         executablePath = settings.fpcExecutablePath
         sourceDirectory = settings.fpcSourceDirectory
         gdbPath = settings.gdbExecutablePath
+        pasbuildPath = pasbuildSettings.state.pasbuildExecutablePath
         mode = settings.mode
         defines = settings.state.defines.joinToString(" ")
         targetOs = settings.state.targetOs
