@@ -35,6 +35,10 @@ class PascalToolchainConfigurable(private val project: Project) :
     private val settings = PascalToolchainSettings.getInstance(project)
     private val status = JLabel(" ")
     private val pasbuildStatus = JLabel(" ")
+    private val blaiseStatus = JLabel(" ")
+
+    /** Like [executableField]: the button tests the Blaise path in front of the user. */
+    private var blaiseField: TextFieldWithBrowseButton? = null
 
     /** Like [executableField]: the button tests the PasBuild path in front of the user. */
     private var pasbuildField: TextFieldWithBrowseButton? = null
@@ -43,6 +47,8 @@ class PascalToolchainConfigurable(private val project: Project) :
 
     private var executablePath: String = settings.fpcExecutablePath
     private var sourceDirectory: String = settings.fpcSourceDirectory
+    internal var compilerKind: PascalCompilerKind = settings.compilerKind
+    internal var blaisePath: String = settings.state.blaiseExecutablePath
     internal var gdbPath: String = settings.gdbExecutablePath
     private val pasbuildSettings = PasBuildSettings.getInstance(project)
     internal var pasbuildPath: String = pasbuildSettings.state.pasbuildExecutablePath
@@ -63,6 +69,12 @@ class PascalToolchainConfigurable(private val project: Project) :
     private var executableField: TextFieldWithBrowseButton? = null
 
     override fun createPanel() = panel {
+        row(PascalBundle.message("settings.toolchain.compiler")) {
+            comboBox(PascalCompilerKind.entries.toList()).bindItem(
+                { compilerKind },
+                { compilerKind = it ?: PascalCompilerKind.FPC },
+            )
+        }.comment(PascalBundle.message("settings.toolchain.compiler.comment"))
         row(PascalBundle.message("settings.toolchain.executable")) {
             textFieldWithBrowseButton(
                 FileChooserDescriptorFactory.createSingleFileNoJarsDescriptor()
@@ -82,6 +94,13 @@ class PascalToolchainConfigurable(private val project: Project) :
                     .withTitle(PascalBundle.message("settings.toolchain.sources")),
             ).bindText(::sourceDirectory).align(AlignX.FILL)
         }.comment(sourcesComment())
+        row(PascalBundle.message("settings.toolchain.blaise")) {
+            textFieldWithBrowseButton(
+                FileChooserDescriptorFactory.createSingleFileNoJarsDescriptor()
+                    .withTitle(PascalBundle.message("settings.toolchain.blaise")),
+            ).bindText(::blaisePath).align(AlignX.FILL)
+                .applyToComponent { blaiseField = this }
+        }.comment(PascalBundle.message("settings.toolchain.blaise.comment"))
         row(PascalBundle.message("settings.toolchain.gdb")) {
             textFieldWithBrowseButton(
                 FileChooserDescriptorFactory.createSingleFileNoJarsDescriptor()
@@ -118,6 +137,7 @@ class PascalToolchainConfigurable(private val project: Project) :
             button(PascalBundle.message("settings.toolchain.test")) { probeInBackground() }
         }
         row { cell(status).align(AlignX.FILL) }
+        row { cell(blaiseStatus).align(AlignX.FILL) }
         row { cell(pasbuildStatus).align(AlignX.FILL) }
 
         // The platform has no per-language font, so this is the plugin's own override rather than an
@@ -183,7 +203,11 @@ class PascalToolchainConfigurable(private val project: Project) :
         val state = settings.state
         val configurationChanged = settings.mode != mode ||
             state.targetOs != targetOs.trim() || state.targetCpu != targetCpu.trim() ||
-            state.defines != parseDefines(defines)
+            state.defines != parseDefines(defines) ||
+            // Another compiler defines other symbols and imports other units (ADR-0004, 0-bis 14).
+            settings.compilerKind != compilerKind
+        settings.compilerKind = compilerKind
+        state.blaiseExecutablePath = blaisePath.trim()
         settings.fpcExecutablePath = executablePath
         settings.fpcSourceDirectory = sourceDirectory
         settings.gdbExecutablePath = gdbPath
@@ -205,6 +229,8 @@ class PascalToolchainConfigurable(private val project: Project) :
     override fun reset() {
         executablePath = settings.fpcExecutablePath
         sourceDirectory = settings.fpcSourceDirectory
+        compilerKind = settings.compilerKind
+        blaisePath = settings.state.blaiseExecutablePath
         gdbPath = settings.gdbExecutablePath
         pasbuildPath = pasbuildSettings.state.pasbuildExecutablePath
         mode = settings.mode
@@ -226,24 +252,34 @@ class PascalToolchainConfigurable(private val project: Project) :
         val candidate = candidatePath()
         if (candidate.isEmpty()) status.text = statusForCandidate()
         val pasbuildCandidate = pasbuildCandidatePath()
+        val blaiseCandidate = blaiseCandidatePath()
 
         object : Task.Backgroundable(project, PascalBundle.message("settings.toolchain.test"), true) {
             private var result: PascalToolchainProbe? = null
             private var pasbuild: PasBuildProbeResult? = null
+            private var blaise: BlaiseProbeResult? = null
 
             override fun run(indicator: ProgressIndicator) {
                 indicator.isIndeterminate = true
                 if (candidate.isNotEmpty()) result = PascalToolchainDetector.probe(Path.of(candidate))
                 // Optional (ADR-0004): no PasBuild anywhere is not something to report on this button.
                 pasbuild = pasbuildToProbe(pasbuildCandidate)?.let(PasBuildProbe::probe)
+                // Only a path somebody typed: Blaise is not looked for on the machine.
+                blaise = blaiseCandidate.takeIf { it.isNotEmpty() }
+                    ?.let { runCatching { Path.of(it) }.getOrNull() }
+                    ?.let(BlaiseProbe::probe)
             }
 
             override fun onSuccess() {
                 if (candidate.isNotEmpty()) status.text = describe(result)
                 pasbuildStatus.text = pasbuild?.let(PasBuildProbe::describe) ?: " "
+                blaiseStatus.text = blaise?.let(BlaiseProbe::describe) ?: " "
             }
         }.queue()
     }
+
+    /** What the button will probe for Blaise: the field's own text, like [candidatePath]. */
+    internal fun blaiseCandidatePath(): String = (blaiseField?.text ?: blaisePath).trim()
 
     /** What the button will probe for PasBuild: the field's own text, like [candidatePath]. */
     internal fun pasbuildCandidatePath(): String = (pasbuildField?.text ?: pasbuildPath).trim()

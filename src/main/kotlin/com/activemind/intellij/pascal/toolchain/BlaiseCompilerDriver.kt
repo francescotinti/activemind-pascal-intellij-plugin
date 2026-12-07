@@ -32,6 +32,9 @@ object BlaiseCompilerDriver : PascalCompilerDriver {
     override fun describe(message: PascalCompilerMessage, fileOfUnit: (String) -> Path?): String =
         BlaiseDiagnostics.describe(message, fileOfUnit)
 
+    /** Blaise emits OPDF for its own debugger, `pdr`; there is no DWARF for GDB to read (ADR-0004). */
+    override val debuggableWithGdb: Boolean get() = false
+
     /** The include paths: Blaise has no include files (`{$I x.inc}` compiles as a comment, measured on 0.16.2). */
     override fun settingsWithoutEffect(state: PascalToolchainState): List<String> {
         val includePaths = state.includePaths.count { it.isNotBlank() }

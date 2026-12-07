@@ -62,6 +62,12 @@ interface PascalCompilerDriver {
         defines: Collection<String> = emptyList(),
     ): PascalConditionalConfiguration
 
+    /**
+     * Whether GDB reads the debug information this compiler emits. The Debug runner asks before building
+     * (ADR-0003: the decision is here, not in the XDebugger adapter).
+     */
+    val debuggableWithGdb: Boolean get() = true
+
     /** The symbols the free-text extra arguments define, in this compiler's spellings. */
     fun definesIn(extraArguments: String): Set<String>
 

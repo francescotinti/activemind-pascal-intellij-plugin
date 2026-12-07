@@ -39,6 +39,8 @@ class PascalDebugRunner : GenericProgramRunner<RunnerSettings>() {
         val configuration = environment.runProfile as PascalRunConfiguration
         val project = environment.project
 
+        refusalOf(configuration)?.let { throw ExecutionException(it) }
+
         val gdb = GdbExecutable.resolve(PascalToolchainSettings.getInstance(project).state)
             ?: throw ExecutionException(PascalBundle.message("debug.error.noGdb"))
 
@@ -58,5 +60,14 @@ class PascalDebugRunner : GenericProgramRunner<RunnerSettings>() {
 
     companion object {
         const val RUNNER_ID = "PascalDebugRunner"
+
+        /**
+         * Why this configuration cannot be debugged, or null when it can. Said when Debug is pressed and
+         * before anything is built: a session GDB cannot read would start, stop nowhere and explain nothing.
+         */
+        fun refusalOf(configuration: PascalRunConfiguration): String? {
+            val driver = PascalToolchainSettings.getInstance(configuration.project).driver
+            return if (driver.debuggableWithGdb) null else PascalBundle.message("debug.error.compilerNotDebuggable", driver.kind.displayName)
+        }
     }
 }

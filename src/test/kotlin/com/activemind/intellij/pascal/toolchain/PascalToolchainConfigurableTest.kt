@@ -20,6 +20,9 @@ class PascalToolchainConfigurableTest : BasePlatformTestCase() {
             state.defines = mutableListOf()
             state.targetOs = ""
             state.targetCpu = ""
+            state.compilerKind = PascalCompilerKind.FPC.name
+            state.blaiseExecutablePath = ""
+            com.activemind.intellij.pascal.project.PascalLibraryRoots.getInstance(project).refresh()
             com.activemind.intellij.pascal.project.PascalDefinesSettings.getInstance(project).configurationChanged()
         } finally {
             super.tearDown()
@@ -111,6 +114,49 @@ class PascalToolchainConfigurableTest : BasePlatformTestCase() {
         }
     }
 
+    /**
+     * Choosing the compiler (ADR-0004) changes which symbols are defined and which sources are indexed:
+     * the page must write both fields and announce it (0-bis 14), or stubs built for fpc outlive the choice.
+     */
+    fun testApplyWritesTheCompilerAndItsPathAndAnnouncesTheChange() {
+        val settings = PascalToolchainSettings.getInstance(project)
+        val defines = com.activemind.intellij.pascal.project.PascalDefinesSettings.getInstance(project)
+        val configurable = PascalToolchainConfigurable(project)
+        val before = defines.tracker.modificationCount
+
+        configurable.compilerKind = PascalCompilerKind.BLAISE
+        configurable.blaisePath = "  /opt/blaise/blaise "
+        configurable.apply()
+
+        assertEquals(PascalCompilerKind.BLAISE, settings.compilerKind)
+        assertEquals("/opt/blaise/blaise", settings.state.blaiseExecutablePath)
+        assertTrue("a change of compiler is a change of configuration", defines.tracker.modificationCount > before)
+        assertEquals(
+            com.activemind.intellij.pascal.directives.PascalDefineState.DEFINED,
+            defines.configurationFor(null, "program P; begin end.").stateOf("BLAISE"),
+        )
+
+        val unchanged = defines.tracker.modificationCount
+        configurable.apply()
+        assertEquals("applying the same values again announces nothing", unchanged, defines.tracker.modificationCount)
+
+        settings.compilerKind = PascalCompilerKind.FPC
+        settings.state.blaiseExecutablePath = "/elsewhere/blaise"
+        configurable.reset()
+        assertEquals(PascalCompilerKind.FPC, configurable.compilerKind)
+        assertEquals("/elsewhere/blaise", configurable.blaisePath)
+    }
+
+    /** Test probes the Blaise path that is typed; an empty field has nothing to probe — Blaise is optional. */
+    fun testTheBlaiseProbeUsesWhatWasTyped() {
+        val configurable = PascalToolchainConfigurable(project)
+        val fields = UIUtil.findComponentsOfType(configurable.createPanel(), TextFieldWithBrowseButton::class.java)
+
+        assertEquals("", configurable.blaiseCandidatePath())
+        fields[2].text = "  /nowhere/blaise "
+        assertEquals("/nowhere/blaise", configurable.blaiseCandidatePath())
+    }
+
     fun testResetReadsTheStateBack() {
         val state = PascalToolchainSettings.getInstance(project).state
         state.defines = mutableListOf("A", "B")
@@ -140,9 +186,9 @@ class PascalToolchainConfigurableTest : BasePlatformTestCase() {
         val configurable = PascalToolchainConfigurable(project)
         val panel = configurable.createPanel()
         val fields = UIUtil.findComponentsOfType(panel, TextFieldWithBrowseButton::class.java)
-        // fpc, FPC sources, gdb, PasBuild — in the order of the page.
-        assertEquals(4, fields.size)
-        val field = fields[3]
+        // fpc, FPC sources, Blaise, gdb, PasBuild — in the order of the page.
+        assertEquals(5, fields.size)
+        val field = fields[4]
 
         field.text = "  /nowhere/pasbuild "
 
