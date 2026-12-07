@@ -1,13 +1,9 @@
 package com.activemind.intellij.pascal.lazarus
 
+import com.activemind.intellij.pascal.util.PascalSafeXml
 import com.intellij.openapi.diagnostic.logger
 import org.w3c.dom.Element
-import org.w3c.dom.Node
 import java.io.File
-import java.io.StringReader
-import javax.xml.XMLConstants
-import javax.xml.parsers.DocumentBuilderFactory
-import org.xml.sax.InputSource
 
 private val LOG = logger<LazarusProjectReader>()
 
@@ -147,34 +143,9 @@ object LazarusProjectReader {
 
     // ------------------------------------------------------------------ XML
 
-    /**
-     * Parsing, hardened per §27.2: no DTD, no external entities, no network.
-     *
-     * `disallow-doctype-decl` refuses the whole file when a DOCTYPE is present rather than merely
-     * declining to expand it. A project file has no legitimate use for one, so its presence is the attack
-     * rather than an inconvenience, and refusing outright leaves no expansion path to reason about.
-     */
+    /** Parsing is [PascalSafeXml]'s: hardened per §27.2, shared with every other project file reader. */
     private fun parse(xml: String): Element? =
-        try {
-            val factory = DocumentBuilderFactory.newInstance().apply {
-                setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true)
-                setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
-                setFeature("http://xml.org/sax/features/external-general-entities", false)
-                setFeature("http://xml.org/sax/features/external-parameter-entities", false)
-                setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false)
-                setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, "")
-                setAttribute(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "")
-                isXIncludeAware = false
-                isExpandEntityReferences = false
-                isNamespaceAware = false
-            }
-            val builder = factory.newDocumentBuilder()
-            builder.setEntityResolver { _, _ -> InputSource(StringReader("")) }
-            builder.parse(InputSource(StringReader(xml))).documentElement
-        } catch (e: Exception) {
-            LOG.debug("not a readable Lazarus project file", e)
-            null
-        }
+        PascalSafeXml.parse(xml).also { if (it == null) LOG.debug("not a readable Lazarus project file") }
 
     private fun Element.child(name: String): Element? =
         children().firstOrNull { it.tagName == name }
@@ -187,11 +158,7 @@ object LazarusProjectReader {
     private fun Element.repeated(name: String): List<Element> =
         children().filter { it.tagName == name || it.tagName.startsWith(name) && it.tagName.drop(name.length).all(Char::isDigit) }
 
-    private fun Element.children(): List<Element> =
-        (0 until childNodes.length)
-            .map { childNodes.item(it) }
-            .filterIsInstance<Element>()
-            .filter { it.nodeType == Node.ELEMENT_NODE }
+    private fun Element.children(): List<Element> = PascalSafeXml.childrenOf(this)
 
     private fun Element.value(): String? = getAttribute("Value").ifEmpty { null }
 }
