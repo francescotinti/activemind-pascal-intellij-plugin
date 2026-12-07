@@ -28,6 +28,11 @@ data class PasBuildImportPlan(
     val executable: Path?,
     /** Everything the import noticed and did not act on, in the user's language. Never silently dropped. */
     val warnings: List<String>,
+    /**
+     * Directories outside the project whose sources the project compiles against, as `pasbuild resolve`
+     * located them: indexed as a read-only library, never as content. Empty when the tool was not asked.
+     */
+    val libraryRoots: List<Path> = emptyList(),
 ) {
     val isEmpty: Boolean
         get() = sourceRoots.isEmpty() && testRoots.isEmpty() && defines.isEmpty() && mainSource == null
@@ -40,17 +45,26 @@ object PasBuildImport {
      * @param isDefined whether a condition symbol of a `<path condition="…">` holds for the configured
      *   target; `null` when that cannot be told.
      * @param windows whether the target's executables carry `.exe`.
-     * @param isDirectory injected so the plan is decided without a disk in the tests.
+     * @param resolved what `pasbuild resolve` answered for the same profiles, when it was asked: its
+     *   directories, defines and executable replace the estimate module by module, and it is the only
+     *   source of [PasBuildImportPlan.libraryRoots]. A module it does not mention keeps its estimate.
+     * @param holdsSources whether a directory has Pascal sources directly in it.
+     * @param isDirectory injected, last, so the plan is decided without a disk in the tests.
      */
     fun plan(
         reactor: PasBuildReactor,
         activeProfiles: List<String> = emptyList(),
         isDefined: (String) -> Boolean? = { null },
         windows: Boolean = false,
+        resolved: PasBuildResolved? = null,
+        holdsSources: (Path) -> Boolean = ::holdsSources,
         isDirectory: (Path) -> Boolean = { Files.isDirectory(it) },
     ): PasBuildImportPlan {
         val warnings = mutableListOf<String>()
         val modules = reactor.buildable
+        val answers = resolved?.modules.orEmpty().associateBy { it.directory }
+        fun answerFor(module: PasBuildModule): PasBuildResolvedModule? = answers[module.directory.normalize()]
+        fun sourceOf(module: PasBuildModule): Path = answerFor(module)?.sourceDirectory ?: module.sourceDirectory
 
         reactor.problems.forEach { problem ->
             val key = when (problem.kind) {
@@ -68,9 +82,10 @@ object PasBuildImport {
             }
         }
 
-        val sourceRoots = modules.map { it.sourceDirectory }.filter(isDirectory).distinct()
+        val sourceRoots = modules.map(::sourceOf).filter(isDirectory).distinct()
         // A source directory of `.` holds the tests too; a root cannot be both, and the sources win.
-        val testRoots = modules.map { it.testSourceDirectory }.filter(isDirectory).distinct() - sourceRoots.toSet()
+        val testRoots = modules.map { answerFor(it)?.testSourceDirectory ?: it.testSourceDirectory }
+            .filter(isDirectory).distinct() - sourceRoots.toSet()
 
         val defines = LinkedHashMap<String, String>()
         fun define(symbol: String) = defines.putIfAbsent(symbol.lowercase(), symbol)
@@ -79,6 +94,7 @@ object PasBuildImport {
             module.project.defines.forEach(::define)
             profiles.mapNotNull(module.project::profile).flatMap { it.defines }.forEach(::define)
         }
+        resolved?.modules?.flatMap { it.defines }?.forEach(::define)
 
         modules.forEach { module ->
             (module.project.unitPaths + module.project.includePaths).distinct().forEach { path ->
@@ -88,12 +104,21 @@ object PasBuildImport {
                 if (!holds) {
                     warnings += PascalBundle.message(
                         "pasbuild.import.warning.conditionalPath",
-                        module.sourceDirectory.resolve(path.path).normalize(),
+                        sourceOf(module).resolve(path.path).normalize(),
                         condition,
                     )
                 }
             }
-            if (module.project.dependencies.isNotEmpty()) {
+            val answer = answerFor(module)
+            answer?.dependencies?.filter { it.sourceDirectory == null }?.forEach { dependency ->
+                warnings += PascalBundle.message(
+                    "pasbuild.import.warning.compiledDependency",
+                    module.project.name ?: module.directory.fileName,
+                    listOfNotNull(dependency.name, dependency.version).joinToString(" "),
+                )
+            }
+            // What the tool answered for is said above, dependency by dependency.
+            if (answer == null && module.project.dependencies.isNotEmpty()) {
                 warnings += PascalBundle.message(
                     "pasbuild.import.warning.dependencies",
                     module.project.name ?: module.directory.fileName,
@@ -126,14 +151,49 @@ object PasBuildImport {
             projectFile = reactor.root.projectFile,
             sourceRoots = sourceRoots,
             testRoots = testRoots,
-            excludedRoots = modules.map { it.outputDirectory }.distinct() - sourceRoots.toSet(),
+            excludedRoots = modules.map { answerFor(it)?.outputDirectory ?: it.outputDirectory }.distinct() - sourceRoots.toSet(),
             defines = defines.values.toList(),
             activeProfiles = profiles,
-            mainSource = application?.let { it.sourceDirectory.resolve(it.project.mainSource!!).normalize() },
-            executable = application?.let { executableOf(it, windows) },
+            mainSource = application?.let { sourceOf(it).resolve(it.project.mainSource!!).normalize() },
+            executable = application?.let { answerFor(it)?.executable ?: executableOf(it, windows) },
             warnings = warnings,
+            libraryRoots = resolved?.let { libraryRootsOf(reactor, it, isDirectory, holdsSources) }.orEmpty(),
         )
     }
+
+    /**
+     * The directories outside every module of the reactor that hold sources the project compiles
+     * against: a sibling's source directory PasBuild names as such, and any unit path with Pascal files
+     * directly in it. A unit path of compiled units only — an installed dependency — is not one: there
+     * is nothing in it the editor can read. A root under another root is already covered by it.
+     */
+    private fun libraryRootsOf(
+        reactor: PasBuildReactor,
+        resolved: PasBuildResolved,
+        isDirectory: (Path) -> Boolean,
+        holdsSources: (Path) -> Boolean,
+    ): List<Path> {
+        val projectDirectories = reactor.modules.map { it.directory.normalize() }
+        fun outside(path: Path) = projectDirectories.none { path.startsWith(it) }
+
+        val declared = resolved.modules.flatMap { it.dependencies }.mapNotNull { it.sourceDirectory }
+        val unitPaths = resolved.modules.flatMap { it.unitPaths }
+        val candidates = (declared.filter(isDirectory) + unitPaths.filter { isDirectory(it) && holdsSources(it) })
+            .distinct()
+            .filter(::outside)
+        return candidates
+            .filter { root -> candidates.none { other -> other != root && root.startsWith(other) } }
+            .take(MAX_LIBRARY_ROOTS)
+    }
+
+    /** Whether [directory] has a Pascal source directly in it; a bounded look, not a walk. */
+    fun holdsSources(directory: Path): Boolean = runCatching {
+        Files.newDirectoryStream(directory).use { entries ->
+            entries.asSequence().take(MAX_ENTRIES_LOOKED_AT).any { entry ->
+                entry.fileName.toString().substringAfterLast('.', "").lowercase() in SOURCE_EXTENSIONS
+            }
+        }
+    }.getOrDefault(false)
 
     /** `<outputDirectory>/<executableName>`, with `.exe` on Windows — what `pasbuild resolve` reports. */
     fun executableOf(module: PasBuildModule, windows: Boolean): Path? {
@@ -142,4 +202,9 @@ object PasBuildImport {
     }
 
     private const val FPC = "fpc"
+
+    /** More than any project declares; a bound on what another program's answer can make the IDE index. */
+    const val MAX_LIBRARY_ROOTS = 64
+    private const val MAX_ENTRIES_LOOKED_AT = 5000
+    private val SOURCE_EXTENSIONS = setOf("pas", "pp", "inc", "lpr", "dpr")
 }

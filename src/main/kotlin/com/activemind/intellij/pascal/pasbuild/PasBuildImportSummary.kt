@@ -12,6 +12,7 @@ object PasBuildImportSummary {
         section("pasbuild.import.summary.sourceRoots", plan.sourceRoots.map(Path::toString))
         section("pasbuild.import.summary.testRoots", plan.testRoots.map(Path::toString))
         section("pasbuild.import.summary.excludedRoots", plan.excludedRoots.map(Path::toString))
+        section("pasbuild.import.summary.libraryRoots", plan.libraryRoots.map(Path::toString))
         section("pasbuild.import.summary.profiles", plan.activeProfiles)
         section("pasbuild.import.summary.defines", plan.defines)
         section("pasbuild.import.summary.mainSource", listOfNotNull(plan.mainSource?.toString()))

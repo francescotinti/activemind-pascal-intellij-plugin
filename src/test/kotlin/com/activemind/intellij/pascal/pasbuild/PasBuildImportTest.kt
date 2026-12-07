@@ -201,4 +201,107 @@ class PasBuildImportTest {
         assertTrue(plan.isEmpty)
         assertTrue(plan.warnings.single(), plan.warnings.single().contains("gone"))
     }
+
+    // --- refined by `pasbuild resolve` ---------------------------------------------------------
+
+    private val outside: Path = Paths.get("/elsewhere").toAbsolutePath()
+
+    private fun resolvedModule(
+        directory: Path = base,
+        defines: List<String> = emptyList(),
+        unitPaths: List<Path> = emptyList(),
+        dependencies: List<PasBuildResolvedDependency> = emptyList(),
+        source: String = "src/main/pascal",
+        executable: String? = "target/demo",
+    ) = PasBuildResolvedModule(
+        name = "demo",
+        directory = directory,
+        type = PasBuildProjectType.APPLICATION,
+        defines = defines,
+        unitPaths = unitPaths,
+        dependencies = dependencies,
+        sourceDirectory = directory.resolve(source),
+        testSourceDirectory = directory.resolve("src/test/pascal"),
+        outputDirectory = directory.resolve("target"),
+        executable = executable?.let(directory::resolve),
+    )
+
+    private fun refined(
+        reactor: PasBuildReactor,
+        module: PasBuildResolvedModule,
+        withSources: Set<Path> = emptySet(),
+    ): PasBuildImportPlan =
+        PasBuildImport.plan(
+            reactor = reactor,
+            isDirectory = { true },
+            resolved = PasBuildResolved(listOf(module)),
+            holdsSources = { it in withSources },
+        )
+
+    @Test
+    fun `without the tool's answer no library is promised`() {
+        assertTrue(plan(reactor("project.xml" to single)).libraryRoots.isEmpty())
+    }
+
+    @Test
+    fun `the tool's defines, directories and executable replace the estimate`() {
+        val module = resolvedModule(defines = listOf("APPDEF", "FROMTOOL"), source = "source", executable = "bin/demo.exe")
+
+        val plan = refined(reactor("project.xml" to single), module)
+
+        assertEquals(listOf("APPDEF", "FROMTOOL"), plan.defines)
+        assertEquals(listOf(file("source")), plan.sourceRoots)
+        assertEquals(file("bin/demo.exe"), plan.executable)
+        assertEquals("the entry point follows the tool's source directory", file("source/Main.pas"), plan.mainSource)
+    }
+
+    @Test
+    fun `a unit path outside the project that holds sources becomes a library root, once`() {
+        val sources = outside.resolve("lib/src")
+        val compiled = outside.resolve("repo/core/1.0.0/units")
+        val module = resolvedModule(unitPaths = listOf(file("src/main/pascal"), sources, compiled, sources, file("target/units")))
+
+        val plan = refined(reactor("project.xml" to single), module, withSources = setOf(sources, file("src/main/pascal")))
+
+        assertEquals("not the compiled units, and nothing of the project itself", listOf(sources), plan.libraryRoots)
+    }
+
+    @Test
+    fun `a local dependency's source directory outside the project is a library root, and covers what is under it`() {
+        val sibling = outside.resolve("core/src/main/pascal")
+        val module = resolvedModule(
+            unitPaths = listOf(sibling.resolve("util")),
+            dependencies = listOf(PasBuildResolvedDependency("core", "1.0.0", "local", sibling)),
+        )
+
+        val plan = refined(reactor("project.xml" to single), module, withSources = setOf(sibling.resolve("util")))
+
+        assertEquals(listOf(sibling), plan.libraryRoots)
+        assertTrue(plan.warnings.toString(), plan.warnings.isEmpty())
+    }
+
+    @Test
+    fun `a dependency that comes as compiled units is named, with what that means`() {
+        val xml = single.replace("</project>", "<dependencies><dependency><name>core</name><version>1.0.0</version></dependency></dependencies></project>")
+        val module = resolvedModule(
+            unitPaths = listOf(outside.resolve("repo/core/1.0.0/units")),
+            dependencies = listOf(PasBuildResolvedDependency("core", "1.0.0", "external", null)),
+        )
+
+        val plan = refined(reactor("project.xml" to xml), module)
+
+        assertTrue(plan.libraryRoots.isEmpty())
+        val warning = plan.warnings.single()
+        assertTrue(warning, warning.contains("core") && warning.contains("1.0.0") && warning.contains("compiled"))
+    }
+
+    @Test
+    fun `a module the tool did not answer for keeps its estimate`() {
+        val elsewhere = resolvedModule(directory = outside.resolve("other"))
+
+        val plan = refined(reactor("project.xml" to single), elsewhere)
+
+        assertEquals(listOf(file("src/main/pascal")), plan.sourceRoots)
+        assertEquals(file("target/demo"), plan.executable)
+    }
 }

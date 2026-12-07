@@ -22,6 +22,7 @@ class PasBuildImportSummaryTest {
                 mainSource = base.resolve("src/main/pascal/Main.pas"),
                 executable = base.resolve("target/demo"),
                 warnings = listOf("something worth knowing"),
+                libraryRoots = listOf(base.resolveSibling("core/src/main/pascal")),
             ),
         )
 
@@ -31,6 +32,7 @@ class PasBuildImportSummaryTest {
         assertTrue(text, text.contains(base.resolve("target/demo").toString()))
         assertTrue(text, text.contains("something worth knowing"))
         assertTrue(text, text.contains("Source roots:"))
+        assertTrue(text, text.contains(base.resolveSibling("core/src/main/pascal").toString()))
         assertFalse("no test roots, no section for them", text.contains("Test source roots:"))
     }
 }
