@@ -105,8 +105,25 @@ import static com.activemind.intellij.pascal.psi.PascalTypes.*;
     return real ? REAL_LITERAL : INTEGER_LITERAL;
   }
 
+  /**
+   * Free Pascal's reserved words that Blaise does not reserve: there each is an ordinary name — measured on
+   * 0.16.2 by declaring a variable of that name — and the construct it opens in Free Pascal does not exist
+   * (`with`, `goto`/`label`, `generic`/`specialize`, `resourcestring`, `exports`, `library`, `constref`,
+   * `dispinterface`, `package`, the `file` type). Read as identifiers in the Blaise dialect, the grammar
+   * rules that need the keyword cannot start, and `Exports: TDictionary<…>` is the variable it is
+   * (`rtl-src/blaise.linker.pe.pas`). Not here although Blaise allows them as names: `forward`, `inline`,
+   * `on`, `property`, `object`, `operator` — Blaise has those constructs too, and the grammar needs the token.
+   */
+  private static final java.util.Set<String> NOT_RESERVED_IN_BLAISE = java.util.Set.of(
+      "with", "goto", "label", "generic", "specialize", "resourcestring", "exports", "library",
+      "constref", "dispinterface", "package", "file");
+
   private IElementType keywordOrIdentifier() {
-    IElementType keyword = KEYWORDS.get(yytext().toString().toLowerCase(Locale.ROOT));
+    String word = yytext().toString().toLowerCase(Locale.ROOT);
+    if (blaise && NOT_RESERVED_IN_BLAISE.contains(word)) {
+      return IDENTIFIER;
+    }
+    IElementType keyword = KEYWORDS.get(word);
     return keyword != null ? keyword : IDENTIFIER;
   }
 
@@ -182,7 +199,8 @@ LINE_COMMENT_TXT = "//" [^\r\n]*
   "(*"                  { tokenStart = zzStartRead; yybegin(PAREN_COMMENT); }
 
   // Before the numeric rules: an escaped identifier and an octal literal share the '&' opener.
-  {ESCAPED_IDENT}       { return IDENTIFIER; }
+  // Blaise has no `&name` escape ("Unexpected symbol '&'", measured): there the ampersand stands alone.
+  {ESCAPED_IDENT}       { if (blaise) { yypushback(yylength() - 1); return TokenType.BAD_CHARACTER; } return IDENTIFIER; }
 
   {REAL}                { return REAL_LITERAL; }
   {DIGITS}              { return INTEGER_LITERAL; }

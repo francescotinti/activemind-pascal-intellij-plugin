@@ -42,6 +42,17 @@ knows, and every later dialect would widen it further. The owner stopped it on s
    under Free Pascal, where it is a syntax error.
 6. **What Free Pascal itself accepts is not dialect.** The `asm … end` routine body found by the same
    measurement is fpc's syntax, missing for fpc too: a plain fix, for every file.
+7. **The guard works in both directions** (added 2026-12-07, after the owner was shown that the dialect so
+   far only *added*). What Blaise 0.16.2 refuses is refused in a Blaise project: `<<freePascalDialect>>`
+   stands in front of each such form where it is used (program parameters, `uses … in`, `absolute`,
+   `string[N]`, helpers, variant records, the interface GUID, `object` types, `class var`, a bare
+   `inherited;`, `+=` and its kin), and the lexer reads as identifiers the words Blaise does not reserve
+   (`with`, `goto`, `label`, `generic`, `specialize`, `resourcestring`, `exports`, `library`, `constref`,
+   `dispinterface`, `package`, `file`) and has no `&name` escape. Each was measured with `blaise --check`;
+   `PascalBlaiseOmissionsTest` runs one table both ways. Blaise's own sources are the control: 162 of 162
+   files clean after the change, so nothing Blaise uses was taken away. **Still read in a Blaise project,
+   declared:** a global `operator` declaration, a call without `()`, a `var` section declaring several
+   names inline, and everything Blaise refuses for its meaning rather than its shape.
 
 ## Consequences
 

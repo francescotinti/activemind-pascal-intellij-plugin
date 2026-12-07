@@ -97,6 +97,14 @@ public class PascalParserUtil extends GeneratedParserUtilBase {
     }
 
     /**
+     * The mirror of [blaiseDialect]: true unless the file is read as Blaise. In front of each form Blaise
+     * does not have, so that a Blaise project is told what its compiler will tell it (ADR-0005, point 7).
+     */
+    public static boolean freePascalDialect(PsiBuilder builder, int level) {
+        return !blaiseDialect(builder, level);
+    }
+
+    /**
      * Blaise's `static` in front of a routine keyword (ADR-0005): `static function Make: T;`.
      *
      * `static` is an identifier to the lexer and a legal name in both languages, so three things must hold

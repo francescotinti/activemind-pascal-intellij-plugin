@@ -129,8 +129,11 @@ class PascalStubDefinition : LanguageStubDefinition {
      * anonymous routines, a `var` among statements — behind the same guard.
      *
      * Version 20 is a grammar change: a class body does not begin at the `;` that ends `E = class(TObject);`.
+     *
+     * Version 21 is a grammar change: the forms Blaise does not have are behind the Free-Pascal-only
+     * guard (ADR-0005), so a Blaise project's files parse into a different tree; a Free Pascal file does not.
      */
-    override val stubVersion: Int get() = 20
+    override val stubVersion: Int get() = 21
 
     override val builder: StubBuilder get() = PascalStubBuilder()
 }

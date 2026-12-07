@@ -137,11 +137,18 @@ private libraryFile ::= libraryHeader usesClause? declaration* block '.'?
 private fragmentFile ::= fragmentItem*
 private fragmentItem ::= declaration | statement | COMPILER_DIRECTIVE
 
+// --- What Blaise does not have (ADR-0005, point 7) -------------------------------------------------------
+// `<<freePascalDialect>>` is the guard's mirror image: true everywhere but in a Blaise project. It stands in
+// front of each form Blaise 0.16.2 refuses (measured, one by one), at the place the form is USED, so no pin
+// inside the rule moves and a Free Pascal file takes exactly the path it took before. The words Blaise does
+// not reserve at all (`with`, `goto`, `label`, `generic`, `specialize`, `resourcestring`, `exports`,
+// `library`, `constref`, `dispinterface`, `package`, `file`) are handled in the lexer instead: there they
+// are identifiers, and the rules that need the keyword cannot start.
 programHeader ::= PROGRAM qualifiedName programParams? ';' { pin=1 }
 unitHeader ::= UNIT qualifiedName ';' { pin=1 }
 libraryHeader ::= LIBRARY qualifiedName ';' { pin=1 }
 
-private programParams ::= '(' identifierList? ')'
+private programParams ::= <<freePascalDialect>> '(' identifierList? ')'
 
 // ============================================================================
 // Sections
@@ -153,7 +160,7 @@ initializationSection ::= INITIALIZATION statementList? { pin=1 }
 finalizationSection ::= FINALIZATION statementList? { pin=1 }
 
 usesClause ::= USES usesItem (',' usesItem)* ';' { pin=1 recoverWhile=usesRecover }
-usesItem ::= qualifiedName (IN STRING_LITERAL)?
+usesItem ::= qualifiedName (<<freePascalDialect>> IN STRING_LITERAL)?
 // INITIALIZATION and FINALIZATION belong here: Grammar-Kit runs the recovery after the clause whether it
 // succeeded or not, and an `implementation uses …;` followed directly by `initialization` (`classes.pp`) had its
 // initialization section eaten as debris of the uses clause.
@@ -219,7 +226,7 @@ varSection ::= VAR varDecl* { pin=1 }
 threadVarSection ::= THREADVAR varDecl* { pin=1 }
 // `Word0: LongWord absolute Key;` overlays a variable on another; `cvar; public name '_X';` after the `;` are the
 // variable directives the RTL puts on its exported globals (`sysutils.pp`, `objpas.pp`). `absolute` is contextual.
-varDecl ::= identifierList ':' typeRef (absoluteClause | '=' expr)? hintDirective* ';' callingConvention? variableDirective*
+varDecl ::= identifierList ':' typeRef (<<freePascalDialect>> absoluteClause | '=' expr)? hintDirective* ';' callingConvention? variableDirective*
           { pin=2 recoverWhile=memberRecover }
 // Both PUBLIC, for the reason hintDirective is: a private rule leaves `absolute`/`cvar` as direct IDENTIFIER
 // children of the declaration, and `nameIdentifierOf` would call the variable `absolute`.
@@ -356,7 +363,7 @@ distinctType ::= TYPE typeRef { pin=1 }
 
 // `string[8]` (short string with a length), `AnsiString(CP_UTF8)` (a codepage string, `systemh.inc`): the
 // suffix is part of the type, never of what follows — nothing legal puts `(` or `[` right after a type name.
-simpleType ::= qualifiedName ('(' expr ')')? | STRING ('[' expr ']' | '(' expr ')')? | FILE
+simpleType ::= qualifiedName ('(' expr ')')? | STRING (<<freePascalDialect>> ('[' expr ']' | '(' expr ')'))? | FILE
 pointerType ::= '^' typeRef { pin=1 }
 // `array of const` is the open array of variants a `Format`-like routine takes; legal only as a parameter
 // type (fpc rejects it as a type declaration), but the grammar need not know that: `Exception.CreateFmt`
@@ -378,7 +385,7 @@ private referenceTo ::= <<blaiseDialect>> <<contextualKeyword "reference">> TO
 // in TSearchRec reaches the parser as `Pointer THandle ;`), and without this tolerance the record failed at
 // its `end`, the type section after it was mangled, and `filutilh.inc` lost every heading of the SysUtils
 // file API. A broken field costs the field (§9.8).
-recordType ::= PACKED? RECORD helperSuffix? (memberDecl | ';')* variantPart? END { pin=2 }
+recordType ::= PACKED? RECORD fpHelperSuffix? (memberDecl | ';')* (<<freePascalDialect>> variantPart)? END { pin=2 }
 
 // The variant part closes a record body: `case Kind: Integer of 0: (Lo, Hi: Word); 1: (Bytes: …);`. The tag
 // is a field of its own when named (`Kind`), and the branches hold fields, nestable, with `()` allowed and
@@ -390,7 +397,7 @@ variantBranch ::= expr (',' expr)* ':' '(' (fieldDecl | ';')* variantPart? ')' {
 // idiomatic wherever two classes refer to each other. Requiring `END` made every forward declaration an
 // error, and in generated bindings there are hundreds of them inside a single `type` section: the
 // resulting recovery cascade is what made one 119k-line RTL file dominate an entire corpus run.
-classType ::= PACKED? classKind helperSuffix? classHeritage? interfaceGuid? classBody? { pin=2 }
+classType ::= PACKED? classKind fpHelperSuffix? classHeritage? (<<freePascalDialect>> interfaceGuid)? classBody? { pin=2 }
 // `IFoo = interface ['{…}']` or, as `classesh.inc` writes it, `interface [SGUIDObserved]` with a constant.
 interfaceGuid ::= '[' (STRING_LITERAL | qualifiedName) ']' { pin=1 }
 // A stray `;` is accepted between members. Not because Pascal has empty members, but because the
@@ -403,7 +410,7 @@ interfaceGuid ::= '[' (STRING_LITERAL | qualifiedName) ']' { pin=1 }
 // the body go on through the interface's routine headings and the implementation's routines, to close on
 // the unit's final `end`.
 private classBody ::= !';' (memberDecl | ';')* END
-private classKind ::= CLASS | OBJECT | INTERFACE
+private classKind ::= CLASS | <<freePascalDialect>> OBJECT | INTERFACE
 
 // `TFoo = class helper for TBar` — injects members into an already-declared type.
 //
@@ -417,7 +424,8 @@ helperSuffix ::= <<contextualKeyword "helper">> classHeritage? FOR typeRef { pin
 // and the only way to extend a primitive in that mode; `record helper for <primitive>` is the Delphi
 // equivalent. `TYPE` here is the reserved keyword, so there is nothing to disambiguate, and pinning
 // on the suffix keeps a stray `= type` from being committed to this rule.
-typeHelperType ::= TYPE helperSuffix memberDecl* END { pin=2 }
+typeHelperType ::= TYPE fpHelperSuffix memberDecl* END { pin=2 }
+private fpHelperSuffix ::= <<freePascalDialect>> helperSuffix
 
 // Public and labelled so base class and implemented interfaces can be told apart. They share one
 // syntax, so the distinction is made semantically by PascalHeritageResolver, never by position.
@@ -432,7 +440,7 @@ ancestorRef ::= SPECIALIZE? qualifiedName typeArguments?
 // is decided by the `var` that follows it.
 // `type` and `const` sections live inside class bodies too (`TFPList` in `classesh.inc`: `public Type
 // TDirection = (…);`); typeSection is reused as is, constSection carries the look-ahead described above it.
-memberDecl ::= memberAttribute | classVarSection | typeSection | constSection | fieldDecl | routineDecl | propertyDecl | visibilitySection
+memberDecl ::= memberAttribute | fpClassVarSection | typeSection | constSection | fieldDecl | routineDecl | propertyDecl | visibilitySection
              { recoverWhile=memberDeclRecover }
 // `[Unretained] FOwner: TNode;`, `[Weak] FPeer: TNode;` — Blaise's attributes on a member (ADR-0005; 139 of them
 // in its own sources). A member of its own, so the field after it is an ordinary field with its own name. The
@@ -441,6 +449,7 @@ memberDecl ::= memberAttribute | classVarSection | typeSection | constSection | 
 memberAttribute ::= <<blaiseDialect>> '[' attributeItem (',' attributeItem)* ']' { pin=2 }
 private attributeItem ::= qualifiedName argumentList?
 classVarSection ::= CLASS VAR fieldDecl* { pin=2 }
+private fpClassVarSection ::= <<freePascalDialect>> classVarSection
 
 // The bracket that opens a Blaise attribute is a place to stop, in Blaise only: two attributes may follow
 // one another, and the recovery runs after a successful member too.
@@ -546,7 +555,8 @@ exceptHandler ::= ON IDENTIFIER (':' typeRef)? DO statement? ';'? { pin=1 }
 private finallyPart ::= FINALLY statementList?
 raiseStatement ::= RAISE expr? { pin=1 }
 gotoStatement ::= GOTO (IDENTIFIER | INTEGER_LITERAL) { pin=1 }
-inheritedStatement ::= INHERITED (qualifiedName argumentList?)? { pin=1 }
+// Blaise wants the method named: a bare `inherited;` is "Expected method name" there.
+inheritedStatement ::= INHERITED (qualifiedName argumentList? | <<freePascalDialect>>) { pin=1 }
 
 // `asm … end` — the contents are another language, so they are consumed token by token rather than
 // parsed. The plugin only needs to know where the block ends; pretending to understand assembly would be
@@ -559,7 +569,7 @@ labelledStatement ::= (IDENTIFIER | INTEGER_LITERAL) ':' statement?
 
 // `A += 1`, `A -= 1`, `A *= 2`, `R /= 2`: the C-style operators (`{$COPERATORS}`, on by default in objfpc).
 assignmentOrCall ::= expr (assignmentOperator expr)?
-private assignmentOperator ::= ':=' | '+=' | '-=' | '*=' | '/='
+private assignmentOperator ::= ':=' | <<freePascalDialect>> ('+=' | '-=' | '*=' | '/=')
 
 
 // ============================================================================
