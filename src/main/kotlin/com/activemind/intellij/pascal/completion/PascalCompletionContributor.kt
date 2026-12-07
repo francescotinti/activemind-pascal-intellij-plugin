@@ -75,7 +75,7 @@ private class PascalCompletionProvider : CompletionProvider<CompletionParameters
         }
 
         addScopeDeclarations(position, result)
-        addBuiltins(result)
+        addBuiltins(result, parameters.position.project)
         addKeywords(position, result)
         // Last, and ranked last: what the file does not import yet, chiefly the standard library.
         PascalLibraryCompletion.addTo(position, result)
@@ -186,8 +186,9 @@ private class PascalCompletionProvider : CompletionProvider<CompletionParameters
      * Presented in the canonical Pascal casing rather than the normalised key — `WriteLn`, not `writeln` —
      * since the key exists for lookup, not for reading.
      */
-    private fun addBuiltins(result: CompletionResultSet) {
-        com.activemind.intellij.pascal.resolve.PascalBuiltins.presentableNames().forEach { name ->
+    private fun addBuiltins(result: CompletionResultSet, project: com.intellij.openapi.project.Project) {
+        // The project's compiler decides which they are (ADR-0005): `Int32` under Blaise, `Integer` under fpc.
+        com.activemind.intellij.pascal.toolchain.PascalCompilerDriver.forProject(project).builtins.presentableNames().forEach { name ->
             result.addElement(
                 LookupElementBuilder.create(name)
                     .withTypeText("builtin")

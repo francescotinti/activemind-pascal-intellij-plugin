@@ -216,4 +216,46 @@ class BlaiseIntegrationTest {
         assertEquals("Main.exe", executable.fileName.toString())
         assertTrue("$executable", Files.isRegularFile(executable))
     }
+
+    private fun check(root: Path, source: String): String {
+        val file = root.resolve("t.pas")
+        Files.writeString(file, source)
+        val commandLine = com.intellij.execution.configurations.GeneralCommandLine(requireBlaise().toString(), "--check", "--source", file.toString())
+            .withWorkDirectory(root.toFile())
+        val output = CapturingProcessHandler(commandLine).runProcess(30_000)
+        return (output.stdout + output.stderr).lineSequence().firstOrNull { it.isNotBlank() }.orEmpty()
+    }
+
+    /**
+     * `BlaiseBuiltins` against the compiler, both ways: every type it lists is a type with no `uses`, every
+     * routine and constant is known in at least one position, and Free Pascal's own names that it leaves
+     * out are unknown to Blaise.
+     */
+    @Test
+    fun `the builtin names are the ones the compiler knows without a uses clause`() {
+        val root = workspace("placeholder.txt" to "x")
+        val builtins = com.activemind.intellij.pascal.resolve.BlaiseBuiltins
+        val fpc = com.activemind.intellij.pascal.resolve.PascalBuiltins
+
+        fun typeKnown(name: String) = "Unknown type" !in check(root, "program p;\nvar X: $name;\nbegin\nend.\n")
+        fun nameKnown(name: String): Boolean {
+            val shapes = listOf("WriteLn($name);", "$name(1);", "$name;", "WriteLn($name(1));")
+            return shapes.any { shape ->
+                val answer = check(root, "program p;\nprocedure R;\nbegin\n  $shape\nend;\nbegin\nend.\n")
+                !(answer.contains("Undeclared") || answer.contains("requires ()") || answer.contains("Expected expression"))
+                    || answer.contains("is a statement") || answer.contains("not inside a loop") || answer.contains("only valid inside")
+            }
+        }
+
+        assertEquals("types Blaise does not know", emptyList<String>(), builtins.TYPES.filterNot(::typeKnown))
+        assertEquals("names Blaise does not know", emptyList<String>(), (builtins.ROUTINES + builtins.CONSTANTS).filterNot(::nameKnown))
+        assertEquals(
+            "Free Pascal types Blaise knows but the table lacks", emptyList<String>(),
+            fpc.TYPES.filter { !builtins.isBuiltin(it) && it != "file" && typeKnown(it) },
+        )
+        assertEquals(
+            "Free Pascal names Blaise knows but the table lacks", emptyList<String>(),
+            (fpc.ROUTINES + fpc.CONSTANTS).filter { !builtins.isBuiltin(it) && nameKnown(it) },
+        )
+    }
 }

@@ -3,6 +3,7 @@ package com.activemind.intellij.pascal.documentation
 import com.activemind.intellij.pascal.psi.PascalFile
 import com.activemind.intellij.pascal.psi.PascalTypes
 import com.activemind.intellij.pascal.resolve.PascalBuiltins
+import com.activemind.intellij.pascal.toolchain.PascalCompilerDriver
 import com.intellij.model.Pointer
 import com.intellij.platform.backend.documentation.DocumentationResult
 import com.intellij.platform.backend.documentation.DocumentationTarget
@@ -27,6 +28,9 @@ class PascalBuiltinDocumentationTargetProvider : DocumentationTargetProvider {
         if (file !is PascalFile) return emptyList()
         val identifier = identifierAt(file, offset) ?: return emptyList()
         val name = identifier.text
+        // The cards describe Free Pascal's intrinsics. Under another compiler the same name may mean something
+        // else (`Int` is a function there and a type in Blaise), so nothing is shown rather than fpc's text.
+        if (PascalCompilerDriver.forProject(file.project).builtins !== PascalBuiltins) return emptyList()
         if (!PascalBuiltins.isBuiltin(name) || PascalBuiltinDocumentation.render(name) == null) return emptyList()
         if (resolves(file, identifier)) return emptyList()
         return listOf(PascalBuiltinDocumentationTarget(name))

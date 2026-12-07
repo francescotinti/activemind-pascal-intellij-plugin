@@ -4,7 +4,7 @@ import com.activemind.intellij.pascal.PascalBundle
 import com.activemind.intellij.pascal.psi.PascalReferenceExpr
 import com.activemind.intellij.pascal.psi.PascalSimpleType
 import com.activemind.intellij.pascal.psi.PascalTypes
-import com.activemind.intellij.pascal.resolve.PascalBuiltins
+import com.activemind.intellij.pascal.toolchain.PascalCompilerDriver
 import com.intellij.codeInspection.LocalInspectionTool
 import com.intellij.codeInspection.ProblemHighlightType
 import com.intellij.codeInspection.ProblemsHolder
@@ -45,7 +45,7 @@ class PascalUnresolvedReferenceInspection : LocalInspectionTool() {
                     ?: return
                 val name = identifier.text ?: return
 
-                if (PascalBuiltins.isBuiltin(name)) return
+                if (PascalCompilerDriver.forProject(element.project).builtins.isBuiltin(name)) return
                 if (isQualified(element)) return
                 if (element.reference?.resolve() != null) return
 

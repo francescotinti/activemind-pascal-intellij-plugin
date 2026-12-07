@@ -75,6 +75,13 @@ interface PascalCompilerDriver {
     val dialect: com.activemind.intellij.pascal.lang.PascalDialect
         get() = com.activemind.intellij.pascal.lang.PascalDialect.FREE_PASCAL
 
+    /**
+     * The names this compiler provides without any `uses` clause: what the unresolved-reference inspection
+     * keeps silent about and completion offers as "builtin". Free Pascal's unless a driver says otherwise.
+     */
+    val builtins: com.activemind.intellij.pascal.resolve.PascalBuiltinNames
+        get() = com.activemind.intellij.pascal.resolve.PascalBuiltins
+
     /** The symbols the free-text extra arguments define, in this compiler's spellings. */
     fun definesIn(extraArguments: String): Set<String>
 

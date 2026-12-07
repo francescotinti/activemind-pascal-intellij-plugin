@@ -3,7 +3,24 @@ package com.activemind.intellij.pascal.resolve
 import com.activemind.intellij.pascal.util.toPascalKey
 
 /**
- * Symbols the compiler provides without any `uses` clause (CLAUDE.md §12.7).
+ * The names a compiler provides without any `uses` clause. Which they are depends on the compiler
+ * (ADR-0005): ask the project's driver — `PascalCompilerDriver.forProject(project).builtins` — never one
+ * list by name.
+ */
+interface PascalBuiltinNames {
+
+    /** Whether [name] is provided by the compiler itself. Case-insensitive, as Pascal is. */
+    fun isBuiltin(name: String): Boolean
+
+    /** Every name, in the casing it is conventionally written with, sorted. */
+    fun presentableNames(): List<String>
+
+    /** The spelling a builtin is shown with; [name] itself when none is recorded. */
+    fun presentable(name: String): String
+}
+
+/**
+ * Symbols Free Pascal provides without any `uses` clause (CLAUDE.md §12.7).
  *
  * **Every name here was verified by compiling with it**, in `{$mode objfpc}` against fpc 3.2.3, in a
  * program with no `uses` clause at all. That matters more than it sounds: `IntToStr` and `StrToInt` feel
@@ -18,7 +35,7 @@ import com.activemind.intellij.pascal.util.toPascalKey
  * warning, so anything doubtful was checked rather than guessed, and nothing was added on the strength of
  * looking familiar.
  */
-object PascalBuiltins {
+object PascalBuiltins : PascalBuiltinNames {
 
     /**
      * Increment when the contents change.
@@ -79,7 +96,7 @@ object PascalBuiltins {
     private val ALL: Set<String> = TYPES + ROUTINES + CONSTANTS + CONTEXTUAL
 
     /** Whether [name] is provided by the compiler itself. Case-insensitive, as Pascal is. */
-    fun isBuiltin(name: String): Boolean = name.toPascalKey() in ALL
+    override fun isBuiltin(name: String): Boolean = name.toPascalKey() in ALL
 
     /** Every builtin name, normalised. */
     fun allNames(): Set<String> = ALL
@@ -91,10 +108,10 @@ object PascalBuiltins {
      * looks like a mistake. Only the names whose conventional casing is not simply lower-case are listed
      * here; everything else is presented as-is.
      */
-    fun presentableNames(): List<String> = ALL.map { PRESENTATION[it] ?: it }.sorted()
+    override fun presentableNames(): List<String> = ALL.map { PRESENTATION[it] ?: it }.sorted()
 
     /** The spelling a builtin is shown with (`WriteLn` for `writeln`); the key itself when none is recorded. */
-    fun presentable(name: String): String = PRESENTATION[name.toPascalKey()] ?: name
+    override fun presentable(name: String): String = PRESENTATION[name.toPascalKey()] ?: name
 
     private val PRESENTATION: Map<String, String> = mapOf(
         "writeln" to "WriteLn", "readln" to "ReadLn", "setlength" to "SetLength",

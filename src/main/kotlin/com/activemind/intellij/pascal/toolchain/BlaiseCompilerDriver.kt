@@ -35,6 +35,10 @@ object BlaiseCompilerDriver : PascalCompilerDriver {
     override val dialect: com.activemind.intellij.pascal.lang.PascalDialect
         get() = com.activemind.intellij.pascal.lang.PascalDialect.BLAISE
 
+    /** `Int32`, `Float64`, `IntToStr` without a `uses`; not `Integer`, not `Double` (measured on 0.16.2). */
+    override val builtins: com.activemind.intellij.pascal.resolve.PascalBuiltinNames
+        get() = com.activemind.intellij.pascal.resolve.BlaiseBuiltins
+
     /** Blaise emits OPDF for its own debugger, `pdr`; there is no DWARF for GDB to read (ADR-0004). */
     override val debuggableWithGdb: Boolean get() = false
 
