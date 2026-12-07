@@ -328,6 +328,25 @@ a line is not.
   really comes up with a live module. Both links broke at some point precisely because only the pieces
   on either side of them were covered.
 
+## PasBuild and Blaise — decided 2026-12-07 (ADR-0004), nothing shipped yet
+
+Asked for by the owner. Three releases, in this order; the measurements they rest on are in ADR-0004 and in
+`docs/HISTORY.md` (2026-12-07).
+
+1. **PasBuild with FPC.** A hardened reader of `project.xml` (modules, source and test directories,
+   profiles, declared compilers); an explicit Import/Reload that marks source and test roots and excludes
+   `target/`, refined by `pasbuild resolve` when the tool is there; PasBuild goals as a run configuration;
+   "build with PasBuild" for Run and Debug behind a `PascalProgramBuilder` seam; the executable in Settings;
+   a PasBuild layout in the New Project wizard.
+2. **Blaise as a toolchain.** A `PascalCompilerDriver` seam with fpc behind it unchanged, then the Blaise
+   driver: probe, command line, diagnostics, RTL and standard library sources, predefined symbols. Debug
+   refuses with the reason. The grammar stays fpc's — a declared limit.
+3. **The Blaise dialect.** Starts from `corpusTest` over the Blaise sources; one construct at a time with
+   `blaise --check` as the authority; an ADR where a construct conflicts with fpc's lexing.
+
+Left out on purpose, to be picked up when asked for: debugging Blaise programs through `pdr-dap`; a tool
+window of PasBuild goals; the dependency tree; `publish` and registries; one IDE module per PasBuild module.
+
 ## Deliberately not planned
 
 - **LFM/DFM awareness and a form designer** (P4). A separate product, not a feature.
@@ -419,6 +438,10 @@ Queste scelte non devono essere inventate da Claude Code.
 3. dominio/package definitivo → `com.activemind.intellij.pascal`;
 4. licenza → Artistic License 2.0;
 6. riuso materiali I-Pascal → **nessun riuso**, implementazione indipendente (§7.3 di `docs/SPEC.md`).
+
+**Decise** (2026-12-07, ADR-0004): PasBuild come secondo build system e Blaise come secondo compilatore;
+ordine PasBuild/FPC → Blaise toolchain → dialetto Blaise; import esplicito, un solo modulo IDE; debug dei
+programmi Blaise fuori ambito.
 
 **Ancora aperte:**
 

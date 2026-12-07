@@ -4827,3 +4827,45 @@ nessun altro package le nomina.
 **Non verificato:** il plugin non è mai stato avviato su un IDE senza abbonamento attivo; che tutto il resto
 si carichi lì è dedotto dal descriptor, non osservato. La prova (ZIP installato senza licenza, `grep -c
 "Plugin to blame" idea.log` invariato) resta da fare ed è dell'owner.
+
+## 2026-12-07 — PasBuild e Blaise: la decisione (ADR-0004) e le misure prima del codice
+
+Richiesta dell'owner: supportare il build system PasBuild e il compilatore Blaise, alternativo a FPC. Prima di
+proporre un disegno sono state lette le due code base del plugin che toccano la toolchain e il modello di
+progetto, e i due strumenti sono stati **misurati** con i binari di release (PasBuild 1.11.1, Blaise 0.16.2,
+fpc 3.2.3) su tre progetti di prova: un'applicazione, un reattore a due moduli, un programma Blaise.
+
+Cosa è stato trovato nel plugin, e che ha deciso il disegno:
+
+- non esiste alcuna astrazione di compilatore o di build: `PascalCommandLineBuilder`, `PascalProgramBuild` e
+  `LazbuildCommandLineBuilder` sono oggetti concreti paralleli; `PascalToolchainDetector.candidates()` non è
+  chiamato da nessuno;
+- **la risoluzione non legge i unit path**: cerca in `allScope`, cioè content root e librerie. L'import Lazarus
+  che aggiunge un percorso fuori dal contenuto cambia la riga di comando del compilatore e nient'altro
+  (`docs/SPEC.md` §16.9 non è soddisfatto: annotato qui, non corretto in questo ciclo);
+- `PascalProjectModule.ensureExists` crea un solo modulo e non tocca un progetto che ne ha già uno.
+
+Cosa hanno detto le misure, dove correggono ciò che la documentazione dei due strumenti lasciava intendere:
+
+- `pasbuild resolve` dà più di quanto documenta: `directories.source`/`testSource`, `output.executable`, e per
+  un aggregatore un array `modules` con `buildOrder`; i percorsi sono **relativi** a `projectDir`, le
+  dipendenze di modulo portano `sourceDir`. Una sola chiamata alla radice descrive tutto il reattore;
+- un errore di compilazione esce come `[ERROR] Helper.pas(8,17) Error: …`: prefisso di PasBuild e **nome del
+  file senza directory** (è fpc a non stamparla). Con `-v` le righe sono quelle di fpc, sempre senza
+  directory. Il filtro della console non può risolvere il percorso contro la directory di lavoro: serve la
+  ricerca per nome fra le root sorgenti del modulo;
+- una libreria lascia `target/bootstrap_program.pas`, che nomina ogni unità: `target/` va escluso;
+- PasBuild non ha un'opzione per aggiungere un flag al compilatore: il debug dipende da un profilo del progetto;
+- Blaise: `--help` apre con `Blaise Compiler v0.16.2`; `blaise.cfg` accanto al binario ha due chiavi,
+  `rtl-src=` e `unit-path=`; `--print-unit-paths` elenca stdlib, directory del sorgente e RTL; un errore
+  semantico nomina l'unità **o il programma** (`in Hello`, non `Hello.pas`), uno di parsing il file;
+  `--diagnostics=json` dà un oggetto per riga; senza `--unit-cache` lascia gli `.o` nella directory corrente.
+
+Decisioni dell'owner (ADR-0004): prima PasBuild con FPC, poi Blaise come toolchain, poi il dialetto; il debug
+dei programmi Blaise resta fuori (OPDF e `pdr`, non GDB). Aggiornati `CLAUDE.md` (§0.1, §2.1, §27.4),
+`docs/SCOPE.md`, `docs/ROADMAP.md`.
+
+I due binari sono in `~/.cache/activemind-pascal-toolchains/` (fuori dal repository), scaricati dalle pagine di
+release dei due progetti. **Non misurato:** una dipendenza esterna installata in `~/.pasbuild/repository`
+(nessuna è stata installata), le dipendenze remote dal registry, PasBuild che compila con Blaise, Windows e
+macOS. Nessun test eseguito: il cambiamento non tocca il codice.

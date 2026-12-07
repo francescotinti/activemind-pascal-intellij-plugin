@@ -68,8 +68,8 @@ cambiata); `README.md` e `docs/GUIDE.md` (se cambia cosa fa il plugin o come si 
 
 Il plugin è un **plugin linguistico nativo per la IntelliJ Platform**: PSI, riferimenti, indici e servizi della
 piattaforma. Non è e non deve diventare un syntax highlighter, un wrapper attorno a un Language Server, un editor
-separato, un fork di I-Pascal, un compilatore alternativo, né un parser che pretende codice completo. Free Pascal
-resta l'autorità su cosa compila; il plugin mantiene un modello incrementale **tollerante al codice incompleto**.
+separato, un fork di I-Pascal, un compilatore alternativo, né un parser che pretende codice completo. Il compilatore
+del progetto — Free Pascal, o Blaise dove il progetto lo dichiara (ADR-0004) — resta l'autorità su cosa compila; il plugin mantiene un modello incrementale **tollerante al codice incompleto**.
 Due conseguenze che ritornano sempre: il parser produce PSI usabile da input rotto, e **nessuna funzione scandisce
 il progetto** — tutto ciò che è cross-file passa da un indice.
 
@@ -175,6 +175,8 @@ girano in locale, e i difetti che solo il verifier trova si cercano in locale pr
 | JUnit | `4.13.2` | con il test framework della piattaforma |
 | Free Pascal Compiler | `3.2.3` | sviluppo; **minima supportata 3.2.2** (0-bis 7) |
 | Lazarus | `4.8` | consigliata |
+| PasBuild | `1.11.1` | sviluppo; build system opzionale (ADR-0004); minima da fissare alla prima consegna |
+| Blaise | `0.16.2` | sviluppo; compilatore opzionale (ADR-0004); **minima supportata 0.16.0** |
 
 ## 2.2 Regole sulle versioni
 
@@ -270,8 +272,8 @@ threading, `plugin.xml`, chiavi del bundle, stdlib nel pacchetto, API obsolete).
 - **27.2 XML** (`.lpi`/`.lpk`): DTD e external entity disabilitate, risorse limitate, nessuna URL remota, test XXE.
 - **27.3 File system:** non scrivere fuori da progetto e output senza conferma; non cancellare directory utente;
   non seguire symlink in cancellazioni ricorsive; preview per i refactoring multi-file; scrittura atomica.
-- **27.4 Dati:** nessun upload; nessuno script del progetto eseguito all'apertura; FPC e `lazbuild` solo su azione
-  o configurazione esplicita; gli extra argument importati si mostrano prima di fidarsi.
+- **27.4 Dati:** nessun upload; nessuno script del progetto eseguito all'apertura; FPC, Blaise, `lazbuild` e
+  `pasbuild` solo su azione o configurazione esplicita; gli extra argument importati si mostrano prima di fidarsi.
 
 # 29.1 Definition of Done — per ogni commit
 
