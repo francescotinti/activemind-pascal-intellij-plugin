@@ -412,3 +412,28 @@ le tre registrazioni dalla piattaforma —
 `ProgramRunner.getRunner`, `XDebuggerUtil.findBreakpointType` — non per costruzione: una registrazione
 mancante è il difetto che un'istanza fatta a mano non vede.
 
+
+## A.14 PasBuild (1.45.0, ADR-0004)
+
+```xml
+<extensions defaultExtensionNs="com.intellij">
+    <configurationType implementation="…pasbuild.PasBuildRunConfigurationType"/>
+    <runConfigurationProducer implementation="…pasbuild.PasBuildRunConfigurationProducer"/>
+    <editorNotificationProvider implementation="…pasbuild.PasBuildEditorNotificationProvider"/>
+</extensions>
+
+<applicationListeners>
+    <listener class="…pasbuild.PasBuildProjectFileListener"
+              topic="com.intellij.openapi.vfs.newvfs.BulkFileListener"/>
+</applicationListeners>
+
+<action id="Pascal.ImportPasBuildProject" class="…pasbuild.PasBuildImportAction"/>   <!-- in ToolsMenu -->
+```
+
+- La libreria «PasBuild Dependencies» **non** ha una registrazione sua: la serve lo stesso
+  `additionalLibraryRootsProvider` della RTL (`PascalLibraryRootsProvider`), come seconda `SyntheticLibrary`.
+- `PasBuildSettings` è un `@Service(PROJECT)` con `@State` in `pascal.xml`: nessuna voce XML.
+- Il listener è **di applicazione** perché `VFS_CHANGES` è un topic di applicazione; fa un confronto di nome
+  sugli eventi e chiede a `EditorNotifications` di rivalutare i banner dei progetti aperti. È il primo
+  `<applicationListeners>` del descriptor.
+- Il banner non importa mai: offre l'azione (§27.4).

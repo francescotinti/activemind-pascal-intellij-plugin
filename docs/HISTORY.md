@@ -4981,3 +4981,32 @@ Verifiche: `PasBuildResolveReaderTest` 5, `PasBuildResolveTest` 5, `PasBuildImpo
 contro pasbuild 1.11.1; suite completa 1330 verde dopo il solo fix del refresh. **Non eseguito:** nulla in un
 IDE vero (il dialogo con la casella, la libreria sotto External Libraries, l'indicizzazione della RTL subito
 dopo Apply); il verifier su questi commit; la suite con la RTL.
+
+## 2026-12-07 — PasBuild, quarta parte: banner, wizard, sonda di versione (non rilasciata)
+
+Chiude i punti 6 (seconda metà), 10 (seconda metà) e 11 della fase A.
+
+- **Banner su `project.xml`** (`PasBuildEditorNotificationProvider`): «non importato → Importa», «cambiato →
+  Ricarica» per i file del reattore importato. Confronta il *modello* letto (l'impronta registrata dall'import),
+  quindi un commento o una riformattazione non sono un cambiamento. Un `project.xml` PasBuild fuori dal
+  reattore importato non riceve nulla. Il primo test di quest'ultimo caso era verde per la ragione sbagliata
+  (anche il reattore importato era invariato): riscritto, e rosso togliendo la guardia.
+- **Layout PasBuild nel wizard**. `setupProject` scrive solo file (0-bis 3); l'import è quello ordinario del
+  file appena scritto, eseguito da `PascalGeneratedFileOpener` dopo la creazione del modulo
+  (`PasBuildImporter.importFromDisk`). Il `project.xml` nasce con un profilo `debug` (`-g -gw3 -O-`), perché
+  PasBuild non accetta flag dall'esterno e senza profilo il primo Debug rifiuterebbe.
+  **Trovato dal test d'integrazione, non leggendo:** PasBuild rifiuta un nome di progetto con spazi
+  («Invalid project name: wizard demo (only alphanumeric, hyphens, underscores allowed)»); il nome della
+  directory viene reso accettabile (`PasBuildScaffold.nameFor`). `pasbuild init` è interattivo e non si esegue;
+  ciò che genera (misurato: `Main.pas`, `TestRunner.pas` con fpcunit, `LICENSE`, `<compilers>`) non è stato
+  copiato: il file del wizard è scritto da noi e più corto.
+- **Sonda di versione** (`PasBuildProbe`): «Test toolchain» esegue anche `pasbuild --version`. Riporta e non
+  rifiuta: dove siano comparsi i goal su cui il plugin conta (`resolve` soprattutto) non è stato misurato sulle
+  release precedenti, quindi sotto 1.11.1 dice «testato con 1.11.1 e successive». **La minima supportata di
+  §2.1 resta da fissare dall'owner.**
+
+Verifiche: suite completa 1359 verde (21 opt-in saltati) dopo il wizard; `fpcIntegrationTest --rerun` 22/22
+(`PasBuildIntegrationTest` 9/9: resolve con una directory fuori dal progetto, dipendenza mancante offline, il
+progetto del wizard costruito con `-p debug`, la sonda). API in `docs/VERIFICATION.md` §8.5. **Non coperto da
+test automatici:** la pagina del wizard e l'import all'apertura (creazione di un progetto vero), l'aspetto e il
+rinfresco del banner, il dialogo di import con la casella: passaggio dell'owner nell'IDE.

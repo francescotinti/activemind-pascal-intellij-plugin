@@ -337,8 +337,10 @@ Asked for by the owner. Three releases, in this order; the measurements they res
    the import with its action, PasBuild goals as a run configuration with clickable errors, Run and Debug
    through `pasbuild compile`, the executable in Settings are done and tested against PasBuild 1.11.1
    (`PasBuildIntegrationTest`); the import asks `pasbuild resolve --offline` and indexes dependency
-   sources outside the project as a second library. **Still to do before 1.45.0:** the notification on
-   `project.xml`; the PasBuild layout in the wizard; a version probe; the manual pass in the IDE. The plan was: a hardened reader of `project.xml` (modules, source and test directories,
+   sources outside the project as a second library; a banner on `project.xml` offers Import and Reload; the
+   New Project wizard has a PasBuild layout; *Test toolchain* reads PasBuild's version. **Still to do before
+   1.45.0:** the owner's manual pass in the IDE (import of a multi-module project, the banner, the wizard,
+   Run, Debug), fixing the minimum supported PasBuild version in `CLAUDE.md` §2.1, the version bump and tag. The plan was: a hardened reader of `project.xml` (modules, source and test directories,
    profiles, declared compilers); an explicit Import/Reload that marks source and test roots and excludes
    `target/`, refined by `pasbuild resolve` when the tool is there; PasBuild goals as a run configuration;
    "build with PasBuild" for Run and Debug behind a `PascalProgramBuilder` seam; the executable in Settings;

@@ -409,3 +409,24 @@ Letto con `javap -c -p` sui jar dell'IDE installato (`IU-263.7307.200`, `lib/int
   classe in nessuna delle due build: le `ApiStatus$…` nel loro constant pool sono voci `InnerClasses`, non
   annotazioni (lo stesso falso positivo di §8).
 
+
+### 8.5 PasBuild: notifica nell'editor, listener VFS, processo — VERIFIED (2026-12-07, per 1.45.0)
+
+`javap -v -p` su `262.8665.337` (cache Gradle) e `263.7307.200` (IDE installato), annotazioni e attributo
+`Deprecated` **del membro**:
+
+- **Puliti**: `EditorNotificationProvider.collectNotificationData(Project, VirtualFile)`;
+  `EditorNotificationPanel(FileEditor, Status)`, `setText`, `createActionLabel(String, Runnable)`;
+  `EditorNotifications.getInstance(Project)`, `updateNotifications(VirtualFile)`, `updateAllNotifications()`;
+  `BulkFileListener.after(List)`; `ProcessListener.onTextAvailable(ProcessEvent, Key)` (interfaccia con default).
+- **Deprecati, non usati**: `EditorNotificationProvider.CONST_NULL` (si restituisce `null`),
+  `EditorNotifications.updateNotifications(EditorNotificationProvider)`, `EditorNotificationPanel.myLabel`.
+- **`@ApiStatus.Internal`, non usati**: `EditorNotifications.scheduleUpdateNotifications(TextEditor)`,
+  `EditorNotificationPanel.getBackgroundColorKey/getFallbackBackgroundColor/getOverriddenBackgroundColor/setClassConsumer`.
+- L'EP `com.intellij.editorNotificationProvider` è dichiarato in `intellij.platform.ide.impl.jar`.
+- **Gson** (`com.google.gson.JsonParser`) è in `lib/intellij.libraries.gson.jar` su entrambe le build: usato per
+  il JSON di `pasbuild resolve`, nessuna dipendenza aggiunta al pacchetto.
+
+Un lettore di questo elenco con `grep` sull'intero output di `javap` sbaglia attribuzione: `Deprecated: true`
+segue il membro a cui appartiene, e il primo che compare in `EditorNotificationProvider` è di `CONST_NULL`, non
+di `collectNotificationData`.

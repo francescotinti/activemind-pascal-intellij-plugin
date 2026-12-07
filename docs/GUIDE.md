@@ -152,7 +152,10 @@ compiler errors, and *Build with PasBuild* on a Free Pascal configuration makes 
 `debug`). With `pasbuild` available the import asks it for the exact configuration (`pasbuild resolve
 --offline`, on *Import* only) and indexes dependency sources outside the project as the read-only library
 *PasBuild Dependencies*; a dependency installed as compiled units has no sources to read and stays unresolved
-in the editor. A reactor is one IDE module.
+in the editor. A reactor is one IDE module. A `project.xml` that was never imported, or that changed since,
+says so in a banner at the top of its editor, with the action. *New Project → Object Pascal* has a *PasBuild
+layout* box: it writes `project.xml` (with a `debug` profile), `src/main/pascal/Main.pas` and `src/test/pascal`,
+and the project opens imported.
 
 **Debugging.** On Linux, with GDB: the *Debug* button on a *Free Pascal* configuration builds with debug
 information and stops on your breakpoints — on a condition written in Pascal, as a log or temporary
