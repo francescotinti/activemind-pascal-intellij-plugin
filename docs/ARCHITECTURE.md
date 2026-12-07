@@ -61,6 +61,20 @@ attributes — no generated class is ever edited. Named declarations share `Pasc
 `PascalNamedElementSupport`, because a stubbed element must extend `StubBasedPsiElementBase` and cannot
 also extend `ASTWrapperPsiElement`.
 
+**Pascal Server Pages (1.48.0, `psp/`).** A `.psp` page is HTML with `<% statements %>`, `<%= expression %>`
+and `<%! declarations %>`, which a server translates into one Pascal Script program. It is two trees over one
+document (`PspFileViewProvider`): the HTML, cut out with `TemplateDataElementType`, and the Pascal of the
+blocks — a `PspFile`, which is a `PascalFile` under `PspLanguage`, a *dialect* of `PascalLanguage`. Being a
+dialect is what makes the rest of the plugin apply unchanged: the elements are Pascal's own. `Pascal.bnf` knows
+nothing of pages. `PspLexer` gives HTML, delimiters and Pascal tokens; its parser view turns the delimiters
+into white space, the `%>` of an expression block into `;` and the `%>` of a declaration block into a stop
+token, and `PspFileElementType` then enters the grammar's public `declaration` and `statementList` rules as
+the debugger fragment enters `expr`. The compiler of a page is Pascal Script, so `PspScriptSubsetAnnotator`
+reports the forms it was measured to refuse (ADR-0005's principle, applied on the tree instead of in the
+grammar because here the dialect only takes away). Names the server registers at run time are in no source:
+the unresolved-reference inspection is silent in a page. The HTML support is an optional dependency
+(`pascal-psp.xml`).
+
 ## Layer B — symbols, types and stubs
 
 **Stubs are the load-bearing design decision.** A stub is a small serialized summary of a declaration,

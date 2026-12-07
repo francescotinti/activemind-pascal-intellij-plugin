@@ -258,6 +258,7 @@ depend on the answer first.
 
 | Symptom | First check | Fix / reference |
 |---|---|---|
+| A `.psp` page marks valid Pascal as an error, or misses a wrong name | Pascal Script is the page's compiler; server names are silent by decision | re-measure on `pspd` (`.claude/rules/psp.md`, §28.31) |
 | "X does nothing across files" | `.idea/modules.xml` + `.iml`; dumb mode; first reindex after a bump | add module / wait (§28.12) |
 | `Stub count (N) doesn't match stubbed node length (M)` | grammar changed without `stubVersion`; or `shouldCreateStub` ≠ builder | bump; verdict in `shouldCreateStub` (0-bis 2, 14) |
 | `Cannot find module entity for ModuleId` | module created from the wizard | create from a `ProjectActivity` (0-bis 3) |
@@ -298,12 +299,15 @@ depend on the answer first.
 
 The tree is in `docs/REPOSITORY.md`. The contract (`CLAUDE.md`) states every rule in a line; the *detail* of the
 rules that matter only in one package lives in `.claude/rules/` and loads when a matching file is read or
-edited — `debugger.md`, `diagram-hierarchy.md`, `stubs-and-indices.md`, `tests.md` (the eight test-cycle traps).
+edited — `debugger.md`, `diagram-hierarchy.md`, `stubs-and-indices.md`, `psp.md` (Pascal Server Pages), `tests.md`
+(the eight test-cycle traps).
 `src/main/grammar/CLAUDE.md` does the same for the grammar. Read them before touching those paths; a rule
 there is a guard that was paid for.
 
 
-`lang/ lexer/ parser/ psi/` + `src/main/grammar` (layer A) · `resolve/ types/ stubs/ index/ directives/` (B;
+`lang/ lexer/ parser/ psi/` + `src/main/grammar` (layer A; `psp/` is the `.psp` page: its own lexer and root over
+the same grammar, HTML as a second tree, judged by Pascal Script — measure a form on the server before accepting
+or reporting it) · `resolve/ types/ stubs/ index/ directives/` (B;
 `resolve/PascalFragmentHosts` is the hop from a debugger fragment to its host) · `project/` (C) · `toolchain/
 run/ debugger/mi debugger/gdb` (D; `gdb/GdbExceptions` for `fpc_raiseexception`, `gdb/GdbObjects` for a class
 name from the VMT) · `editor/ completion/ navigation/ documentation/ refactoring/ inspections/ formatter/

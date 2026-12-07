@@ -28,6 +28,7 @@ pesano solo in un package è in `.claude/rules/` (caricato quando si tocca quel 
 | `docs/TROUBLESHOOTING.md` · `docs/VERIFICATION.md` | sintomi ricorrenti; fact-check di versioni e API con le fonti |
 | `docs/SCOPE.md` · `docs/GRAMMAR-COVERAGE.md` · `docs/GRAMMAR-DESIGN.md` | cosa è in ambito; cosa è supportato e a che profondità; le decisioni del parser |
 | `docs/CONVENTIONS.md` · `docs/PLUGIN-XML.md` · `docs/REFERENCES.md` · `docs/decisions/` | convenzioni di codice; extension point; fonti; ADR (0004 PasBuild e Blaise, 0005 il dialetto è del compilatore) |
+| `.claude/rules/psp.md` | le pagine Pascal Server Pages: formato, misura su Pascal Script, trappole |
 | `docs/SPEC.md` · `docs/20260727_fable5.md` | archivio: specifica di bootstrap e milestone 0–12; analisi del 2026-07-27. Non si aggiornano |
 | skill `intellij-plugin-development` | le lezioni di piattaforma riutilizzabili: **non duplicarle qui** |
 | skill `activemind-pascal-workflow` (`.claude/skills/`) | il metodo di questo progetto: ricette, comandi, indice dei sintomi |
@@ -116,7 +117,7 @@ scelta di prodotto non definita (`docs/ROADMAP.md`); occorre riutilizzare codice
 
 Ogni voce è una **regola**, verificata (`docs/VERIFICATION.md`) o pagata con un guasto (`docs/HISTORY.md`). Il
 dettaglio delle regole 2, 9, 11, 14 è in `.claude/rules/stubs-and-indices.md`; 12, 13, 18 in
-`.claude/rules/diagram-hierarchy.md`; 15, 16, 17 in `.claude/rules/debugger.md`.
+`.claude/rules/diagram-hierarchy.md`; 15, 16, 17 in `.claude/rules/debugger.md`; 20 in `.claude/rules/psp.md`.
 
 1. **Plugin ID** senza la parola `intellij` (`verifyPlugin`: `TemplateWordInPluginId`); vale solo per l'ID, non
    per package, `pluginGroup` o id dei `Configurable`. Mai `-mute`. L'ID è permanente.
@@ -159,6 +160,10 @@ dettaglio delle regole 2, 9, 11, 14 è in `.claude/rules/stubs-and-indices.md`; 
     dietro `<<blaiseDialect>>`/`<<freePascalDialect>>` o `PascalLexer.setBlaise`, con due test (letta sotto
     l'uno, **rifiutata sotto l'altro**); nomi forniti e tipi primitivi si chiedono al `PascalCompilerDriver`.
     Il corpus di fpcsrc deve restare **identico** a ogni commit di dialetto, non «non peggiore».
+
+20. **Il compilatore di una pagina `.psp` è Pascal Script** (1.48.0): il formato è quello del traduttore del
+    server, una forma si accetta o si segnala solo dopo averla misurata sul server (`PspScriptSubsetTest` ne tiene
+    le due metà), e `Pascal.bnf` non viene toccato per le pagine — tutto sta nel lexer e nella radice di `psp/`.
 
 **Vincolo d'ambiente:** una sessione remota non raggiunge `*.jetbrains.com`: i task che scaricano la piattaforma
 girano in locale, e i difetti che solo il verifier trova si cercano in locale prima di ogni release.

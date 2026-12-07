@@ -5256,3 +5256,11 @@ in `~/.cache/activemind-pascal-toolchains/work/gate-1.48.0/`. **Corpus non riese
 `Pascal.flex` sono cambiati dalla 1.47.0, i numeri restano quelli. **Non eseguito, dichiarato:** l'installazione
 dello ZIP nell'IDE in uso e la prova a mano di una pagina (colori dei due linguaggi, completamento HTML, Invio
 e commenti dentro un blocco): è dell'owner, come per la 1.47.0; un difetto si corregge in avanti.
+
+## 2026-12-07 — Documentazione allineata alla 1.48.0
+
+Le pagine erano descritte solo dove un utente le cerca (changelog, guida, README, roadmap). Aggiunte dove le
+cerca chi lavora al codice: regola 0-bis 20 nel contratto e `.claude/rules/psp.md` (formato, misura su Pascal
+Script, le trappole pagate), `ARCHITECTURE` (layer A), `SCOPE` §3.2, `TESTING` (come si prova una pagina),
+`VERIFICATION` §8.7 (API dei linguaggi template, cosa è deprecato o sperimentale lì), `TROUBLESHOOTING` §28.31,
+`GRAMMAR-COVERAGE`, `PLUGIN-XML`, le note della grammatica e la skill. Solo testo: nessun test rieseguito.

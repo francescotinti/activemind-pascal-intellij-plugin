@@ -445,3 +445,26 @@ un argomento sconosciuto termina la build (`Unknown flag: -O2`, exit 1); `-d <sy
 accettati, come parole separate; `{$I x.inc}` è compilato come un commento; `--output X` con target Windows
 produce `X.exe`; `--diagnostics=json` scrive su stdout un oggetto per riga, il testo va su stderr; PasBuild
 sceglie il primo `<compiler>` dichiarato e rifiuta per nome un `--compiler` non dichiarato.
+
+### 8.7 Pagine a due linguaggi (template) e HTML — VERIFIED (2026-12-07, per 1.48.0)
+
+`javap -v -p` sulla `262.8665.337` per le classi e i membri usati; `verifyPlugin` `Compatible` sulle tre build
+della matrice senza righe di API deprecate, sperimentali o interne.
+
+- **Puliti**: `MultiplePsiFilesPerDocumentFileViewProvider`, `TemplateLanguageFileViewProvider`
+  (`getBaseLanguage`, `getTemplateDataLanguage`), `TemplateLanguage`, `FileViewProviderFactory`,
+  `TemplateDataElementType(String, Language, IElementType, IElementType)`, `OuterLanguageElementType`
+  (package `com.intellij.psi.tree`, in `intellij.platform.core.impl.jar`), `PsiFileImpl.setContentElementType`,
+  `LayeredLexerEditorHighlighter`, `LayerDescriptor`, `EditorHighlighterProvider`, `LexerBase`, `HTMLLanguage`.
+- **Da non usare**: `TemplateLanguageFileViewProvider.getContentElementType(Language)` è `@Experimental`;
+  in `TemplateDataElementType` sono deprecati `appendCurrentTemplateToken(StringBuilder, …)`,
+  `getTemplateDataInsertionTokens()` e `createOuterLanguageElement(…)`, e `TREE_PATCHER` è `@Internal`.
+- **Extension point** letti dai jar: `lang.fileViewProviderFactory` (`Core.xml`), `editorHighlighterProvider`
+  (per file type, `PlatformExtensionPoints.xml`), `lang.formatter` (`CodeStyle.xml`).
+- `HTMLLanguage` sta in `intellij.xml.parser.jar`: la dipendenza è `com.intellij.modules.xml`, opzionale.
+- **Fatti trovati con un test**: gli annotator sono scelti per lingua dell'elemento, non del file; il
+  `PsiBuilder` crea `PsiWhiteSpace` per ogni tipo nell'insieme degli spazi e ne perde il tipo; un linguaggio
+  dialetto eredita le registrazioni `language=` del linguaggio base, formatter compreso.
+
+Fatti su Pascal Script (commit 20c4c18, dietro il server `pspd`), misurati servendo 85 pagine: l'elenco è in
+`docs/HISTORY.md` alla stessa data e, eseguibile, in `PspScriptSubsetTest`.

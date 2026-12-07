@@ -1,7 +1,7 @@
 # Mappa delle registrazioni `plugin.xml`
 
 Da `CLAUDE.md` Appendice A. Era una mappa progettuale, da aggiungere una extension alla volta; oggi
-il descriptor reale ne usa 48 (69 registrazioni), più `diagram.Provider` in `pascal-diagram.xml`, ed è la fonte
+il descriptor reale ne usa 48 (69 registrazioni), più `diagram.Provider` in `pascal-diagram.xml` e le sette registrazioni delle pagine in `pascal-psp.xml`, ed è la fonte
 autorevole. Questo file resta utile per capire
 *quale* extension point serve a una funzione, e per le note su quelli da non usare.
 
@@ -192,8 +192,9 @@ chiamate richiede un indice delle chiamate che non c'è.
 ```
 
 Le pagine Pascal Server Pages: `fileType` (`psp`), `lang.parserDefinition`, `lang.fileViewProviderFactory`,
-`lang.syntaxHighlighterFactory`, `editorHighlighterProvider` (per file type) e `lang.formatter`, tutte sul
-linguaggio «Pascal Server Pages». È un **dialetto** di «Object Pascal»: ogni registrazione `language="Object
+`lang.syntaxHighlighterFactory`, `editorHighlighterProvider` (per file type) e `lang.formatter` sul linguaggio
+«Pascal Server Pages», più un `annotator` registrato per «Object Pascal» — gli annotator si scelgono per lingua
+dell'elemento, e gli elementi di una pagina sono di Pascal. È un **dialetto** di «Object Pascal»: ogni registrazione `language="Object
 Pascal"` vale anche per le pagine, a meno che una di queste sei non la sostituisca — il `lang.formatter` c'è
 proprio per non ereditare quello di Pascal. Opzionale perché l'albero HTML viene da `intellij.xml.*`.
 

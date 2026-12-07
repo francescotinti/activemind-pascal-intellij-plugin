@@ -451,3 +451,19 @@ fixture.
 `BLAISE_EXECUTABLE`) e senza di essa i test sono saltati con `assumeTrue`, non falliti.
 
 **Cosa fare.** Impostarle tutte e quattro e contare il totale in `build/test-results/fpcIntegrationTest/*.xml`.
+
+## 28.31 Pagina `.psp`: «Pascal Script does not accept …», un nome sbagliato non segnalato, o tutto di un colore
+
+**Sintomo.** In una pagina una classe, un puntatore, `raise`, `for … in` sono errori benché Free Pascal li
+compili; oppure un nome inesistente non è segnalato; oppure il file si apre come testo semplice.
+
+**Causa.** (1) Una pagina la compila **Pascal Script**, che legge un sottoinsieme: l'editor segnala ciò che è
+stato misurato come rifiutato (elenco in `docs/HISTORY.md`, 2026-12-07). (2) I nomi che il server dà alla pagina
+(`Request`, `Response`, `Session`, `Server`, `Write`) non sono in nessun sorgente, quindi in una pagina un nome
+non risolto non viene mai segnalato — anche quando è un errore di battitura. (3) Il supporto alle pagine è
+un modulo opzionale che richiede il supporto HTML dell'IDE; oppure un altro plugin ha preso l'estensione `psp`.
+
+**Cosa fare.** (1) Riscrivere la forma come Pascal Script la vuole (un `except` semplice al posto di `on E: T
+do`, array annidati al posto di più indici…); se il server compila una forma che l'editor segnala, è un difetto
+della misura: rimisurare (`.claude/rules/psp.md`). (3) *Settings → Editor → File Types*: `*.psp` deve stare
+sotto «Pascal Server Page».

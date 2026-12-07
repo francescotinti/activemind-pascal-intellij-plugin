@@ -95,6 +95,10 @@ ne conta cento (1.29.0, 1.31.0).
   perché il predicato non lo elencava. Ogni keyword che può seguire legittimamente la regola va nel predicato.
   Una parola chiave che apre un corpo o una sezione va aggiunta a **tutti** i predicati che la precedono
   (`declarationRecover`, `memberRecover`): `asm` come corpo di routine mancava in entrambi (1.47.0).
+- **Vale anche per chi chiama una regola da fuori.** La radice di una pagina `.psp` chiama `declaration` e
+  `statementList` senza passare da `programFile`: il recupero di `declaration` mangiava la prima istruzione
+  dopo le dichiarazioni, finché il lexer della pagina non ha messo lì un token dell'insieme di arresto (1.48.0).
+  Le pagine non sono un motivo per toccare questa grammatica (`.claude/rules/psp.md`).
 - **Un corpo opzionale che tollera `;` vaganti non deve poter cominciare da un `;`** (`classBody ::= !';' …`):
   altrimenti `E = class(TObject);` inghiotte le routine fino all'`end.` dell'unità (1.47.0).
 - **Una guardia che deve solo segnalare riesce sempre e chiama `builder.error`** (`<<callParensCheck>>`):
