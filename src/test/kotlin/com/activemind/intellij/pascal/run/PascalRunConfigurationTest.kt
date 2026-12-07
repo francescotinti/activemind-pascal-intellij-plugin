@@ -60,6 +60,64 @@ class PascalRunConfigurationTest : BasePlatformTestCase() {
         }
     }
 
+    override fun tearDown() {
+        try {
+            // The light project is shared: a Blaise project must not be the next test's.
+            PascalToolchainSettings.getInstance(project).loadState(com.activemind.intellij.pascal.toolchain.PascalToolchainState())
+        } finally {
+            super.tearDown()
+        }
+    }
+
+    /** The compiler asked for is the one the project builds with (ADR-0004), and the message names it. */
+    fun testABlaiseProjectIsAskedForBlaiseNotForFreePascal() {
+        val source = Files.createTempFile("main", ".pas")
+        try {
+            val configuration = newConfiguration()
+            configuration.mainSourcePath = source.toString()
+            val settings = PascalToolchainSettings.getInstance(project)
+            settings.fpcExecutablePath = "/usr/bin/fpc"
+            settings.compilerKind = com.activemind.intellij.pascal.toolchain.PascalCompilerKind.BLAISE
+
+            val message = errorFrom(configuration)
+            assertTrue(message, message.contains("Blaise"))
+
+            settings.state.blaiseExecutablePath = "/opt/blaise/blaise"
+            configuration.checkConfiguration() // must not throw
+        } finally {
+            Files.deleteIfExists(source)
+        }
+    }
+
+    /**
+     * Blaise has no include files, so include paths cannot be passed to it: the configuration says so
+     * instead of letting a stored setting silently do nothing. A warning — the build still runs.
+     */
+    fun testIncludePathsUnderBlaiseAreAWarningNotASilence() {
+        val source = Files.createTempFile("main", ".pas")
+        try {
+            val configuration = newConfiguration()
+            configuration.mainSourcePath = source.toString()
+            val settings = PascalToolchainSettings.getInstance(project)
+            settings.state.includePaths = mutableListOf("/project/inc", " ", "/project/inc2")
+            settings.fpcExecutablePath = "/usr/bin/fpc"
+            configuration.checkConfiguration() // Free Pascal takes them: nothing to say
+
+            settings.compilerKind = com.activemind.intellij.pascal.toolchain.PascalCompilerKind.BLAISE
+            settings.state.blaiseExecutablePath = "/opt/blaise/blaise"
+            val warning = try {
+                configuration.checkConfiguration()
+                null
+            } catch (e: com.intellij.execution.configurations.RuntimeConfigurationWarning) {
+                e.message
+            }
+            assertNotNull("two include paths that Blaise will never see", warning)
+            assertTrue(warning, warning!!.contains("2 include paths"))
+        } finally {
+            Files.deleteIfExists(source)
+        }
+    }
+
     fun testAFullyConfiguredConfigurationValidates() {
         val source = Files.createTempFile("main", ".lpr")
         val compiler = Files.createTempFile("fpc", "")

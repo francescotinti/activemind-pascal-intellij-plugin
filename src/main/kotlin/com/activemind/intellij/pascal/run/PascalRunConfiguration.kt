@@ -13,6 +13,7 @@ import com.intellij.execution.configurations.RunConfigurationBase
 import com.intellij.execution.configurations.RunConfigurationOptions
 import com.intellij.execution.configurations.RunProfileState
 import com.intellij.execution.configurations.RuntimeConfigurationError
+import com.intellij.execution.configurations.RuntimeConfigurationWarning
 import com.intellij.execution.runners.ExecutionEnvironment
 import com.intellij.openapi.options.SettingsEditor
 import com.intellij.openapi.project.Project
@@ -130,8 +131,10 @@ class PascalRunConfiguration(
         }
         val toolchain = PascalToolchainSettings.getInstance(project)
         if (toolchain.driver.executableOf(toolchain.state).isEmpty()) {
-            throw RuntimeConfigurationError(PascalBundle.message("run.error.noCompiler"))
+            throw RuntimeConfigurationError(PascalBundle.message("run.error.noCompiler", toolchain.driver.kind.displayName))
         }
+        // A setting the compiler has no word for is said here, not left to pass unnoticed.
+        toolchain.driver.settingsWithoutEffect(toolchain.state).firstOrNull()?.let { throw RuntimeConfigurationWarning(it) }
     }
 
     /** The mode is a project-wide decision, not a per-configuration one, until a case for it appears. */

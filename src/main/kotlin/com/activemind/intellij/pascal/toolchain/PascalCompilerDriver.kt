@@ -62,6 +62,20 @@ interface PascalCompilerDriver {
         defines: Collection<String> = emptyList(),
     ): PascalConditionalConfiguration
 
+    /**
+     * What the project's settings say that this compiler has no way to be told, as sentences for the user.
+     * Empty for a compiler that takes everything — which is every one but a compiler lacking a feature.
+     */
+    fun settingsWithoutEffect(state: PascalToolchainState): List<String> = emptyList()
+
+    /**
+     * The directories of this compiler's own sources worth indexing, for the project's target.
+     *
+     * @param detect whether a location nobody configured may be looked for on the machine. Off under
+     *   test, where a suite must not index whatever the host happens to have installed.
+     */
+    fun librarySourceRoots(state: PascalToolchainState, detect: Boolean): List<Path>
+
     /** The units every file uses without saying so, in the order the compiler inserts them. */
     fun implicitUnitNames(mode: PascalMode): List<String>
 
@@ -91,6 +105,20 @@ object FpcCompilerDriver : PascalCompilerDriver {
         PascalCommandLineBuilder.expectedExecutable(request)
 
     override fun parseDiagnostic(line: String): PascalCompilerMessage? = PascalCompilerOutputParser.parse(line)
+
+    override fun librarySourceRoots(state: PascalToolchainState, detect: Boolean): List<Path> {
+        val tree = sourceTree(state, detect) ?: return emptyList()
+        return PascalLibrarySources.rootsFor(tree, state.targetOs, state.targetCpu)
+    }
+
+    /** The source tree in use: the configured one when set, otherwise whichever conventional location exists. */
+    fun sourceTree(state: PascalToolchainState, detect: Boolean): Path? {
+        fun pathOf(text: String): Path? = text.trim().takeIf { it.isNotEmpty() }?.let { runCatching { Path.of(it) }.getOrNull() }
+
+        pathOf(state.fpcSourceDirectory)?.let(PascalLibrarySources::resolveTree)?.let { return it }
+        if (!detect) return null
+        return PascalLibrarySources.detect(pathOf(state.fpcExecutablePath))?.let(PascalLibrarySources::resolveTree)
+    }
 
     override fun conditionalConfiguration(
         os: String,

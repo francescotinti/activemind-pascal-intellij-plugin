@@ -28,6 +28,8 @@ class PascalLibraryRootsProviderTest : BasePlatformTestCase() {
             // The light project is shared: what one test recorded must not be another test's library.
             pasbuild().contributedLibraryRoots = mutableListOf()
             settings().fpcSourceDirectory = ""
+            settings().compilerKind = com.activemind.intellij.pascal.toolchain.PascalCompilerKind.FPC
+            settings().state.blaiseExecutablePath = ""
             PascalLibraryRoots.getInstance(project).refresh()
             sources.toFile().deleteRecursively()
         } finally {
@@ -61,6 +63,34 @@ class PascalLibraryRootsProviderTest : BasePlatformTestCase() {
             "a dependency's file is read with the lenient configuration of a library file",
             PascalDefinesSettings.getInstance(project).isLibraryFile(file),
         )
+    }
+
+    /**
+     * A project that builds with Blaise sees Blaise's sources (ADR-0004) — found from the file beside the
+     * binary — and not Free Pascal's, even when those are configured: two `SysUtils` would answer.
+     */
+    fun testABlaiseProjectIndexesBlaisesSourcesAndNotFreePascals() {
+        val home = Files.createDirectories(sources.resolve("blaise-home"))
+        Files.createDirectories(home.resolve("rtl-src"))
+        val stdlib = Files.createDirectories(home.resolve("stdlib-src"))
+        Files.writeString(home.resolve("blaise.cfg"), "rtl-src=rtl-src\nunit-path=stdlib-src\n")
+        Files.writeString(stdlib.resolve("sysutils.pas"), "unit SysUtils;\ninterface\nfunction IntToStr(V: Int64): string;\nimplementation\nend.\n")
+        settings().fpcSourceDirectory = sources.toString()
+        settings().state.targetOs = "linux"
+        settings().state.targetCpu = "x86_64"
+        settings().compilerKind = com.activemind.intellij.pascal.toolchain.PascalCompilerKind.BLAISE
+        settings().state.blaiseExecutablePath = home.resolve("blaise").toString()
+        PascalLibraryRoots.getInstance(project).refresh()
+
+        val library = PascalLibraryRootsProvider().getAdditionalProjectLibraries(project).single()
+
+        assertEquals(listOf("stdlib-src", "rtl-src"), library.sourceRoots.map { it.name })
+        assertEquals("Blaise Sources", (library as com.intellij.navigation.ItemPresentation).presentableText)
+
+        myFixture.configureByText("App.pas", "program App;\nuses SysUtils;\nbegin\n  WriteLn(IntTo<caret>Str(1));\nend.\n")
+        val target = myFixture.getReferenceAtCaretPositionWithAssertion().resolve()
+        assertNotNull(target)
+        assertEquals(stdlib.resolve("sysutils.pas").toString(), target!!.containingFile.virtualFile.path)
     }
 
     fun testWithoutAnImportThereIsNoDependencyLibrary() {

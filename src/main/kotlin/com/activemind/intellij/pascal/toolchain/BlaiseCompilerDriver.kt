@@ -1,5 +1,6 @@
 package com.activemind.intellij.pascal.toolchain
 
+import com.activemind.intellij.pascal.PascalBundle
 import com.activemind.intellij.pascal.directives.PascalConditionalConfiguration
 import com.intellij.execution.configurations.GeneralCommandLine
 import java.nio.file.Path
@@ -29,6 +30,19 @@ object BlaiseCompilerDriver : PascalCompilerDriver {
 
     override fun describe(message: PascalCompilerMessage, fileOfUnit: (String) -> Path?): String =
         BlaiseDiagnostics.describe(message, fileOfUnit)
+
+    /** The include paths: Blaise has no include files (`{$I x.inc}` compiles as a comment, measured on 0.16.2). */
+    override fun settingsWithoutEffect(state: PascalToolchainState): List<String> {
+        val includePaths = state.includePaths.count { it.isNotBlank() }
+        return if (includePaths == 0) emptyList() else listOf(PascalBundle.message("run.warning.blaise.includePaths", includePaths))
+    }
+
+    /** From the `blaise.cfg` beside the configured binary; [detect] changes nothing, nothing is searched for. */
+    override fun librarySourceRoots(state: PascalToolchainState, detect: Boolean): List<Path> {
+        val executable = executableOf(state).takeIf { it.isNotEmpty() }?.let { runCatching { Path.of(it) }.getOrNull() }
+            ?: return emptyList()
+        return BlaiseLibrarySources.rootsFor(executable)
+    }
 
     // The symbols and the implicit units are still Free Pascal's: Blaise's own come with the next change.
     override fun conditionalConfiguration(

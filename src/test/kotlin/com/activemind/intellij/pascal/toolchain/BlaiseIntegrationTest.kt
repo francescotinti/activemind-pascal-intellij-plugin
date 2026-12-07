@@ -97,9 +97,8 @@ class BlaiseIntegrationTest {
         )
         val request = request(root, "src/Main.pas") {
             unitPaths.add(root.resolve("units"))
-            defines += "SHOUT"
-            // What an fpc project leaves behind must not stop the build.
-            extraArguments = "-O2 -gl"
+            // Written the way an fpc project writes it: it must still define the symbol.
+            extraArguments = "-dSHOUT"
             mode = PascalMode.DELPHI
             debugInfo = true
         }
@@ -135,6 +134,32 @@ class BlaiseIntegrationTest {
             "${root.resolve("Broken.pas")}(7,13) Error: Undeclared identifier 'Zz'",
             BlaiseCompilerDriver.describe(message) { unit -> root.resolve("$unit.pas") },
         )
+    }
+
+    /** Nothing is dropped on the way: what Blaise does not know, Blaise refuses where the user reads it. */
+    @Test
+    fun `an argument Blaise does not know is passed, and refused by name`() {
+        val root = workspace("Main.pas" to "program Main;\nbegin\nend.")
+
+        val output = compile(request(root, "Main.pas") { extraArguments = "-O2" })
+
+        assertEquals(1, output.exitCode)
+        assertTrue(output.stdout + output.stderr, (output.stdout + output.stderr).contains("Unknown flag: -O2"))
+    }
+
+    /** Both directions: what the plugin reads from `blaise.cfg` is what the compiler says it searches. */
+    @Test
+    fun `the library roots are the directories the compiler itself searches`() {
+        val root = workspace("Main.pas" to "program Main;\nbegin\nend.")
+        val commandLine = com.intellij.execution.configurations.GeneralCommandLine(
+            requireBlaise().toString(), "--source", root.resolve("Main.pas").toString(), "--print-unit-paths",
+        )
+
+        val searched = CapturingProcessHandler(commandLine).runProcess(30_000).stdoutLines
+            .map(String::trim).filter(String::isNotEmpty).map { Path.of(it).toRealPath() }
+
+        assertTrue("the source's own directory is searched too: $searched", root in searched)
+        assertEquals(searched.filter { it != root }, BlaiseLibrarySources.rootsFor(requireBlaise()).map { it.toRealPath() })
     }
 
     @Test

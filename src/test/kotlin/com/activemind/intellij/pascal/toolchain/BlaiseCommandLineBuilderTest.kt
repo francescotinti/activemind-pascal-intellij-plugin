@@ -9,8 +9,8 @@ import org.junit.Test
 /**
  * Building the Blaise command line (ADR-0004). Every flag asserted here was run against Blaise 0.16.2
  * (2026-12-07): `--source`, `--output`, `--unit-path`, `--lib-path`, `--unit-cache`, `--define`,
- * `--target`, `--diagnostics=json`. A flag it does not know ends the build (`Unknown flag: -Fu/x`, exit 1),
- * which is why nothing of fpc's may leak through.
+ * `--target`, `--diagnostics=json`, `--debug-opdf`. A flag it does not know ends the build
+ * (`Unknown flag: -Fu/x`, exit 1) — loudly, which is the point: nothing is dropped on the way.
  */
 class BlaiseCommandLineBuilderTest {
 
@@ -57,27 +57,49 @@ class BlaiseCommandLineBuilderTest {
         assertEquals(listOf("DEBUG", "TRACE"), args.valuesOf("--define"))
     }
 
+    /** A setting that is stored and then not passed fails the build for a reason the user already fixed. */
     @Test
-    fun `nothing of fpc's is passed - no mode, no debug flags, no single-dash argument`() {
-        val args = build {
-            mode = PascalMode.DELPHI
-            debugInfo = true
-            includePaths.add(Path.of("/project/inc"))
-            extraArguments = "-O2 -dOLD --static -gl --warn-narrowing"
-        }
+    fun `every extra argument reaches the compiler, in order`() {
+        val args = build { extraArguments = "-O2 --static tail --assembler external -d NEW" }
 
-        assertTrue(args.toString(), args.none { it.startsWith("-") && !it.startsWith("--") })
-        assertFalse(args.toString(), args.any { it.contains("/project/inc") })
-        assertTrue(args.containsAll(listOf("--static", "--warn-narrowing")))
+        val extras = args.subList(args.indexOf("-O2"), args.size - 1)
+        assertEquals(listOf("-O2", "--static", "tail", "--assembler", "external", "-d", "NEW"), extras)
     }
 
     @Test
-    fun `an extra argument keeps the value that follows it`() {
-        val args = build { extraArguments = "stray --assembler external -x --linker=external tail" }
+    fun `fpc's joined spellings are respelled, so that they keep their meaning`() {
+        val args = build { extraArguments = "-dOLD -Fu/x/units -Fl/x/lib -FU/x/cache" }
 
-        assertEquals(listOf("external"), args.valuesOf("--assembler"))
-        assertTrue(args.contains("--linker=external"))
-        assertFalse(args.toString(), args.contains("stray") || args.contains("tail") || args.contains("-x"))
+        assertEquals(listOf("OLD"), args.valuesOf("--define"))
+        assertEquals(listOf("/x/units"), args.valuesOf("--unit-path"))
+        assertEquals(listOf("/x/lib"), args.valuesOf("--lib-path"))
+        assertEquals(listOf("/x/cache"), args.valuesOf("--unit-cache"))
+    }
+
+    @Test
+    fun `what has no exact equivalent is passed as written, for Blaise to judge`() {
+        val args = build { extraArguments = "-dVALUE:=1 -Fi/x/inc -d -Fu" }
+
+        assertTrue(args.toString(), args.containsAll(listOf("-dVALUE:=1", "-Fi/x/inc", "-d", "-Fu")))
+        assertFalse(args.contains("--define"))
+    }
+
+    @Test
+    fun `a debug build asks for Blaise's debug information, not fpc's`() {
+        val args = build { debugInfo = true; extraArguments = "--static" }
+
+        assertTrue(args.contains("--debug-opdf"))
+        assertTrue(args.indexOf("--debug-opdf") > args.indexOf("--static"))
+        assertFalse(args.toString(), args.any { it == "-g" || it == "-gw3" || it == "-O-" })
+        assertFalse(build().contains("--debug-opdf"))
+    }
+
+    /** Measured: one dialect, and `{$I x.inc}` compiles as a comment. The run configuration warns of the second. */
+    @Test
+    fun `the mode and the include paths have no word in Blaise`() {
+        val args = build { mode = PascalMode.DELPHI; includePaths.add(Path.of("/project/inc")) }
+
+        assertFalse(args.toString(), args.any { it.startsWith("-M") || it.contains("/project/inc") })
     }
 
     @Test
