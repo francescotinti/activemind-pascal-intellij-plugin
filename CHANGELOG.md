@@ -35,6 +35,10 @@ Engineering detail — decisions, verified facts and things deliberately left ou
   with empty brackets, a block-scoped `var A, B: T`, and a declaration named `Exit`, `Break`, `Continue`,
   `virtual`, `override` or `external` — reserved words in Blaise — carry an error in a Blaise project.
 - **Blaise: `Supports` is known without a `uses`.** It was reported as unresolved in a Blaise project.
+- **Blaise in the editor.** In a Blaise project completion no longer offers `with`, `resourcestring`, `object` and
+  `library` and does offer `sar`, `static` and `reference`; the `.with` postfix key is gone; `static`,
+  `reference to` and the `Weak` of a capture list are coloured as keywords; Rename, Change Signature, Extract
+  Routine and the new-member dialog accept `with` as a name and refuse `sar`, `Exit`, `virtual`…
 
 ## [1.50.0] — 2026-12-10
 

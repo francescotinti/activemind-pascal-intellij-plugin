@@ -53,7 +53,7 @@ internal object PascalAddMember {
         val name = request.name.trim()
         val type = request.typeText.trim()
 
-        if (!PascalIdentifiers.isValidIdentifier(name)) return refuse(Refusal.INVALID_NAME, name)
+        if (!PascalIdentifiers.isValidIdentifier(name, classType)) return refuse(Refusal.INVALID_NAME, name)
         if (type.isEmpty()) return refuse(Refusal.NO_TYPE, name)
 
         val existing = PascalMemberExistence.of(classType, owner)

@@ -30,7 +30,7 @@ class PascalRenameInputValidator : RenameInputValidator {
         PlatformPatterns.psiElement(PascalNamedElement::class.java)
 
     override fun isInputValid(newName: String, element: PsiElement, context: ProcessingContext): Boolean =
-        PascalIdentifiers.isValidIdentifier(newName)
+        PascalIdentifiers.isValidIdentifier(newName, element)
 }
 
 /**

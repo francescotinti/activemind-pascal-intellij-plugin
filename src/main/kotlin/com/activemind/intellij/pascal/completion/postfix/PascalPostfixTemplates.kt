@@ -1,5 +1,7 @@
 package com.activemind.intellij.pascal.completion.postfix
 
+import com.activemind.intellij.pascal.lang.PascalDialect
+import com.activemind.intellij.pascal.util.PascalIdentifiers
 import com.intellij.codeInsight.template.Template
 import com.intellij.codeInsight.template.TemplateManager
 import com.intellij.codeInsight.template.postfix.templates.PostfixTemplateProvider
@@ -115,7 +117,10 @@ internal object PascalPostfixTemplateSet {
         PascalPostfixTemplate("while", "while expr do", "while \$expr\$ do\n  \$END\$", provider),
         PascalPostfixTemplate(
             "with", "with expr do", "with \$expr\$ do\n  \$END\$", provider,
-            Condition { PascalPostfixTyping.hasMembers(PascalPostfixTyping.typeOf(it)) },
+            // Not in a Blaise file: "'with' is not supported in Blaise" (0.16.2), and the key would write an error.
+            Condition {
+                PascalIdentifiers.dialectOf(it) != PascalDialect.BLAISE && PascalPostfixTyping.hasMembers(PascalPostfixTyping.typeOf(it))
+            },
         ),
     )
 }

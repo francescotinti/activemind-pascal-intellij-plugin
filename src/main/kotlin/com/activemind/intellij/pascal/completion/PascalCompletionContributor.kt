@@ -227,7 +227,8 @@ private class PascalCompletionProvider : CompletionProvider<CompletionParameters
         if ((position.containingFile as? com.activemind.intellij.pascal.psi.PascalFile)?.isDebuggerFragment == true) return EXPRESSION_KEYWORDS
         position.ownCompiler()?.let { return it.keywords }
         val insideBlock = position.parents().any { it.node?.elementType == PascalTypes.BLOCK }
-        return if (insideBlock) STATEMENT_KEYWORDS else DECLARATION_KEYWORDS
+        return com.activemind.intellij.pascal.toolchain.PascalCompilerDriver.forProject(position.project)
+            .completionKeywords(if (insideBlock) STATEMENT_KEYWORDS else DECLARATION_KEYWORDS, insideBlock)
     }
 
     private fun PsiElement.ownCompiler(): com.activemind.intellij.pascal.resolve.PascalFileCompiler? =

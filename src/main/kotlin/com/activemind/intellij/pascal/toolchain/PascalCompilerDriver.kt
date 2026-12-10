@@ -106,6 +106,12 @@ interface PascalCompilerDriver {
     /** The units every file uses without saying so, in the order the compiler inserts them. */
     fun implicitUnitNames(mode: PascalMode): List<String>
 
+    /**
+     * The keywords completion offers under this compiler, from Free Pascal's list for the position (ADR-0005):
+     * a word the compiler does not have is not suggested, and its own are.
+     */
+    fun completionKeywords(freePascal: List<String>, insideBlock: Boolean): List<String> = freePascal
+
     companion object {
         fun of(kind: PascalCompilerKind): PascalCompilerDriver = when (kind) {
             PascalCompilerKind.FPC -> FpcCompilerDriver

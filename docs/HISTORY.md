@@ -5459,3 +5459,14 @@ fpcsrc **identico**, Blaise 165/165, largo 487/487.
 **Blaise, nomi.** `Supports(Obj, IFoo)` misurato senza `uses`: OK, entra in `BlaiseBuiltins`. `New` e `Dispose`,
 che il piano ipotizzava, **non esistono** nella 0.16.2 («Undeclared procedure 'New'»): restano fuori, con un
 test che li vuole irrisolti. `FillChar` resta: il compilatore lo conosce quanto basta a dire «use FillByte».
+
+**Blaise, lato editor.** Quattro punti leggevano ancora Free Pascal in un progetto Blaise. (1) Le parole chiave
+del completamento erano due liste fisse: ora `PascalCompilerDriver.completionKeywords` le filtra — fuori `with`,
+`resourcestring`, `object`, `library`; dentro `sar`, `static`, `reference`. (2) Il postfix `.with` scriveva un
+errore: spento nel suo `Condition`. (3) `static`, `reference` (prima di `to`) e `Weak` (in testa a una capture
+list) sono colorati dall'annotator dove il parser li ha letti come parole — nessuna domanda sul dialetto: solo
+in un file Blaise il parser li legge così. (4) `PascalIdentifiers` chiedeva al lexer Free Pascal: ora prende
+il dialetto del file (`dialectOf`), e in Blaise rifiuta anche le sei parole riservate che il lexer lascia
+identificatori. Mutation check: tolte le quattro correzioni, quattro test rossi. Restano con il default Free
+Pascal i due dialoghi che validano mentre si scrive (`PascalNewClassDialog`, `PascalNewMemberDialog`): il
+piano che segue rifiuta comunque con il dialetto giusto.

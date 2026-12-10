@@ -123,7 +123,7 @@ object PascalChangeSignature {
 
         parameters.forEach { parameter ->
             val name = parameter.name.trim()
-            if (!PascalIdentifiers.isValidIdentifier(name)) {
+            if (!(targets.firstOrNull()?.let { PascalIdentifiers.isValidIdentifier(name, it) } ?: PascalIdentifiers.isValidIdentifier(name))) {
                 problems += PascalBundle.message("refactoring.changeSignature.conflict.invalidName", name)
             }
             if (!seen.add(name.toPascalKey())) {

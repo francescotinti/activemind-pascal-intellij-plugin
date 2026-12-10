@@ -155,7 +155,7 @@ object PascalExtractRoutine {
 
     fun plan(analysis: PascalExtractAnalysis.Ready, name: String): PascalExtractPlan {
         val trimmed = name.trim()
-        if (!PascalIdentifiers.isValidIdentifier(trimmed)) {
+        if (!PascalIdentifiers.isValidIdentifier(trimmed, analysis.selection.first())) {
             return PascalExtractPlan.Refused(PascalBundle.message("refactoring.extractRoutine.refuse.invalidName", trimmed))
         }
         if (collides(analysis, trimmed)) {

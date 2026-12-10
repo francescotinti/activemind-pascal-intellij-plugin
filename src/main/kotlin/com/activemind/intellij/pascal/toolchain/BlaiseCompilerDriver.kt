@@ -35,6 +35,15 @@ object BlaiseCompilerDriver : PascalCompilerDriver {
     override val dialect: com.activemind.intellij.pascal.lang.PascalDialect
         get() = com.activemind.intellij.pascal.lang.PascalDialect.BLAISE
 
+    /**
+     * Without `with`, `resourcestring`, `object` and `library`, which Blaise does not have; with `sar` among
+     * the statements and `static` and `reference` among the declarations (each measured on 0.16.2).
+     */
+    override fun completionKeywords(freePascal: List<String>, insideBlock: Boolean): List<String> =
+        freePascal.filterNot { it in KEYWORDS_BLAISE_LACKS } + if (insideBlock) listOf("sar") else listOf("static", "reference")
+
+    private val KEYWORDS_BLAISE_LACKS = setOf("with", "resourcestring", "object", "library")
+
     /** `Int32`, `Float64`, `IntToStr` without a `uses`; not `Integer`, not `Double` (measured on 0.16.2). */
     override val builtins: com.activemind.intellij.pascal.resolve.PascalBuiltinNames
         get() = com.activemind.intellij.pascal.resolve.BlaiseBuiltins
