@@ -151,7 +151,13 @@ run configuration warns about the second. Debug is refused with the reason: GDB 
 information. The editor reads the language of the project's compiler: in a Blaise project,
 Blaise's own forms (`'''` strings, lambdas, anonymous routines, a `var` among statements, `static`…) are
 read, what Blaise does not have (`with`, `goto`, helpers, variant records, a call without `()`…) is a syntax
-error, and the names that need no `uses` are Blaise's (`Int32`, `IntToStr`; not `Integer`). A Free Pascal
+error, and the names that need no `uses` are Blaise's (`Int32`, `IntToStr`; not `Integer`). *Since 1.51.0*
+what Free Pascal has and Blaise refuses is marked where it stands with the reason — `class function` ("write
+`static`"), `stdcall`, a parameter without a type, `Exit()`, a variable called `Break` — and the editor
+follows the compiler: completion offers `sar`, `static`, `reference` and not `with`; new files and the live
+templates `unit`, `func`, `prop` are written without `{$mode}` and with `Int32`; `Ctrl+Q` on `Pos`, `Copy`,
+`MaxInt`, `Int`… describes Blaise's (strings count from zero there); in `U := B -> B.Count` the parameter
+`B` has the type the closure type gives it. A Free Pascal
 project is read exactly as before. A
 PasBuild `project.xml` that declares `<compilers>` sets the compiler on import, and PasBuild runs are given
 `--compiler` with the executable you configured.

@@ -79,9 +79,14 @@ Foundational lexer/parser decisions for all tranches are fixed in `docs/GRAMMAR-
 | **Blaise dialect** (Blaise projects only, ADR-0005) | | | | | | | every row below has a "rejected under Free Pascal" test |
 | `'''` multi-line strings, digit separators | ✅ | ✅ | ✅ | — | — | ✅ | done |
 | `static` routines, member attributes, `reference to`, generic methods | ✅ | ✅ | ✅ | ✅ | — | ✅ | done |
-| lambdas `A -> expr`, anonymous routines | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | parameters and locals resolve; an untyped lambda parameter has no type |
+| lambdas `A -> expr`, anonymous routines | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | parameters and locals resolve; a local section before the block; parameters of a generic type, an open array, with a default; a capture list `[Weak Self]`. An untyped parameter takes its type from the closure type it is assigned to (1.51.0) — not when the lambda is an argument |
+| `static property`, `static var`/`const`, a field called `property`, `var` before fields | ✅ | ✅ | ✅ | ✅ | — | ✅ | done (1.51.0); `var` among members is read for Free Pascal too |
+| attributes before a type and a global variable | ✅ | ✅ | ✅ | — | — | ✅ | done (1.51.0); a truncated attribute costs only itself |
+| `TList<>.Create()` — inferred type arguments | ✅ | ✅ | ✅ | ✅ | — | ✅ | the same node as a specialization; the member after it resolves (1.51.0) |
+| `sar`, `&7_55`, `{$EMBED 'f'}` / `{$EMBEDSTR 'f'}` as a constant's value | ✅ | ✅ | ✅ | — | — | ✅ | done (1.51.0); the directive is a literal token in Blaise only |
 | `var N: T := v;` among statements | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | a `varDecl`, visible in its statement list only |
 | what Blaise lacks (`with`, `goto`, helpers, variant records, `+=`, …) | ✅ | ✅ | — | — | — | ✅ | refused under Blaise, `PascalBlaiseOmissionsTest`; so are a global `operator` and a call without `()` |
+| what Blaise refuses and Free Pascal has, marked with its reason (1.51.0) | ✅ | ✅ | ✅ | — | — | ✅ | `class function`/`procedure`/`constructor`/`property` (not `class operator`), `stdcall`/`safecall`/`register`/`pascal`/`export`/`dynamic`/`message`, untyped parameters, `packed array`/`set`/`class`, `class abstract`/`sealed`, property `index`/`stored`/`default N`/`implements`, unary `+`, `Exit()`/`Break()`/`Continue()`, `var A, B: T` among statements, a declaration named `Exit`/`Break`/`Continue`/`virtual`/`override`/`external`. The declaration is still read (`PascalBlaiseRefusalsTest`). Not covered: a *routine* with a reserved name; the directives `{$IF}`, `{$IFOPT}`, `{$I}` (open decision, ROADMAP) |
 | compiler-provided names (`Int32`, `IntToStr`, …) | — | — | — | ✅ | ✅ | ✅ | `BlaiseBuiltins`, measured against 0.16.2 |
 | exports clause | ✅ | ✅ | ✅ | ⬜ | — | ✅ | done (`exports Foo, Foo name 'Bar';`); `package` files still planned |
 | dotted unit names | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | done — indexed under the full name |

@@ -9,6 +9,11 @@ Engineering detail — decisions, verified facts and things deliberately left ou
 
 ## [Unreleased]
 
+## [1.51.0] — 2026-12-10
+
+The Blaise release: the rest of the language as Blaise 0.16.2 reads it, what it refuses said where it stands,
+and an editor that follows the project's compiler. A Free Pascal project is read as before, plus two fixes.
+
 ### Fixed
 - **`WriteLn(X:0:2)` is read.** The width and decimals after an argument of `Write`, `WriteLn` and `Str` were a
   syntax error to the editor, in every Pascal file; the statement lost its highlighting and navigation.

@@ -7,7 +7,7 @@ What a 2.0 would need, why, and what it would cost. Written 2026-07-28; last rev
 state was reached and what remains unproven. This file is the only forward-looking document, and it is
 opinionated on purpose: a list of everything possible would help nobody choose.
 
-## Where 1.49.0 stands
+## Where 1.51.0 stands
 
 - **The debugger exists** (1.37.0, ADR-0003): Linux x86_64 with GDB/MI — breakpoints, continue/pause/stop,
   step over/into/out (into stays in the project's code), call stack, locals and arguments with strings as
@@ -38,7 +38,7 @@ opinionated on purpose: a list of everything possible would help nobody choose.
 - **New Project** (1.50.0): compiler and its path, mode and FPC sources, PasBuild and its path, four starting
   shapes, a *Test tools* button; every shape is built by the real tools in the integration tests. Not run: the
   page itself and the opening of the project, which only the IDE shows.
-- 1549 tests green (37 opt-in platform tests skipped without their environment), `fpcIntegrationTest` 37/37
+- 1598 tests green (37 opt-in platform tests skipped without their environment), `fpcIntegrationTest` 37/37
   against real fpc, gdb, PasBuild 1.11.1 and Blaise 0.16.2; Plugin Verifier reports `Compatible` against `262.8665.337`
   (the compile target), `262.11879.100` (2026.2.4) and `263.7307.200` (2026.3), with no deprecated, experimental
   or internal API.
@@ -375,8 +375,23 @@ Asked for by the owner. Planned as three releases, shipped as one (the owner's c
    18 878 at 1.44.1, every point of it from three Free Pascal fixes the measurement found (`asm` routine
    bodies, `E = class(TObject);`, `file of T`), none from the dialect: the numbers were identical across
    every dialect commit. Measure with `PASCAL_CORPUS_COMPILER=blaise PASCAL_CORPUS_DIR=<blaise>/… ./gradlew
-   corpusTest`. **Open:** a lambda's untyped parameter has no type; no documentation cards for
-   Blaise intrinsics; what Blaise refuses for its meaning rather than its shape is the compiler's to say. **Owner's pass, not run before the release:** open a Blaise project in the IDE (highlighting
+   corpusTest`. **1.51.0** went through what that corpus does not use — Blaise's RTL and standard library are
+   written in a narrow part of the language. A wider one was built for it: the compiler's tests, the manual's
+   examples and the owner's Blaise sources, keeping only what `blaise --check` 0.16.2 accepts — **487 files,
+   270 861 lines: 471 clean before, 487 of 487 after**. Read now: static properties and sections, attributes
+   before types and variables, capture lists, local sections and richer parameters in lambdas, `TList<>`,
+   `sar`, `&7_55`, `{$EMBED}`. Marked with their reason, the declaration kept: some forty forms Blaise
+   refuses (`class function`, calling conventions, untyped parameters, `Exit()`, reserved names…). The
+   editor follows: keywords, postfix, templates, rename, documentation cards, the type of an untyped lambda
+   parameter. fpcsrc after 1.51.0: **5188 of 7595 clean (68.31%), 17 122 error elements, 5.60 per 1000
+   lines** — the gain is two Free Pascal fixes found on the way (the width of a `Write` argument, `var` among
+   class members), and the number did not move across any of the eight dialect commits. **Open — a decision
+   for the owner:** the directives. Blaise 0.16.2 ignores `{$IF}`, `{$ELSEIF}`, `{$IFOPT}` and `{$I file}` in
+   silence (measured: the body of a false `{$IF}` is compiled; the include is not read) and 0.17 makes them
+   errors; the plugin still evaluates them as Free Pascal does. Either read them as 0.16.2 does, or mark
+   them — not decided. **Open, smaller:** a lambda passed as an argument has untyped parameters; a routine
+   named `Break` is not marked; 65 of Blaise's own names have no documentation card (not measured); what
+   Blaise refuses for its meaning rather than its shape is the compiler's to say. **Owner's pass, not run before the release:** open a Blaise project in the IDE (highlighting
    of a `'''` string, a lambda, `with` refused, `Int32` resolved, switch the compiler back and forth).
 
 Left out on purpose, to be picked up when asked for: debugging Blaise programs through `pdr-dap`; a tool

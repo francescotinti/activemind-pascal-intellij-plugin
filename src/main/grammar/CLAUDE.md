@@ -103,6 +103,15 @@ ne conta cento (1.29.0, 1.31.0).
   altrimenti `E = class(TObject);` inghiotte le routine fino all'`end.` dell'unità (1.47.0).
 - **Una guardia che deve solo segnalare riesce sempre e chiama `builder.error`** (`<<callParensCheck>>`):
   nessun recupero da gestire. I nomi dei token si leggono in `PascalTypes.java` (`SEMI`, non `SEMICOLON`).
+- **Una regola di dialetto non cambia la forma della regola Free Pascal, nemmeno dietro una guardia chiusa.**
+  `varSection ::= VAR (&attributeStart sectionAttribute | varDecl)*` non poteva riuscire in un file Free Pascal
+  eppure spostava 36 error element di fpcsrc: l'alternativa cambia dove arriva l'errore più lontano. La variante
+  Blaise sta in una regola sua, provata prima (`blaiseVarSection`, 1.51.0). «Identico» si misura, non si deduce.
+- **Un rifiuto si segna, non si fa fallire** (ADR-0005 punto 8): `<<refusedByBlaise "motivo">>` dopo la parola,
+  larghezza zero, riesce sempre. E si misura due volte: sulla forma rifiutata **e** sul corpus dei sorgenti che
+  il compilatore accetta — il primo giro segnava `class operator`, valido in Blaise (165 → 163 puliti).
+- **Un controllo messo prima di un token sposta i `pin`**: `<<declaredNameCheck>> IDENTIFIER …` con `pin=1`
+  impegnerebbe la regola sul controllo, che riesce sempre. Si rinumera (`constDecl` 1→2, `typeDecl` 2→3).
 - **L'errore riportato è il più lontano, non la causa.** Quando un corpo opzionale fallisce per intero,
   l'error element sta dove l'alternativa più ambiziosa è arrivata più in là, anche trenta righe dopo il
   costrutto mancante. Si bisecano i costrutti con fixture da una riga, compilate con fpc.

@@ -57,6 +57,18 @@ knows, and every later dialect would widen it further. The owner stopped it on s
    and primitive types the compiler provides are asked of the driver (`builtins`, `primitives`). **Still
    read in a Blaise project, declared:** everything Blaise refuses for its meaning rather than its shape.
 
+8. **A form the other compiler has is marked, not lost** (added 2026-12-10, 1.51.0). Where Blaise refuses
+   something Free Pascal accepts and the construct is otherwise the same declaration or statement — `class
+   function`, `stdcall`, an untyped parameter, `Exit()` — the rule is not made to fail: a zero-width check that
+   always succeeds leaves the error **with its reason** where the word stands, and the node is built as usual
+   (`<<refusedByBlaise "…">>` and its siblings in `PascalParserUtil`). A failing guard is kept for what has no
+   node to keep (`with`, a helper, a variant part). Each check is measured twice: on the form the compiler
+   refuses, and on the corpus of sources the compiler accepts, where it must mark nothing — that second
+   measure is what caught `class operator`.
+9. **The editor asks too** (1.51.0): completion keywords (`PascalCompilerDriver.completionKeywords`), what a
+   rename accepts as a name (`PascalIdentifiers` with the file's dialect), postfix keys, file and live
+   templates, and the documentation cards of compiler-provided names are the project's compiler's.
+
 ## Consequences
 
 - One grammar file and one generated parser serve both dialects; the guard is a zero-width external rule,
@@ -70,6 +82,10 @@ knows, and every later dialect would widen it further. The owner stopped it on s
 - Scans that read text without a file (`PascalConditionalBranches`, `PascalIncludes`, the identifier
   check) keep the Free Pascal lexer. The one observable difference: a directive written *inside* a
   Blaise multi-line string is seen as a directive by those scans. Not met in Blaise's own sources.
+- A dialect rule must leave the *shape* of the Free Pascal rule alone, not only its guard closed: an
+  alternative added inside `varSection`'s loop behind `&attributeStart` moved 36 error elements in fpcsrc
+  although it could never match there (1.51.0). A Blaise-only variant of a rule is a rule of its own, tried
+  first (`blaiseVarSection`).
 - The corpus test takes the compiler as an input (`PASCAL_CORPUS_COMPILER=blaise`), because a corpus is
   only meaningful in the dialect it is written in.
 

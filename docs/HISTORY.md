@@ -5496,3 +5496,29 @@ stringhe sono **a base zero** e `S[0]` è un numero —, `Round(2.5)` = 2, `GetM
 differenze che il testo di Free Pascal avrebbe sbagliato. 75 nomi su ~140: chi non è stato misurato non ha
 scheda (test), e nessuna scheda sta fuori dalla tabella dei nomi (test). Le firme mostrano la forma della
 chiamata, non tipi che nessuno ha letto dal compilatore.
+
+**Blaise, direttive — misurate, non decise** (§0.3). Sulla 0.16.2: `{$IFDEF}`/`{$IFNDEF}`/`{$ELSE}`/`{$ENDIF}`/
+`{$DEFINE}`/`{$UNDEF}` funzionano, e il plugin li legge uguale. `{$IF expr}` è **ignorata**: il corpo di
+`{$IF 1 > 2}` viene compilato («Bare reference to 'this'…» su testo che il plugin, valutando l'espressione come
+fpc, collassa in ramo morto e mostra pulito). `{$IFOPT}` idem. `{$I file}` e `{$INCLUDE file}` sono ignorate
+in silenzio — nemmeno un file mancante è un errore — mentre il plugin ne fa un riferimento d'include.
+`(*$IFDEF*)` non è una direttiva ma un commento. La grammatica di master (0.17) dichiara `{$IF}`, `{$IFOPT}`,
+`{$ELSEIF}`, `{$IFEND}` e l'include **errori** (ADR-0115, ADR-0140 di Blaise). Due strade — leggere come la
+0.16.2 (rami sempre vivi, include inerte), o segnalare la direttiva in un progetto Blaise anticipando la 0.17
+— e la scelta cambia cosa l'editor mostra grigio: è dell'owner, portata nel rapporto e in ROADMAP. Niente è
+stato cambiato.
+
+**Corpus largo.** `work/widen.py` raccoglie i sorgenti Blaise che usano davvero il linguaggio (test del
+compilatore, esempi del manuale e della guida di porting in `blaise-master`, i sorgenti Blaise dell'owner),
+li passa a `blaise --check` 0.16.2 e tiene i 487 accettati (270 861 righe). 471 puliti all'inizio della
+1.51.0, 487 alla fine; il corpus della release (RTL + stdlib, 165 file) era a 165 dall'inizio e non vedeva
+nessuna di queste forme. Non è nel repository: i sorgenti non sono nostri.
+
+**Gate 1.51.0** (2026-12-10, risultati in `work/gate-1.51.0/`). Suite con `FPC_SOURCE_DIR` e `PSP_SERVER_SOURCE`:
+1598 test, 0 falliti, 37 saltati (i 37 d'integrazione, che girano nel loro task; `PascalRtlIntegrationTest` 7
+eseguiti). `fpcIntegrationTest --rerun` con i quattro strumenti: 37/37 (fpc 9, gdb 6, PasBuild 12, Blaise 10).
+Verifier `Compatible` su 262.8665.337, 262.11879.100, 263.7307.200, nessuna riga di API deprecate, sperimentali
+o interne. Corpus: fpcsrc 5188/7595 (68,31%), 17 122 error element; Blaise 165/165; largo 487/487; nessuna
+eccezione, nessun file abbandonato. **Non eseguiti:** `runIde`, l'installazione dello ZIP nell'IDE 2026.3 con
+il contatore «Plugin to blame», il passaggio manuale su un progetto Blaise — sono dell'owner. Nessun push,
+nessun tag.

@@ -395,6 +395,6 @@ class PascalCorpusTest : BasePlatformTestCase() {
          * The floor sits a little under it. Raise it as triage lands; never lower it to make a run pass —
          * a threshold moved to accommodate a regression is a threshold that has stopped doing anything.
          */
-        const val CLEAN_SHARE_FLOOR = 0.675
+        const val CLEAN_SHARE_FLOOR = 0.68
     }
 }
