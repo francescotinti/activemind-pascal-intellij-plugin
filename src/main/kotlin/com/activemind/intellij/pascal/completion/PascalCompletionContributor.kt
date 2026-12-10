@@ -128,6 +128,16 @@ private class PascalCompletionProvider : CompletionProvider<CompletionParameters
         if (dot?.node?.elementType != PascalTypes.DOT) return null
 
         val leaf = com.intellij.psi.util.PsiTreeUtil.prevVisibleLeaf(dot) ?: return null
+        // After a call — `A.F(x).`, `F(x).`, `TFoo(x).` — the receiver is what the call returns, and the link
+        // that says so is the name called: the leaf before the argument list (1.49.0). The `)` itself has the
+        // argument list for a parent, which names nothing, and the popup stayed empty after every call.
+        val arguments = leaf.parent?.takeIf {
+            leaf.node?.elementType == PascalTypes.RPAREN && it.node?.elementType == PascalTypes.ARGUMENT_LIST
+        }
+        if (arguments != null) {
+            val callee = com.intellij.psi.util.PsiTreeUtil.prevVisibleLeaf(arguments.firstChild ?: arguments)
+            if (callee?.node?.elementType == PascalTypes.IDENTIFIER) return callee
+        }
         return if (leaf.node?.elementType == PascalTypes.IDENTIFIER) leaf else leaf.parent
     }
 

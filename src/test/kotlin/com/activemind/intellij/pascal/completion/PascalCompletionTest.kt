@@ -243,4 +243,35 @@ class PascalCompletionTest : BasePlatformTestCase() {
         assertTrue(items.toString(), "Count" in items)
         assertTrue(items.toString(), "Bump" in items)
     }
+
+    /**
+     * `A.F(x).` and `F(x).`: the receiver is what the call returns (1.49.0). Until then the leaf before the dot
+     * was the `)` and its parent the argument list, which names nothing — the popup was empty after every call.
+     */
+    fun testMembersAreOfferedAfterACall() {
+        val declarations = """
+            program P;
+            type
+              TQuery = class
+              public
+                Row: Integer;
+                function EOF: Boolean;
+              end;
+              TData = class
+              public
+                function Query(const Text: string): TQuery;
+              end;
+            var Data: TData;
+            function Open(const Text: string): TQuery;
+            begin
+              Result := nil;
+            end;
+        """.trimIndent()
+        val afterAMethod = completionsFor("$declarations\nbegin\n  Data.Query('a').<caret>\nend.")
+        assertTrue("method: $afterAMethod", "EOF" in afterAMethod && "Row" in afterAMethod)
+        val afterARoutine = completionsFor("$declarations\nbegin\n  Open('a').<caret>\nend.")
+        assertTrue("routine: $afterARoutine", "EOF" in afterARoutine && "Row" in afterARoutine)
+        val afterACast = completionsFor("$declarations\nbegin\n  TQuery(Data).<caret>\nend.")
+        assertTrue("cast: $afterACast", "EOF" in afterACast)
+    }
 }
