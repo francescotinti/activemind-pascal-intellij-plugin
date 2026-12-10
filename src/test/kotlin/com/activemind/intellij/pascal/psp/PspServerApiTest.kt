@@ -184,4 +184,27 @@ class PspServerApiTest : BasePlatformTestCase() {
         }
         assertEquals(registered.joinToString("\n"), declared.joinToString("\n"))
     }
+
+    /**
+     * The server's API and a page are judged by Pascal Script whatever the project builds with: in a Blaise
+     * project the API is still read without errors, and `Request.` still offers its members. (The API file
+     * declares classes and properties, which the Blaise checks of 1.51.0 would mark if it were read as Blaise
+     * and they applied — `class`, `default`, untyped parameters.)
+     */
+    fun testInABlaiseProjectTheServerApiIsStillReadAndOffered() {
+        val settings = com.activemind.intellij.pascal.toolchain.PascalToolchainSettings.getInstance(project)
+        settings.state.compilerKind = com.activemind.intellij.pascal.toolchain.PascalCompilerKind.BLAISE.name
+        com.activemind.intellij.pascal.project.PascalDefinesSettings.getInstance(project).configurationChanged()
+        try {
+            val declarations = com.activemind.intellij.pascal.psp.PspServerApi(project).declarations
+            assertTrue(declarations.isNotEmpty())
+            val errors = com.intellij.psi.util.PsiTreeUtil.findChildrenOfType(declarations.first().containingFile, com.intellij.psi.PsiErrorElement::class.java)
+                .map { it.errorDescription + " at " + it.textOffset }
+            assertEquals(emptyList<String>(), errors)
+            assertOffers("<% Request.<caret> %>", "Form", "QueryString")
+        } finally {
+            settings.state.compilerKind = com.activemind.intellij.pascal.toolchain.PascalCompilerKind.FPC.name
+            com.activemind.intellij.pascal.project.PascalDefinesSettings.getInstance(project).configurationChanged()
+        }
+    }
 }
