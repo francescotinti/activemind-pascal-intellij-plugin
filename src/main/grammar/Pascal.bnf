@@ -444,7 +444,13 @@ ancestorRef ::= SPECIALIZE? qualifiedName typeArguments?
 // is decided by the `var` that follows it.
 // `type` and `const` sections live inside class bodies too (`TFPList` in `classesh.inc`: `public Type
 // TDirection = (…);`); typeSection is reused as is, constSection carries the look-ahead described above it.
-memberDecl ::= memberAttribute | fpClassVarSection | typeSection | constSection | fieldDecl | routineDecl | propertyDecl | visibilitySection
+// `var` among the members — `private var FA: Integer;`, `public var FC: Integer;` — says that fields follow,
+// which matters after a nested `type` or `const` section (fpc 3.2.3 and Blaise 0.16.2 both take it, and Blaise
+// writes its type-level fields `private static var`). The word is the whole member: the fields after it are
+// ordinary fields. `<<memberVarWord>>` takes the word only when the body it stands in is closed further on: a
+// class still being typed, with the unit's own `var` section after it, must not take that section's variables
+// as its fields.
+memberDecl ::= memberAttribute | fpClassVarSection | typeSection | constSection | fieldDecl | routineDecl | propertyDecl | visibilitySection | <<memberVarWord>>
              { recoverWhile=memberDeclRecover }
 // `[Unretained] FOwner: TNode;`, `[Weak] FPeer: TNode;` — Blaise's attributes on a member (ADR-0005; 139 of them
 // in its own sources). A member of its own, so the field after it is an ordinary field with its own name. The

@@ -5386,3 +5386,11 @@ un errore di sintassi **anche per Free Pascal** (dieci dei sedici file sporchi d
 del manuale che stampano un numero). `argumentList` ora legge `expr writeFormat?`; `writeFormat` è un nodo
 suo, così le espressioni figlie dirette della lista restano gli argomenti. Fixture compilata con fpc 3.2.3.
 `stubVersion` 24. fpcsrc: **5178** puliti (+49), 17 158 error element; largo 478/487.
+
+**`var` nel corpo di una classe (generale, non di dialetto).** `private var FA: Integer;`, `public var …`:
+fpc 3.2.3 lo accetta, Blaise lo scrive (`private static var`), il plugin lo rifiutava e con lui l'intero corpo.
+La parola è un membro a sé; i campi dopo sono campi normali. **Trappola pagata subito:** presa a vista, la
+parola faceva inghiottire a una classe ancora senza `end` la sezione `var` della unit
+(`PascalHelperTest.testTruncatedHelperRecovers` rosso). `<<memberVarWord>>` la prende solo se, leggendo avanti
+per indice grezzo (lineare, 8000 token), il corpo si chiude con `end` prima di un `begin`, di
+`implementation` o della fine del file. `stubVersion` 25. fpcsrc 5188 puliti (+10), 17 122; largo 479/487.

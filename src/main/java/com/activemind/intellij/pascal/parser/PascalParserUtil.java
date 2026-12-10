@@ -190,6 +190,39 @@ public class PascalParserUtil extends GeneratedParserUtilBase {
     }
 
     /**
+     * `var` among the members of a class or record: taken only if the body is closed before a routine body or
+     * a section of the unit begins.
+     *
+     * A field list and a variable section are the same text, so the word alone cannot say which it opens;
+     * what follows can. Reading on, a member list reaches the `end` of its type, a variable section reaches
+     * `begin`, `implementation` or the end of the file first. A record type written inline has an `end` of
+     * its own, which is counted. The scan is by raw index, so it is linear, and bounded.
+     */
+    public static boolean memberVarWord(PsiBuilder builder, int level) {
+        if (builder.getTokenType() != PascalTypes.VAR) {
+            return false;
+        }
+        int depth = 0;
+        for (int at = 1; at <= MEMBER_SCAN_LIMIT; at++) {
+            IElementType token = builder.rawLookup(at);
+            if (token == null || token == PascalTypes.BEGIN || token == PascalTypes.IMPLEMENTATION
+                    || token == PascalTypes.INITIALIZATION || token == PascalTypes.ASM) {
+                return false;
+            }
+            if (token == PascalTypes.RECORD) {
+                depth++;
+            } else if (token == PascalTypes.END) {
+                if (depth == 0) {
+                    builder.advanceLexer();
+                    return true;
+                }
+                depth--;
+            }
+        }
+        return false;
+    }
+
+    /**
      * Zero-width guard: does a Blaise lambda start here (ADR-0005)?
      *
      * `A -> …` is decided by one token of look-ahead. `( … ) -> …` needs the matching bracket: the scan
@@ -416,6 +449,9 @@ public class PascalParserUtil extends GeneratedParserUtilBase {
 
     /** Longest plausible type-argument list, in tokens. A runaway scan must never be possible. */
     private static final int MAX_LOOKAHEAD = 48;
+
+    /** Raw tokens (trivia included) `memberVarWord` reads before giving up: a class body of a few hundred lines. */
+    private static final int MEMBER_SCAN_LIMIT = 8000;
 
     /**
      * Zero-width guard: does a Delphi-style type-argument list start here, in a TYPE position?

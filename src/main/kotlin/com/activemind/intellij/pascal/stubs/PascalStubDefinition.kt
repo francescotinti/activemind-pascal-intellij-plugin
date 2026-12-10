@@ -139,8 +139,10 @@ class PascalStubDefinition : LanguageStubDefinition {
      * a statement that is a bare reference carries an error.
      *
      * Version 24 is a grammar change: an argument may carry a width and decimals (`WriteLn(D:0:2)`).
+     *
+     * Version 25 is a grammar change: `var` among the members of a class or record.
      */
-    override val stubVersion: Int get() = 24
+    override val stubVersion: Int get() = 25
 
     override val builder: StubBuilder get() = PascalStubBuilder()
 }

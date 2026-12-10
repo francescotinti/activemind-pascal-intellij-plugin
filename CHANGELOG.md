@@ -12,6 +12,8 @@ Engineering detail — decisions, verified facts and things deliberately left ou
 ### Fixed
 - **`WriteLn(X:0:2)` is read.** The width and decimals after an argument of `Write`, `WriteLn` and `Str` were a
   syntax error to the editor, in every Pascal file; the statement lost its highlighting and navigation.
+- **`var` among the members of a class is read.** `private var FA: Integer;` — the word that says fields follow
+  after a nested `type` or `const` section — made the whole class body an error.
 
 ## [1.50.0] — 2026-12-10
 

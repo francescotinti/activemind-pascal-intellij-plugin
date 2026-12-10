@@ -122,4 +122,57 @@ class PascalNestedSectionsTest : BasePlatformTestCase() {
         // `D: TFPList.TDirection` — a type name qualified by a TYPE, not a unit — goes through the type-name
         // reference, which knows unit qualifiers only. Not resolved yet: ROADMAP, resolution gaps.
     }
+
+    /**
+     * `var` among the members: it says fields follow, which a nested `type` or `const` section makes
+     * necessary. Compiles with fpc 3.2.3 and prints 1. The body used to fail as a whole at the word.
+     */
+    fun testVarAmongTheMembersOfAClass() {
+        val file = myFixture.configureByText("fvar.pas", """
+            program fvar;
+            {${'$'}mode objfpc}
+            type
+              TG = class
+              private
+                type TInner = Integer;
+              private var
+                FA: Integer;
+                FB: TInner;
+              public
+                const Limit = 3;
+                var FC: Integer;
+                class var FD: Integer;
+                var FE: Integer;
+                procedure Run;
+              end;
+            procedure TG.Run;
+            begin
+              FA := Limit; FB := FA; FC := FB; FD := FC; FE := FD;
+              WriteLn(FE);
+            end;
+            var G: TG;
+            begin
+              G := TG.Create; G.Run; G.Free;
+            end.
+        """.trimIndent())
+
+        val errors = PsiTreeUtil.findChildrenOfType(file, PsiErrorElement::class.java).map { "${it.errorDescription} at '${it.text.take(20)}'" }
+        assertEquals("unexpected parse errors", emptyList<String>(), errors)
+        assertEquals(
+            listOf("FA", "FB", "FC", "FD", "FE"),
+            PsiTreeUtil.findChildrenOfType(file, com.activemind.intellij.pascal.psi.PascalFieldDecl::class.java).map { it.name },
+        )
+        assertEquals(listOf("Run", "Run"), PsiTreeUtil.findChildrenOfType(file, PascalRoutineDecl::class.java).map { it.name })
+    }
+
+    /** Truncated: `var` typed, the field not yet. */
+    fun testVarWithNoFieldYetCostsNothingAround() {
+        val file = myFixture.configureByText(
+            "fvar2.pas",
+            "program P;\ntype\n  TG = class\n  private var\n  public\n    procedure Run;\n  end;\n  TAfter = Integer;\nbegin\nend.",
+        )
+
+        assertEquals(listOf("TG", "TAfter"), PsiTreeUtil.findChildrenOfType(file, PascalTypeDecl::class.java).map { it.name })
+        assertEquals(listOf("Run"), PsiTreeUtil.findChildrenOfType(file, PascalRoutineDecl::class.java).map { it.name })
+    }
 }
