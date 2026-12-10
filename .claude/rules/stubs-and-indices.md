@@ -44,6 +44,9 @@ della grammatica stanno in `src/main/grammar/CLAUDE.md`.
   (visibilità, `declaresBody`, `kind`). Le scansioni di un file intero (direttive, include, range inattivi)
   girano sul testo con il lexer, non sul PSI. Un `PsiReferenceContributor` non è consultato sui nodi
   Grammar-Kit: i riferimenti vivono nei mixin.
+- **Cambiare l'evaluator delle direttive è cambiare gli stub**: quali rami sono morti decide quali
+  dichiarazioni hanno uno stub, e nessun test lo ricorda (l'impronta è della sola grammatica). `stubVersion`
+  si incrementa a mano (32, 1.51.0: le direttive lette come Blaise).
 - Canary di performance: asserire `getStub() != null` sulla unit dichiarante dopo resolve → tipo → membri,
   prima di qualunque cosa carichi l'AST; il tempo non distingue indice da scansione a poche centinaia di file.
 

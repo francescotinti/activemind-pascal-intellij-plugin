@@ -164,6 +164,10 @@ dettaglio delle regole 2, 9, 11, 14 è in `.claude/rules/stubs-and-indices.md`; 
 20. **Il compilatore di una pagina `.psp` è Pascal Script** (1.48.0): il formato è quello del traduttore del
     server, una forma si accetta o si segnala solo dopo averla misurata sul server (`PspScriptSubsetTest` ne tiene
     le due metà), e `Pascal.bnf` non viene toccato per le pagine — tutto sta nel lexer e nella radice di `psp/`.
+21. **Anche le direttive sono del compilatore** (1.51.0, ADR-0005 punto 10): Blaise 0.16 legge solo `IFDEF`,
+    `IFNDEF`, `ELSE`, `ENDIF`, `DEFINE`, `UNDEF` fra graffe; ogni altra **non è una direttiva** (non apre né
+    chiude nulla, quindi sposta `{$ELSE}`/`{$ENDIF}` attorno) e porta un avviso. L'evaluator segue il
+    compilatore (`symbolConditionalsOnly`, `BlaiseDirectives`); un include non compone nulla in un file Blaise.
 
 **Vincolo d'ambiente:** una sessione remota non raggiunge `*.jetbrains.com`: i task che scaricano la piattaforma
 girano in locale, e i difetti che solo il verifier trova si cercano in locale prima di ogni release.
@@ -246,7 +250,7 @@ Gradle (§5.1 lì).
 
 Fixture inline, `BasePlatformTestCase`, nessun file su disco (`docs/TESTING.md`). **Ogni bug corretto richiede un
 test che falliva prima** e che torna rosso togliendo la correzione. Non eseguire FPC per inspection, hover o
-completamento: è l'autorità sulla compilazione, non un servizio interattivo. Le otto trappole del ciclo test sono
+completamento: è l'autorità sulla compilazione, non un servizio interattivo. Le nove trappole del ciclo test sono
 in `.claude/rules/tests.md`; due regole sono imposte da hook (`.claude/settings.json`): scrivere sotto
 `build/generated/` è rifiutato, e modificare `Pascal.bnf` ricorda `stubVersion` con il valore corrente.
 

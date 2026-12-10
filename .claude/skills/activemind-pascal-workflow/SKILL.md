@@ -259,6 +259,7 @@ depend on the answer first.
 | Symptom | First check | Fix / reference |
 |---|---|---|
 | A `.psp` page marks valid Pascal as an error, or misses a wrong name | Pascal Script is the page's compiler; the server's names come from `PspServerApi.pas`, a site's own stay silent | re-measure on `pspd` (`.claude/rules/psp.md`, §28.31) |
+| In a Blaise project the `{$ELSE}` branch of an `{$IF}` is grey, or an include's names do not resolve | by decision: Blaise does not read `{$IF}` nor `{$I}` | the warning on the directive says so (0-bis 21, `BlaiseDirectivesTest`) |
 | "X does nothing across files" | `.idea/modules.xml` + `.iml`; dumb mode; first reindex after a bump | add module / wait (§28.12) |
 | `Stub count (N) doesn't match stubbed node length (M)` | grammar changed without `stubVersion`; or `shouldCreateStub` ≠ builder | bump; verdict in `shouldCreateStub` (0-bis 2, 14) |
 | `Cannot find module entity for ModuleId` | module created from the wizard | create from a `ProjectActivity` (0-bis 3) |
