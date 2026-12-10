@@ -5430,3 +5430,18 @@ in modo Delphi compilato da fpc. `stubVersion` 28. fpcsrc **identico**.
 lexer emette `EMBED_DIRECTIVE`, che `literal` accetta; in Free Pascal resta `COMPILER_DIRECTIVE` e la costante
 è l'«Illegal expression» che fpc dice. `{$EMBEDDED …}` resta una direttiva (serve lo spazio dopo la parola).
 `stubVersion` 29. fpcsrc **identico**.
+
+**Blaise, rifiuti — dichiarazioni.** 44 forme misurate con `blaise --check` 0.16.2; 20 di quelle che rifiuta il
+plugin le leggeva pulite. Scelta: non una guardia che fa fallire la regola (l'errore generico arriva lontano e la
+dichiarazione si perde), ma controlli a larghezza zero che riescono sempre e lasciano l'errore *con il motivo*
+(`<<refusedByBlaise "…">>`, `classMemberCheck`, `routineDirectiveCheck`, `propertyAccessorCheck`,
+`classModifierCheck`, `untypedParameterCheck`), come già `callParensCheck`: il membro resta un membro, con il
+suo nome. Le direttive rifiutate sono quelle misurate una per una (`stdcall`, `safecall`, `register`, `pascal`,
+`dynamic`, `message`, `export`, `far`), non il complemento di una lista bianca. Un parametro senza tipo è lecito
+solo in una lambda: il controllo guarda se la lista finisce in `->`. `class abstract`: Blaise legge `abstract`
+come nome di campo; il plugin lo leggeva come parola di sezione. **Il corpus ha fermato un falso positivo:** il
+primo giro segnava `class operator` — l'unico `class` che Blaise ha — in `numerics.decimal.pas` e
+`numerics.money.pas` (165 → 163 puliti, e `PascalBlaiseOmissionsTest` rosso); il controllo ora si ferma davanti
+a `operator`. È il motivo per cui un rifiuto si misura anche sui sorgenti che il compilatore accetta. Già
+rifiutati da prima: `class var`, `bitpacked`, `absolute`, record varianti, `operator` globale, helper.
+`stubVersion` 30. fpcsrc **identico**, Blaise 165/165, largo 487/487.

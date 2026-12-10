@@ -26,6 +26,11 @@ Engineering detail — decisions, verified facts and things deliberately left ou
   parameters of a generic type, of an open array, or with a default value; `TList<>.Create()` is read.
 - **Blaise: `sar`, octal numbers with separators, embedded files.** `A sar 1`, `&7_55` and a constant whose
   value is `{$EMBED 'file'}` or `{$EMBEDSTR 'file'}` are read in a Blaise project.
+- **Blaise: the declarations it refuses are marked.** In a Blaise project `class function`/`class procedure`/
+  `class constructor`/`class property` ("write `static`"), `stdcall`, `safecall`, `register`, `pascal`, `export`,
+  `dynamic`, `message`, a parameter without a type, `packed array`/`packed set`/`packed class`,
+  `class abstract`/`class sealed` and a property's `index`, `stored`, `default 1`, `implements` each carry an
+  error saying why, as the compiler would; the declaration is still read.
 
 ## [1.50.0] — 2026-12-10
 

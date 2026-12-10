@@ -62,6 +62,9 @@ public class PascalParserUtil extends GeneratedParserUtilBase {
         if (requireSemicolonNext ? next != PascalTypes.SEMI : (next == PascalTypes.COLON || next == PascalTypes.COMMA)) {
             return false;
         }
+        if (words == CALLING_CONVENTIONS) {
+            routineDirectiveCheck(builder, 0);
+        }
         builder.advanceLexer();
         return true;
     }
@@ -282,6 +285,113 @@ public class PascalParserUtil extends GeneratedParserUtilBase {
             }
         }
         return false;
+    }
+
+    /**
+     * Zero-width and always true (ADR-0005, point 7): in a Blaise file, leaves [message] as an error where it
+     * stands — after a word Blaise does not have. The construct is read all the same.
+     */
+    public static boolean refusedByBlaise(PsiBuilder builder, int level, String message) {
+        if (blaiseDialect(builder, level)) {
+            builder.error(message);
+        }
+        return true;
+    }
+
+    /** What 0.16.2 refuses in directive position, measured one by one; the first four with its own words. */
+    private static final java.util.Set<String> DIRECTIVES_BLAISE_REFUSES =
+        java.util.Set.of("stdcall", "safecall", "register", "pascal", "dynamic", "message", "export", "far");
+
+    private static String currentWord(PsiBuilder builder) {
+        if (builder.getTokenType() != PascalTypes.IDENTIFIER) {
+            return null;
+        }
+        String text = builder.getTokenText();
+        return text == null ? null : text.toLowerCase(java.util.Locale.ROOT);
+    }
+
+    /** Zero-width, always true: after `class` before a member — an error in Blaise unless an operator follows. */
+    public static boolean classMemberCheck(PsiBuilder builder, int level) {
+        if (blaiseDialect(builder, level)) {
+            String text = builder.getTokenText();
+            if (text == null || !text.equalsIgnoreCase("operator")) {
+                builder.error("Blaise has no 'class' members: write 'static'");
+            }
+        }
+        return true;
+    }
+
+    /** Zero-width, always true: marks a routine directive Blaise does not have. */
+    public static boolean routineDirectiveCheck(PsiBuilder builder, int level) {
+        if (blaiseDialect(builder, level)) {
+            String word = currentWord(builder);
+            if (word != null && DIRECTIVES_BLAISE_REFUSES.contains(word)) {
+                builder.error("'" + word + "' is not supported in Blaise" + (CALLING_CONVENTIONS.contains(word)
+                        ? ": 'cdecl' is the only calling-convention directive" : ""));
+            }
+        }
+        return true;
+    }
+
+    /** Zero-width, always true: marks a property specifier other than `read` and `write`. */
+    public static boolean propertyAccessorCheck(PsiBuilder builder, int level) {
+        if (blaiseDialect(builder, level)) {
+            String word = currentWord(builder);
+            if (word != null && !word.equals("read") && !word.equals("write")) {
+                builder.error("A Blaise property has 'read' and 'write' only");
+            }
+        }
+        return true;
+    }
+
+    /** Zero-width, always true: marks `class abstract` and `class sealed`, which Blaise reads as a field name. */
+    public static boolean classModifierCheck(PsiBuilder builder, int level) {
+        if (blaiseDialect(builder, level)) {
+            String word = currentWord(builder);
+            IElementType next = builder.lookAhead(1);
+            if (word != null && (word.equals("abstract") || word.equals("sealed"))
+                    && next != PascalTypes.COLON && next != PascalTypes.COMMA) {
+                builder.error("Blaise has no 'class " + word + "'");
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Zero-width, always true: marks a parameter without a type, unless the list it is in is a lambda's — the
+     * bracket that closes it, or the parameter itself, is followed by the arrow.
+     */
+    public static boolean untypedParameterCheck(PsiBuilder builder, int level) {
+        if (!blaiseDialect(builder, level)) {
+            return true;
+        }
+        int depth = 0;
+        for (int at = 0; at < MAX_LOOKAHEAD * 4; at++) {
+            IElementType token = builder.lookAhead(at);
+            if (token == null) {
+                break;
+            }
+            if (token == PascalTypes.ARROW && depth == 0) {
+                return true;
+            }
+            if (token == PascalTypes.LPAREN || token == PascalTypes.LBRACKET) {
+                depth++;
+            } else if (token == PascalTypes.RPAREN || token == PascalTypes.RBRACKET) {
+                if (depth == 0) {
+                    if (builder.lookAhead(at + 1) == PascalTypes.ARROW) {
+                        return true;
+                    }
+                    break;
+                }
+                depth--;
+            } else if (depth == 0 && token != PascalTypes.SEMI && token != PascalTypes.COMMA && token != PascalTypes.IDENTIFIER
+                    && token != PascalTypes.COLON && !LAMBDA_PARAMETER_EXTRAS.contains(token) && token != PascalTypes.DOT
+                    && token != PascalTypes.CONST && token != PascalTypes.VAR && token != PascalTypes.OUT) {
+                break;
+            }
+        }
+        builder.error("Blaise requires a type for every parameter");
+        return true;
     }
 
     /**

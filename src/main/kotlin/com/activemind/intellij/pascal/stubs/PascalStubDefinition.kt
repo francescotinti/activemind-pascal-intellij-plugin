@@ -150,8 +150,10 @@ class PascalStubDefinition : LanguageStubDefinition {
      * Version 28 is a grammar change: a local section in a Blaise lambda and `TList<>.Create()`.
      *
      * Version 29 is a grammar change: Blaise's `{$EMBED}` and `{$EMBEDSTR}` are a literal.
+     *
+     * Version 30 is a grammar change: the declarations Blaise refuses are marked in a Blaise file.
      */
-    override val stubVersion: Int get() = 29
+    override val stubVersion: Int get() = 30
 
     override val builder: StubBuilder get() = PascalStubBuilder()
 }

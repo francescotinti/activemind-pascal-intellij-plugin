@@ -297,7 +297,13 @@ private memberRecover ::= !(IDENTIFIER | declarationStart | BEGIN | ASM | END | 
 // a routine on sight of the `class` that opens a type declaration.
 // Blaise writes a type-level method `static function Make: T;`, in the type and again where it is defined
 // (ADR-0005; measured on 0.16.2, `stdlib-src/uuid.pas`). It takes the place `class` has.
-routineDecl ::= GENERIC? (CLASS | staticModifier)? routineHeading ';' routineTail { pin=3 }
+// `class function`, `class procedure`, `class constructor`: Blaise has none of them ("the word `class` is never a
+// member qualifier", measured on 0.16.2). `<<refusedByBlaise>>` always succeeds and consumes nothing: in a Blaise
+// file it leaves the error there, and the routine is still read — a member the compiler refuses is one the editor
+// must still be able to rename to `static`.
+// One `class` Blaise does have: `class operator`, the only spelling of an operator overload (`stdlib-src/
+// numerics.decimal.pas`) — the check stands down before that word.
+routineDecl ::= GENERIC? (CLASS <<classMemberCheck>> | staticModifier)? routineHeading ';' routineTail { pin=3 }
 // A node of its own, so that the word is never a direct IDENTIFIER child of the routine — which is where
 // `nameIdentifierOf` looks for a name. The external rule holds all three conditions: the Blaise dialect,
 // the word, and a routine keyword right after it; `static: Integer;` is still a field.
@@ -348,7 +354,7 @@ private routineKind ::= PROCEDURE | FUNCTION | CONSTRUCTOR | DESTRUCTOR | <<oper
 // across a single family of files.
 // `[public, alias: 'FPC_SysEntry'];`, `[internproc: fpc_in_pi_real];` — the bracketed spelling of directives
 // the RTL uses on its own routines.
-routineDirective ::= (FORWARD | INLINE | IDENTIFIER) directiveArgument* ';'
+routineDirective ::= (FORWARD | INLINE | <<routineDirectiveCheck>> IDENTIFIER) directiveArgument* ';'
                    | '[' bracketedDirective (',' bracketedDirective)* ']' ';'
 private bracketedDirective ::= IDENTIFIER (':' directiveArgument)?
 private directiveArgument ::= STRING_LITERAL | INTEGER_LITERAL | IDENTIFIER
@@ -358,7 +364,9 @@ private directiveArgument ::= STRING_LITERAL | INTEGER_LITERAL | IDENTIFIER
 private routineBody ::= <<routineHasBody>> declaration* (block | asmStatement) ';'?
 
 parameterList ::= '(' (parameter (';' parameter)*)? ')' { pin=1 }
-parameter ::= parameterModifier? identifierList (':' typeRef)? ('=' expr)?
+// Blaise has no untyped parameter (`var A`, `const A`: "Expected ':'", measured) — except in a lambda, whose
+// parameters take their types from where it is assigned; the check tells the two apart.
+parameter ::= parameterModifier? identifierList (':' typeRef | <<untypedParameterCheck>>)? ('=' expr)?
 private parameterModifier ::= CONST | VAR | OUT | CONSTREF
 
 // ============================================================================
@@ -387,9 +395,9 @@ pointerType ::= '^' typeRef { pin=1 }
 // `array of const` is the open array of variants a `Format`-like routine takes; legal only as a parameter
 // type (fpc rejects it as a type declaration), but the grammar need not know that: `Exception.CreateFmt`
 // in `sysutilh.inc` is what failed without it, and the whole class body with it.
-arrayType ::= PACKED? ARRAY ('[' arrayIndex (',' arrayIndex)* ']')? OF (typeRef | CONST) { pin=2 }
+arrayType ::= (PACKED <<refusedByBlaise "'packed array' is not supported in Blaise">>)? ARRAY ('[' arrayIndex (',' arrayIndex)* ']')? OF (typeRef | CONST) { pin=2 }
 private arrayIndex ::= expr ('..' expr)?
-setType ::= PACKED? SET OF typeRef { pin=2 }
+setType ::= (PACKED <<refusedByBlaise "In Blaise 'packed' may only precede 'record'">>)? SET OF typeRef { pin=2 }
 enumType ::= '(' enumMember (',' enumMember)* ')'
 // `mBase := 200` — FPC accepts `:=` as well as `=` for an assigned enumeration value (`cupsdyn.pp`).
 enumMember ::= IDENTIFIER (('=' | ':=') expr)?
@@ -416,7 +424,7 @@ variantBranch ::= expr (',' expr)* ':' '(' (fieldDecl | ';')* variantPart? ')' {
 // idiomatic wherever two classes refer to each other. Requiring `END` made every forward declaration an
 // error, and in generated bindings there are hundreds of them inside a single `type` section: the
 // resulting recovery cascade is what made one 119k-line RTL file dominate an entire corpus run.
-classType ::= PACKED? classKind fpHelperSuffix? classHeritage? (<<freePascalDialect>> interfaceGuid)? classBody? { pin=2 }
+classType ::= (PACKED <<refusedByBlaise "In Blaise 'packed' may only precede 'record'">>)? classKind <<classModifierCheck>> fpHelperSuffix? classHeritage? (<<freePascalDialect>> interfaceGuid)? classBody? { pin=2 }
 // `IFoo = interface ['{…}']` or, as `classesh.inc` writes it, `interface [SGUIDObserved]` with a constant.
 interfaceGuid ::= '[' (STRING_LITERAL | qualifiedName) ']' { pin=1 }
 // A stray `;` is accepted between members. Not because Pascal has empty members, but because the
@@ -497,11 +505,13 @@ fieldDecl ::= identifierList ':' typeRef hintDirective* (';' | &(')' | OF)) { pi
 // to PROPERTY: a leading CLASS is shared with `class var`, `class function` and `class constructor`.
 // Blaise's type-level property is `static property` (measured on 0.16.2): the word takes the place `class` has.
 private softKeywordField ::= <<keywordAsFieldName>> fieldDecl
-propertyDecl ::= (CLASS | staticModifier)? PROPERTY IDENTIFIER propertyIndex? (':' typeRef)? propertyAccessor* ';' propertyDefault?
+propertyDecl ::= (CLASS <<classMemberCheck>> | staticModifier)? PROPERTY IDENTIFIER propertyIndex? (':' typeRef)? propertyAccessor* ';' propertyDefault?
                { pin=2 }
 private propertyDefault ::= <<contextualKeyword "default">> ';'
 private propertyIndex ::= '[' parameter (';' parameter)* ']'
-private propertyAccessor ::= IDENTIFIER (qualifiedName | INTEGER_LITERAL)?
+// Blaise's property has `read` and `write` and nothing else: `index`, `stored`, `default 1`, `implements` are
+// each "Expected ';'" to 0.16.2. The check marks the word and lets the accessor be read.
+private propertyAccessor ::= <<propertyAccessorCheck>> IDENTIFIER (qualifiedName | INTEGER_LITERAL)?
 
 // ----------------------------------------------------------------------------
 // Generics (FPC `generic` / `specialize`)
