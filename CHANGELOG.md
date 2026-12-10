@@ -31,6 +31,9 @@ Engineering detail — decisions, verified facts and things deliberately left ou
   `dynamic`, `message`, a parameter without a type, `packed array`/`packed set`/`packed class`,
   `class abstract`/`class sealed` and a property's `index`, `stored`, `default 1`, `implements` each carry an
   error saying why, as the compiler would; the declaration is still read.
+- **Blaise: refused statements, expressions and names are marked.** A unary `+`, `Exit()`/`Break()`/`Continue()`
+  with empty brackets, a block-scoped `var A, B: T`, and a declaration named `Exit`, `Break`, `Continue`,
+  `virtual`, `override` or `external` — reserved words in Blaise — carry an error in a Blaise project.
 
 ## [1.50.0] — 2026-12-10
 

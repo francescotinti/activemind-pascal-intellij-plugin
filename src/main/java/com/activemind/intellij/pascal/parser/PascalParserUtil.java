@@ -321,6 +321,67 @@ public class PascalParserUtil extends GeneratedParserUtilBase {
         return true;
     }
 
+    private static final java.util.Set<String> RESERVED_IN_BLAISE_ONLY =
+        java.util.Set.of("exit", "break", "continue", "virtual", "override", "external");
+
+    /** Zero-width, always true: marks a declared name that is a reserved word in Blaise. */
+    public static boolean declaredNameCheck(PsiBuilder builder, int level) {
+        if (blaiseDialect(builder, level)) {
+            String word = currentWord(builder);
+            if (word != null && RESERVED_IN_BLAISE_ONLY.contains(word)) {
+                builder.error("'" + builder.getTokenText() + "' is a reserved word in Blaise");
+            }
+        }
+        return true;
+    }
+
+    /** Zero-width, always true: a block-scoped `var` declares one name in Blaise. */
+    public static boolean oneNameCheck(PsiBuilder builder, int level) {
+        if (blaiseDialect(builder, level) && builder.lookAhead(1) == PascalTypes.COMMA) {
+            builder.error("A block-scoped 'var' declares one variable in Blaise");
+        }
+        return true;
+    }
+
+    /** Zero-width, always true: just inside `(`, marks the empty brackets after `Exit`, `Break`, `Continue`. */
+    public static boolean statementCallCheck(PsiBuilder builder, int level) {
+        if (!blaiseDialect(builder, level) || builder.getTokenType() != PascalTypes.RPAREN) {
+            return true;
+        }
+        int seen = 0;
+        for (int back = -1; back > -MAX_LOOKAHEAD; back--) {
+            IElementType previous = builder.rawLookup(back);
+            if (previous == null) {
+                return true;
+            }
+            if (previous == com.intellij.psi.TokenType.WHITE_SPACE || com.activemind.intellij.pascal.psi.PascalTokenSets.INSTANCE.getCOMMENTS().contains(previous)) {
+                continue;
+            }
+            if (seen == 0) {
+                if (previous != PascalTypes.LPAREN) {
+                    return true;
+                }
+            } else if (seen == 1) {
+                if (previous != PascalTypes.IDENTIFIER) {
+                    return true;
+                }
+                int start = builder.rawTokenTypeStart(back);
+                int end = builder.rawTokenTypeStart(back + 1);
+                String word = builder.getOriginalText().subSequence(start, end).toString().toLowerCase(java.util.Locale.ROOT);
+                if (!word.equals("exit") && !word.equals("break") && !word.equals("continue")) {
+                    return true;
+                }
+            } else {
+                if (previous != PascalTypes.DOT) {
+                    builder.error("In Blaise this is a statement, not a call: write it without the brackets");
+                }
+                return true;
+            }
+            seen++;
+        }
+        return true;
+    }
+
     /** Zero-width, always true: marks a routine directive Blaise does not have. */
     public static boolean routineDirectiveCheck(PsiBuilder builder, int level) {
         if (blaiseDialect(builder, level)) {

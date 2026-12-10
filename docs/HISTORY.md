@@ -5445,3 +5445,13 @@ primo giro segnava `class operator` — l'unico `class` che Blaise ha — in `nu
 a `operator`. È il motivo per cui un rifiuto si misura anche sui sorgenti che il compilatore accetta. Già
 rifiutati da prima: `class var`, `bitpacked`, `absolute`, record varianti, `operator` globale, helper.
 `stubVersion` 30. fpcsrc **identico**, Blaise 165/165, largo 487/487.
+
+**Blaise, rifiuti — istruzioni, espressioni, nomi.** 50 forme misurate. Già rifiutate dal plugin: `with`,
+`goto`/`label`, `+=`, `otherwise`, `raise … at`, `**`, `inherited` nudo, `for var`, `var N := 1`. Lette pulite e
+ora segnate, con lo stesso schema a larghezza zero: `+` unario; `Exit()`, `Break()`, `Continue()` con parentesi
+vuote (`Exit(1)` è lecito, `Loop.Break()` è una chiamata: test); `var A, B: T` fra le istruzioni; un nome
+dichiarato `Exit`, `Break`, `Continue`, `virtual`, `override`, `external` (variabile, campo, parametro,
+costante, tipo) — riservati in Blaise ma lasciati identificatori nel lexer, che le istruzioni e le direttive
+vogliono così. **Non coperto:** una *routine* con uno di quei nomi (`procedure Break()`, che Blaise rifiuta con
+«Expected method name»): il nome sta in un `qualifiedName` condiviso con ogni riferimento. `stubVersion` 31.
+fpcsrc **identico**, Blaise 165/165, largo 487/487.

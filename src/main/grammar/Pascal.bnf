@@ -200,7 +200,7 @@ private declarationRecover ::= !(declarationStart | INTERFACE | IMPLEMENTATION
 constSection ::= CONST (!visibilityWord !staticModifier constDecl)* { pin=1 }
 // Same split as typeDecl: a missing `=` ends the declaration at the name instead of reading the next
 // name as this constant's value.
-constDecl ::= IDENTIFIER constDeclBody { pin=1 recoverWhile=memberRecover }
+constDecl ::= <<declaredNameCheck>> IDENTIFIER constDeclBody { pin=2 recoverWhile=memberRecover }
 private constDeclBody ::= (':' typeRef)? '=' expr hintDirective* ';' { pin=2 }
 
 // A visibility word ends a nested section (`private type … public type … private class var`) and is
@@ -224,7 +224,7 @@ private visibilityWord ::= <<contextualKeyword "private">> | <<contextualKeyword
 // declaration after it to the enclosing recovery. The index is 2 and not 1 because `GENERIC?` precedes it.
 // The body is a rule of its own so that a missing `=` ends the declaration at the name: `TFoo` still being
 // typed is one broken typeDecl, and `TBar = Integer;` on the next line is the next one — not TFoo's type.
-typeDecl ::= GENERIC? IDENTIFIER typeParamList? typeDeclBody { pin=2 recoverWhile=memberRecover }
+typeDecl ::= GENERIC? <<declaredNameCheck>> IDENTIFIER typeParamList? typeDeclBody { pin=3 recoverWhile=memberRecover }
 // `TCallback = procedure(Buf: PChar); cdecl;` — a calling convention written after the declaration's own `;`
 // (every C binding, `gdbint.pp`). Only a known convention word followed by `;` is taken, so the next type
 // declaration can never be mistaken for one.
@@ -568,7 +568,7 @@ statement ::= block
 // `varDecl` like any other, so resolution, rename and the type of the name need no second code path; its
 // scope is the statement list it stands in.
 inlineVarStatement ::= <<blaiseDialect>> VAR inlineVarDecl { pin=2 }
-inlineVarDecl ::= identifierList ':' typeRef (':=' expr)? { pin=2 elementType=varDecl }
+inlineVarDecl ::= <<oneNameCheck>> identifierList ':' typeRef (':=' expr)? { pin=3 elementType=varDecl }
 
 private statementRecover ::= !(';' | END | ELSE | UNTIL | EXCEPT | FINALLY
                              | declarationStart | INITIALIZATION | FINALIZATION)
@@ -631,7 +631,8 @@ multiplicativeExpr ::= unaryExpr (multiplicativeOp unaryExpr)*
 private multiplicativeOp ::= '*' | '/' | DIV | MOD | AND | SHL | SHR | AS
 
 unaryExpr ::= unaryOp* postfixExpr
-private unaryOp ::= '+' | '-' | NOT | '@'
+// Blaise has no unary plus ("Expected expression", measured).
+private unaryOp ::= '+' <<refusedByBlaise "Blaise has no unary '+'">> | '-' | NOT | '@'
 
 postfixExpr ::= primaryExpr postfixOp*
 private postfixOp ::= '.' (IDENTIFIER | <<keywordAsMemberName>>) | argumentList | indexList | '^'
@@ -640,7 +641,9 @@ private postfixOp ::= '.' (IDENTIFIER | <<keywordAsMemberName>>) | argumentList 
 // a number of decimals (fpc 3.2.3; Blaise 0.16.2 has the same form). Only the compiler knows which routines
 // take them, so the form is read after any argument; a node of its own, so that the expressions that are
 // direct children of the list stay the arguments and nothing that counts them is off by a width.
-argumentList ::= '(' (callArgument (',' callArgument)*)? ')'
+// `Exit()`, `Break()`, `Continue()`: in Blaise each is a statement, not a call, and the empty brackets are an
+// error (`Exit(Value)` is not). `<<statementCallCheck>>` marks them; zero-width, always true.
+argumentList ::= '(' <<statementCallCheck>> (callArgument (',' callArgument)*)? ')'
 private callArgument ::= expr writeFormat?
 writeFormat ::= ':' expr (':' expr)? { pin=1 }
 indexList ::= '[' (expr (',' expr)*)? ']'
@@ -717,4 +720,7 @@ literal ::= INTEGER_LITERAL | REAL_LITERAL | (STRING_LITERAL | CHAR_CODE_LITERAL
 // ============================================================================
 
 qualifiedName ::= IDENTIFIER ('.' IDENTIFIER)*
-identifierList ::= IDENTIFIER (',' IDENTIFIER)*
+// `<<declaredNameCheck>>`: zero-width, always true. Blaise reserves `Exit`, `Break`, `Continue`, `virtual`,
+// `override` and `external` (measured on 0.16.2: a variable of that name is "Expected 'begin'"); they stay
+// identifiers to the lexer, which the statements and the directives need, and a declaration of one is marked.
+identifierList ::= <<declaredNameCheck>> IDENTIFIER (',' <<declaredNameCheck>> IDENTIFIER)*

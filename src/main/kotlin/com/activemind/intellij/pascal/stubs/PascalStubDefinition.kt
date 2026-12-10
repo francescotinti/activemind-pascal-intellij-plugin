@@ -152,8 +152,10 @@ class PascalStubDefinition : LanguageStubDefinition {
      * Version 29 is a grammar change: Blaise's `{$EMBED}` and `{$EMBEDSTR}` are a literal.
      *
      * Version 30 is a grammar change: the declarations Blaise refuses are marked in a Blaise file.
+     *
+     * Version 31 is a grammar change: the statements, expressions and names Blaise refuses are marked.
      */
-    override val stubVersion: Int get() = 30
+    override val stubVersion: Int get() = 31
 
     override val builder: StubBuilder get() = PascalStubBuilder()
 }

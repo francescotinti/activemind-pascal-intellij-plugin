@@ -68,7 +68,33 @@ class PascalBlaiseRefusalsTest : BasePlatformTestCase() {
         Refusal("'read' and 'write' only", "program r;\ntype\n  IA = interface\n  end;\n  TFoo = class(TObject, IA)\n    FA: IA;\n    property A: IA read FA implements IA;\n  end;\nbegin\nend."),
     )
 
+    /** Statements, expressions and names: the same contract, measured the same day. */
+    private val statementRefusals = listOf(
+        Refusal("no unary '+'", "program s;\nvar\n  A: Int32;\nbegin\n  A := +1;\nend."),
+        Refusal("a statement, not a call", "program s;\nfunction F(): Int32;\nbegin\n  Exit();\nend;\nbegin\n\nend."),
+        Refusal("a statement, not a call", "program s;\nvar\n  I: Int32;\nbegin\n  for I := 0 to 1 do Break();\nend."),
+        Refusal("a statement, not a call", "program s;\nvar\n  I: Int32;\nbegin\n  for I := 0 to 1 do Continue();\nend."),
+        Refusal("'Exit' is a reserved word", "program s;\nvar\n  Exit: Int32;\nbegin\n\nend."),
+        Refusal("'Break' is a reserved word", "program s;\nvar\n  Break: Int32;\nbegin\n\nend."),
+        Refusal("'Continue' is a reserved word", "program s;\nvar\n  Continue: Int32;\nbegin\n\nend."),
+        Refusal("'Virtual' is a reserved word", "program s;\nvar\n  Virtual: Int32;\nbegin\n\nend."),
+        Refusal("'Override' is a reserved word", "program s;\nvar\n  Override: Int32;\nbegin\n\nend."),
+        Refusal("'External' is a reserved word", "program s;\nvar\n  External: Int32;\nbegin\n\nend."),
+        Refusal("'Exit' is a reserved word", "program s;\nconst\n  Exit = 1;\nbegin\n\nend."),
+        Refusal("'Virtual' is a reserved word", "program s;\ntype\n  Virtual = Int32;\nbegin\n\nend."),
+        Refusal("'Override' is a reserved word", "program s;\nprocedure P(Override: Int32);\nbegin\nend;\nbegin\n\nend."),
+        Refusal("'External' is a reserved word", "program s;\ntype\n  TR = record\n    External: Int32;\n  end;\nbegin\n\nend."),
+    )
+
     private val accepted = listOf(
+        "program s;\nvar\n  A: Int32;\nbegin\n  A := -1;\nend.",
+        "program s;\nfunction F(): Int32;\nbegin\n  Exit(1);\nend;\nbegin\n\nend.",
+        "program s;\nprocedure P();\nbegin\n  Exit;\nend;\nbegin\n\nend.",
+        "program s;\nvar\n  I: Int32;\nbegin\n  for I := 0 to 1 do Break;\nend.",
+        "program s;\nvar\n  I: Int32;\nbegin\n  for I := 0 to 1 do Continue;\nend.",
+        "program s;\nvar\n  Static: Int32;\nbegin\n\nend.",
+        "program s;\nvar\n  Abstract: Int32;\nbegin\n\nend.",
+        "program s;\nvar\n  Read: Int32;\n  Write: Int32;\nbegin\n\nend.",
         "program r;\nprocedure P(); cdecl;\nbegin\nend;\nbegin\nend.",
         "program r;\ntype\n  TR = packed record\n    A: Int32;\n  end;\nbegin\nend.",
         "program r;\nprocedure P(A: Int32); overload;\nbegin\nend;\nprocedure P(A: string); overload;\nbegin\nend;\nbegin\nend.",
@@ -94,6 +120,38 @@ class PascalBlaiseRefusalsTest : BasePlatformTestCase() {
         for ((index, refusal) in refusals.withIndex()) {
             assertEquals(refusal.text, emptyList<String>(), errorsOf(myFixture.configureByText("r$index.pas", refusal.text)))
         }
+    }
+
+    fun testInABlaiseProjectEachStatementFormIsMarkedWithItsReason() {
+        for ((index, refusal) in statementRefusals.withIndex()) {
+            val errors = errorsOf(myFixture.configureByText("s$index.pas", refusal.text))
+
+            assertTrue("${refusal.text}\n-> $errors", errors.size == 1 && refusal.message in errors.single())
+        }
+    }
+
+    fun testInAFreePascalProjectNoStatementFormIsAnError() {
+        compiler(PascalCompilerKind.FPC)
+
+        for ((index, refusal) in statementRefusals.withIndex()) {
+            assertEquals(refusal.text, emptyList<String>(), errorsOf(myFixture.configureByText("s$index.pas", refusal.text)))
+        }
+    }
+
+    /** A block-scoped `var` with two names: marked, and both names still declared. In Free Pascal the form does not exist. */
+    fun testABlockScopedVarWithTwoNamesIsMarkedAndKept() {
+        val file = myFixture.configureByText("v.pas", "program v;\nbegin\n  var A, B: Int32;\n  A := 1;\nend.")
+
+        assertEquals(listOf("A block-scoped 'var' declares one variable in Blaise"), errorsOf(file))
+        val declared = PsiTreeUtil.findChildrenOfType(file, com.activemind.intellij.pascal.psi.PascalVarDecl::class.java).single()
+        assertEquals("A, B: Int32", declared.text)
+    }
+
+    /** A member called Exit of something else is not the statement: `Loop.Break()` is a call. */
+    fun testAMemberCalledLikeAStatementIsACall() {
+        val file = myFixture.configureByText("c.pas", "program c;\nbegin\n  Loop.Break();\n  Run();\nend.")
+
+        assertEquals(emptyList<String>(), errorsOf(file))
     }
 
     fun testWhatBlaiseAcceptsStaysSilent() {
