@@ -5316,3 +5316,14 @@ opt-in (`PSP_SERVER_SOURCE`) e una mutazione (tolto `Flush` dalla risorsa) lo ha
 la prova nell'IDE (popup su `Request.`, navigazione al file dell'API, che è un file leggero non su disco: che
 si apra in una scheda è atteso, non visto). Sotto un progetto Blaise la risorsa è letta con il dialetto del
 progetto: oggi passa, e ogni guardia futura di dialetto va provata anche su di essa.
+
+## 2026-12-10 — 1.49.0: gli oggetti del server completati nelle pagine
+
+Commit `80ecf22` (membri dopo una chiamata) e `69cc809` (oggetti del server, e il completamento che non rompe
+più la pagina). Gate sul commit di rilascio: suite con la RTL vera e `PSP_SERVER_SOURCE` (1526 verdi, 32 opt-in
+saltati), `fpcIntegrationTest --rerun` con i quattro strumenti (32/32: 7 + 6 + 10 + 9), `verifyPlugin`
+`Compatible` su 262.8665.337, 262.11879.100 e 263.7307.200 senza righe di API deprecate, `buildPlugin`;
+risultati e ZIP in `~/.cache/activemind-pascal-toolchains/work/gate-1.49.0/`. **Corpus non rieseguito**: né
+`Pascal.bnf` né `Pascal.flex` sono cambiati. **Non eseguito, dichiarato:** l'installazione dello ZIP nell'IDE
+in uso e la prova a mano (popup su `Request.`, Ctrl+B verso il file dell'API): è dell'owner. **Né tag né
+push**: non richiesti.

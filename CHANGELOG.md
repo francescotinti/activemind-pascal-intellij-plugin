@@ -7,7 +7,10 @@ All notable, user-visible changes to the Object Pascal plugin. Format based on
 Engineering detail — decisions, verified facts and things deliberately left out — lives in
 `docs/HISTORY.md`. This file records only what a user of the plugin would notice.
 
-## [Unreleased]
+## [1.49.0] — 2026-12-10
+
+In a Pascal Server Page the server's objects are completed, and completion no longer offers what the page's
+compiler does not have.
 
 ### Added
 - **Completion for what the server gives a page.** In a `.psp` page `Request`, `Response`, `Server`,
