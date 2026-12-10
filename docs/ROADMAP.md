@@ -392,7 +392,7 @@ Asked for by the owner. Planned as three releases, shipped as one (the owner's c
    nothing, so its `{$ELSE}` branch is skipped and its `{$ENDIF}` closes the enclosing `{$IFDEF}`). To
    revisit when the supported Blaise moves to 0.17, whose grammar makes them errors. **Open, smaller:** a lambda passed as an argument has untyped parameters; a routine
    named `Break` is not marked; 65 of Blaise's own names have no documentation card (not measured); what
-   Blaise refuses for its meaning rather than its shape is the compiler's to say. **Owner's pass, not run before the release:** open a Blaise project in the IDE (highlighting
+   Blaise refuses for its meaning rather than its shape is the compiler's to say. **Owner's pass — done for 1.51.0** (2026-12-10, after the release: ZIP installed in the IDE in use, a Blaise project tried; reported as working). What it was meant to cover: open a Blaise project in the IDE (highlighting
    of a `'''` string, a lambda, `with` refused, `Int32` resolved, switch the compiler back and forth).
 
 Left out on purpose, to be picked up when asked for: debugging Blaise programs through `pdr-dap`; a tool

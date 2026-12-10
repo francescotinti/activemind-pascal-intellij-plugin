@@ -5539,3 +5539,9 @@ su ogni direttiva saltata che un lettore prenderebbe per condizionale, definizio
 percorso resta). Non imitato: un `{$IFDEF}` non chiuso, che Blaise salta fino a fine file — mentre si scrive
 ingrigirebbe tutto il resto. `stubVersion` 32: nessuna grammatica, ma cambiano i rami morti e quindi gli stub
 dei progetti Blaise. Corpora identici (5188 / 17 122; 165/165; 487/487). Dieci test, otto rossi prima.
+
+**1.51.0, passaggio dell'owner** (2026-12-10, dopo push, tag e release GitHub). L'owner ha installato lo ZIP
+nell'IDE in uso e provato un progetto Blaise: «funziona». Quello che il gate dichiarava non eseguito è quindi
+eseguito per l'installazione e per il progetto Blaise. Non riferiti, e quindi non dati per fatti: il contatore
+`grep -c "Plugin to blame"` di `idea.log`, `runIde`, la pagina del wizard nelle sue combinazioni, il popup su
+`Request.` in una pagina `.psp`.
