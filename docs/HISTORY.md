@@ -5361,3 +5361,13 @@ planner) e le tre forme con il binario Blaise configurato. Suite con la RTL: 154
 **Non eseguito, dichiarato:** la pagina (righe che compaiono e spariscono, il pulsante *Test*, il Browse) e
 l'apertura del progetto creato — modulo, import PasBuild, run configuration selezionata — si vedono solo
 nell'IDE: `runIde` è dell'owner. Corpus non rieseguito: grammatica e lexer non toccati.
+
+## 2026-12-10 — 1.50.0: il wizard con compilatore e strumenti
+
+Commit `3006aba`. Gate: suite con la RTL vera e `PSP_SERVER_SOURCE` (1549, nessun fallimento, 37 opt-in
+saltati) eseguita sul commit della funzione — il commit di rilascio cambia solo versione e documenti —,
+`fpcIntegrationTest --rerun` con i quattro strumenti (37/37: 9 + 6 + 12 + 10), `verifyPlugin` `Compatible` su
+262.8665.337, 262.11879.100 e 263.7307.200 senza righe di API deprecate, `buildPlugin`; risultati e ZIP in
+`~/.cache/activemind-pascal-toolchains/work/gate-1.50.0/`. **Corpus non rieseguito**: grammatica e lexer non
+toccati. **Non eseguito, dichiarato:** `runIde`, l'installazione dello ZIP nell'IDE in uso e la prova a mano
+del wizard nelle sue combinazioni. **Né tag né push**: non richiesti.

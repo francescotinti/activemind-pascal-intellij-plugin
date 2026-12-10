@@ -7,7 +7,9 @@ All notable, user-visible changes to the Object Pascal plugin. Format based on
 Engineering detail — decisions, verified facts and things deliberately left out — lives in
 `docs/HISTORY.md`. This file records only what a user of the plugin would notice.
 
-## [Unreleased]
+## [1.50.0] — 2026-12-10
+
+A new project is created for the compiler and the build tool you choose.
 
 ### Added
 - **New Project asks for the compiler and the tools.** *File → New → Project → Object Pascal* now lets you
