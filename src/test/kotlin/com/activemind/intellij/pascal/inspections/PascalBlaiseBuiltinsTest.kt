@@ -109,4 +109,28 @@ class PascalBlaiseBuiltinsTest : BasePlatformTestCase() {
         assertTrue(BlaiseBuiltins.isBuiltin("WRITELN"))
         assertEquals("WriteLn", BlaiseBuiltins.presentable("writeln"))
     }
+
+    /**
+     * `Supports(Obj, IFoo)` needs no `uses` in Blaise (measured on 0.16.2); `New` and `Dispose` do not exist there
+     * ("Undeclared procedure 'New'"), though Free Pascal has them.
+     */
+    fun testSupportsIsBlaisesOwnAndNewIsNot() {
+        compiler(PascalCompilerKind.BLAISE)
+        check(
+            """
+            program P;
+            type
+              IA = interface
+              end;
+            var
+              O: TObject;
+              P: Pointer;
+            begin
+              if Supports(O, IA) then WriteLn(1);
+              <error descr="Cannot resolve 'New'">New</error>(P);
+              <error descr="Cannot resolve 'Dispose'">Dispose</error>(P);
+            end.
+            """.trimIndent()
+        )
+    }
 }

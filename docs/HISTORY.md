@@ -5455,3 +5455,7 @@ costante, tipo) — riservati in Blaise ma lasciati identificatori nel lexer, ch
 vogliono così. **Non coperto:** una *routine* con uno di quei nomi (`procedure Break()`, che Blaise rifiuta con
 «Expected method name»): il nome sta in un `qualifiedName` condiviso con ogni riferimento. `stubVersion` 31.
 fpcsrc **identico**, Blaise 165/165, largo 487/487.
+
+**Blaise, nomi.** `Supports(Obj, IFoo)` misurato senza `uses`: OK, entra in `BlaiseBuiltins`. `New` e `Dispose`,
+che il piano ipotizzava, **non esistono** nella 0.16.2 («Undeclared procedure 'New'»): restano fuori, con un
+test che li vuole irrisolti. `FillChar` resta: il compilatore lo conosce quanto basta a dire «use FillByte».

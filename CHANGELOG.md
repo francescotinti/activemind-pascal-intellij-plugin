@@ -34,6 +34,7 @@ Engineering detail — decisions, verified facts and things deliberately left ou
 - **Blaise: refused statements, expressions and names are marked.** A unary `+`, `Exit()`/`Break()`/`Continue()`
   with empty brackets, a block-scoped `var A, B: T`, and a declaration named `Exit`, `Break`, `Continue`,
   `virtual`, `override` or `external` — reserved words in Blaise — carry an error in a Blaise project.
+- **Blaise: `Supports` is known without a `uses`.** It was reported as unresolved in a Blaise project.
 
 ## [1.50.0] — 2026-12-10
 

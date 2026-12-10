@@ -32,7 +32,8 @@ object BlaiseBuiltins : PascalBuiltinNames {
         "ParamStr", "Pos", "PosEx", "Pred", "ProcessAddArg", "ProcessCreate", "ProcessExecute", "ProcessExitCode",
         "ProcessFree", "ProcessReadOutput", "ProcessRunning", "ProcessSetExe", "ProcessWaitOnExit", "ReadFile",
         "ReallocMem", "RemoveDir", "RenameFile", "Round", "SameText", "SetCurrentDir", "SetLength", "SingleToStr",
-        "SizeOf", "Sleep", "Sqrt", "StrToDouble", "StrToInt", "StrToInt64", "Succ", "Trim", "Trunc", "UInt64ToStr",
+        "SizeOf", "Sleep", "Sqrt", "StrToDouble", "StrToInt", "StrToInt64", "Succ", "Supports", "Trim", "Trunc",
+        "UInt64ToStr",
         "UpCase", "UpperCase", "Write", "WriteFile", "WriteLn", "ZeroMem",
         // statements in Blaise, names to the editor
         "Exit", "Break", "Continue",
