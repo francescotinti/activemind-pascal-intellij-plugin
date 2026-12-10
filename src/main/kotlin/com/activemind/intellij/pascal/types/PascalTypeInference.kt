@@ -35,7 +35,8 @@ object PascalTypeInference {
     fun typeOfDeclaration(declaration: PsiElement): PascalType = when (declaration) {
         is PascalVarDecl -> declaration.typeRef?.let(::typeOfTypeRef) ?: PascalType.Unknown
         is PascalFieldDecl -> declaration.typeRef?.let(::typeOfTypeRef) ?: PascalType.Unknown
-        is PascalParameter -> declaration.typeRef?.let(::typeOfTypeRef) ?: PascalType.Unknown
+        // Without a type only in a lambda (Blaise): the closure type it is assigned to says what it is.
+        is PascalParameter -> declaration.typeRef?.let(::typeOfTypeRef) ?: PascalLambdaParameters.typeOf(declaration)
         is PascalPropertyDecl -> declaration.typeRef?.let(::typeOfTypeRef) ?: PascalType.Unknown
 
         // For a function the interesting type is what it returns.

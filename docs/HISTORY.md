@@ -5478,3 +5478,12 @@ Free Pascal, scelti da `PascalFileTemplates` (File | New e New Class). Live temp
 differiscono si spengono lì (`value="false"`) e hanno la loro grafia Blaise in un secondo gruppo, stessa
 abbreviazione. Nessuna API nuova: `TemplateContextType` e l'EP `liveTemplateContext` erano già in uso (letto
 dagli XML dei jar 262 e 263).
+
+**Blaise, tipo del parametro di una lambda** (aperto di ROADMAP). `U := B -> B.Count`: `B` non ha tipo scritto,
+quindi `B.` non offriva nulla. `PascalLambdaParameters` lo legge dal tipo dichiarato dall'altra parte —
+variabile, campo, proprietà o parametro a sinistra di `:=`, o la variabile che la lambda inizializza — seguendo
+gli alias fino a `reference to function(…)`. Sconosciuto, non indovinato: lambda passata come argomento;
+numero di parametri diverso; `(N, S) ->`, che è **un** elemento con due nomi, quando le due posizioni hanno
+tipi diversi (test). Il primo fixture aveva un `var` di blocco nel corpo del programma, che la 0.16.2 rifiuta
+(«only allowed inside a routine»): corretto prima del commit — la misura precede il test anche quando il test
+è già verde.

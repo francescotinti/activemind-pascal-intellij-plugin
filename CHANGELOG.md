@@ -41,6 +41,9 @@ Engineering detail — decisions, verified facts and things deliberately left ou
   Routine and the new-member dialog accept `with` as a name and refuse `sar`, `Exit`, `virtual`…
 - **Blaise skeletons.** In a Blaise project *New | Object Pascal File*, *New Class* and the live templates
   `unit`, `func`, `prop`, `propro` write Blaise: no `{$mode objfpc}`, and `Int32` where Free Pascal's say `Integer`.
+- **Blaise: a lambda's untyped parameter has a type.** In `U := B -> B.Count` the parameter takes its type from
+  the closure type on the left, so its members resolve, complete and navigate. Known limit: a lambda passed
+  as an argument, and `(A, B) ->` when the two positions have different types.
 
 ## [1.50.0] — 2026-12-10
 

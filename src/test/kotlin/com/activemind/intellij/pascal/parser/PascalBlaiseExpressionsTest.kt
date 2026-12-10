@@ -304,4 +304,54 @@ class PascalBlaiseExpressionsTest : BasePlatformTestCase() {
 
         assertTrue(target?.text, target is PascalRoutineDecl && target.text.startsWith("class function Make"))
     }
+
+    /**
+     * A lambda's parameter written without a type has the type the closure type gives it — which is what makes
+     * `B.Count` resolve. `blaise --check` 0.16.2 accepts the fixture.
+     */
+    private val inferred = """
+        program lt;
+        type
+          TBox = class
+            Count: Int32;
+          end;
+          TUse = reference to function(B: TBox): Int32;
+          TMix = reference to function(N: Int32; S: string): Int32;
+        var
+          U: TUse;
+          M: TMix;
+
+        procedure Run();
+        begin
+          U := B -> B.Count;
+          M := (N, S) -> N + Length(S);
+          var Local: TUse := Box -> Box.Count;
+        end;
+
+        begin
+          Run();
+        end.
+    """.trimIndent()
+
+    fun testAMemberOfAnUntypedLambdaParameterResolves() {
+        myFixture.configureByText("lt.pas", inferred.replace("U := B -> B.Count;", "U := B -> B.Cou<caret>nt;"))
+        val assigned = myFixture.getReferenceAtCaretPositionWithAssertion().resolve()
+        assertTrue(assigned?.text, assigned is com.activemind.intellij.pascal.psi.PascalFieldDecl && assigned.text.startsWith("Count: Int32"))
+
+        myFixture.configureByText("lt2.pas", inferred.replace("Box -> Box.Count;", "Box -> Box.Cou<caret>nt;"))
+        val initialised = myFixture.getReferenceAtCaretPositionWithAssertion().resolve()
+        assertTrue(initialised?.text, initialised is com.activemind.intellij.pascal.psi.PascalFieldDecl)
+    }
+
+    /** `(N, S)` is one element with two names: where the two positions disagree it has no single type, and none is guessed. */
+    fun testNamesThatShareAnElementAndNotATypeStayUnknown() {
+        val file = myFixture.configureByText("lt.pas", inferred)
+        val parameters = PsiTreeUtil.findChildrenOfType(file, com.activemind.intellij.pascal.psi.PascalLambdaExpr::class.java)
+            .flatMap { it.parameterList }
+
+        val types = parameters.map { it.text to com.activemind.intellij.pascal.types.PascalTypeInference.typeOfDeclaration(it).presentableName }
+        assertEquals("TBox", types.single { it.first == "B" }.second)
+        assertEquals("TBox", types.single { it.first == "Box" }.second)
+        assertEquals(com.activemind.intellij.pascal.types.PascalType.Unknown.presentableName, types.single { it.first == "N, S" }.second)
+    }
 }
