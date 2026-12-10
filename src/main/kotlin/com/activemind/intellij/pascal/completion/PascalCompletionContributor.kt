@@ -75,7 +75,7 @@ private class PascalCompletionProvider : CompletionProvider<CompletionParameters
         }
 
         addScopeDeclarations(position, result)
-        addBuiltins(result, parameters.position.project)
+        addBuiltins(result, position)
         addKeywords(position, result)
         // Last, and ranked last: what the file does not import yet, chiefly the standard library.
         PascalLibraryCompletion.addTo(position, result)
@@ -196,9 +196,12 @@ private class PascalCompletionProvider : CompletionProvider<CompletionParameters
      * Presented in the canonical Pascal casing rather than the normalised key — `WriteLn`, not `writeln` —
      * since the key exists for lookup, not for reading.
      */
-    private fun addBuiltins(result: CompletionResultSet, project: com.intellij.openapi.project.Project) {
-        // The project's compiler decides which they are (ADR-0005): `Int32` under Blaise, `Integer` under fpc.
-        com.activemind.intellij.pascal.toolchain.PascalCompilerDriver.forProject(project).builtins.presentableNames().forEach { name ->
+    private fun addBuiltins(result: CompletionResultSet, position: PsiElement) {
+        // The compiler decides which they are (ADR-0005): `Int32` under Blaise, `Integer` under fpc — and the
+        // file's own compiler before the project's: a page gets Pascal Script's, never `WriteLn` (1.49.0).
+        val builtins = position.ownCompiler()?.builtins
+            ?: com.activemind.intellij.pascal.toolchain.PascalCompilerDriver.forProject(position.project).builtins
+        builtins.presentableNames().forEach { name ->
             result.addElement(
                 LookupElementBuilder.create(name)
                     .withTypeText("builtin")
@@ -222,9 +225,13 @@ private class PascalCompletionProvider : CompletionProvider<CompletionParameters
     private fun keywordsFor(position: PsiElement): List<String> {
         // A debugger fragment is an expression: operators and literals, never `program` or `begin` (1.43.0).
         if ((position.containingFile as? com.activemind.intellij.pascal.psi.PascalFile)?.isDebuggerFragment == true) return EXPRESSION_KEYWORDS
+        position.ownCompiler()?.let { return it.keywords }
         val insideBlock = position.parents().any { it.node?.elementType == PascalTypes.BLOCK }
         return if (insideBlock) STATEMENT_KEYWORDS else DECLARATION_KEYWORDS
     }
+
+    private fun PsiElement.ownCompiler(): com.activemind.intellij.pascal.resolve.PascalFileCompiler? =
+        (containingFile?.originalFile as? com.activemind.intellij.pascal.psi.PascalFile)?.ownCompiler
 
     private fun PsiElement.parents(): Sequence<PsiElement> = generateSequence(this) { it.parent }
 

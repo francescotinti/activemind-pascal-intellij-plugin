@@ -35,6 +35,17 @@ open class PascalFile(viewProvider: FileViewProvider, language: Language = Pasca
     val fragmentContext: PsiElement?
         get() = getCopyableUserData(FRAGMENT_CONTEXT)?.element
 
+    /**
+     * The compiler of this file when it is not the project's: null for every Pascal file, Pascal Script for a
+     * page (`psp/PspFile`). Asked before the project's `PascalCompilerDriver` wherever names are provided.
+     */
+    open val ownCompiler: com.activemind.intellij.pascal.resolve.PascalFileCompiler?
+        get() = null
+
+    /** Whether the project's compiler puts its implicit units (`System`…) before this file. */
+    val hasImplicitUnits: Boolean
+        get() = ownCompiler == null && getUserData(COMPILER_PROVIDED) != true
+
     override fun getContext(): PsiElement? = fragmentContext ?: super.getContext()
 
     override fun toString(): String = if (isDebuggerFragment) "Object Pascal Fragment" else "Object Pascal File"
@@ -42,6 +53,13 @@ open class PascalFile(viewProvider: FileViewProvider, language: Language = Pasca
     companion object {
         /** Set by `PascalExpressionFragments.create` before the tree is built; copied to the completion copy. */
         val DEBUGGER_FRAGMENT: Key<Boolean> = Key.create("pascal.fragment")
+
+        /**
+         * Set on a file of declarations a compiler other than the project's provides (the server's API for a
+         * page, `psp/PspServerApi`): nothing of the project's compiler applies in it — no implicit `System`
+         * unit, no implicit `TObject` under its classes.
+         */
+        val COMPILER_PROVIDED: Key<Boolean> = Key.create("pascal.compilerProvided")
 
         /** Set by `PascalExpressionFragments.create`; a smart pointer survives edits of the host and goes null with its line. */
         val FRAGMENT_CONTEXT: Key<SmartPsiElementPointer<PsiElement>> = Key.create("pascal.fragment.context")

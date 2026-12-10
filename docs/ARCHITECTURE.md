@@ -71,8 +71,14 @@ into white space, the `%>` of an expression block into `;` and the `%>` of a dec
 token, and `PspFileElementType` then enters the grammar's public `declaration` and `statementList` rules as
 the debugger fragment enters `expr`. The compiler of a page is Pascal Script, so `PspScriptSubsetAnnotator`
 reports the forms it was measured to refuse (ADR-0005's principle, applied on the tree instead of in the
-grammar because here the dialect only takes away). Names the server registers at run time are in no source:
-the unresolved-reference inspection is silent in a page. The HTML support is an optional dependency
+grammar because here the dialect only takes away). Names the server registers at run time are in no source
+of the project: `PspServerApi` declares them (1.49.0) — `resources/psp/PspServerApi.pas`, a transcription of
+the server's `ScriptOnUses`, read once per project into a Pascal tree that is not indexed. A page reaches
+them through `PascalFile.ownCompiler` (`resolve/PascalFileCompiler`): the compiler of ONE file when it is not
+the project's. `PspScriptCompiler` is the only one; the scope walk yields its declarations after the page's
+own, the implicit units and the cross-unit completion stage stand down, and completion takes its builtins and
+keywords from it. A site's own objects are still unknown, so the unresolved-reference inspection stays silent
+in a page. The HTML support is an optional dependency
 (`pascal-psp.xml`).
 
 ## Layer B — symbols, types and stubs

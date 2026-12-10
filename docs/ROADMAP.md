@@ -383,17 +383,20 @@ window of PasBuild goals; the dependency tree; `publish` and registries; one IDE
 `.psp` pages open with two trees, Pascal and HTML (`docs/HISTORY.md`, 2026-12-07). The server is the owner's
 separate project and is still a prototype, so what follows waits for its format and its API to settle:
 
-- **The names the server provides.** Today they are silent. Once the server's API is stable, a declarations
-  file the project points to (headings of `Request`, `Response`, `Session`, `Server`, `Write`) would let the
-  editor complete and check them — the owner chose silence for now.
+- ~~**The names the server provides.**~~ Completed and resolved since 1.49.0 (owner's request, 2026-12-10),
+  from a copy of the server's registration bundled in the plugin; unknown names stay silent by the owner's
+  choice. **Still open:** the objects a site adds itself (`PspBeans.Add`) — a declarations file the project
+  points to would cover them; `before.psp` and `<!--#include-->`, whose declarations every page sees on the
+  server and the editor does not; *checking* names, which needs all three first. The bundled copy follows the
+  server by hand: `PSP_SERVER_SOURCE=<server> ./gradlew test --tests '*PspServerApi*'` says when it is behind.
 - **Exactness of the two block kinds**: a statement in `<%! %>` reported, a `<%! %>` inside a spanning
   statement accepted — each is what the server's translator does.
 - **The rest of the Pascal Script subset.** The forms are reported from a measurement (`PspScriptSubsetTest`);
   measured as refused and still silent here: `Exit(value)`, assigning to the function's name, `&name`, a
   label never set, a declaration in a `<% %>` block. To be re-measured when the server changes its Pascal
   Script commit.
-- **Pascal Script's own builtins** instead of Free Pascal's in completion; formatting; a run configuration
-  for the development server. None is planned until asked for.
+- ~~Pascal Script's own builtins instead of Free Pascal's in completion~~ (1.49.0, measured); formatting; a run
+  configuration for the development server. None is planned until asked for.
 
 ## Deliberately not planned
 

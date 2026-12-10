@@ -162,9 +162,13 @@ program per page. The editor shows both languages at once: the HTML with the IDE
 blocks as Pascal, with syntax errors, folding, and navigation, completion and rename of what the page declares,
 from any block to any other. A page is compiled by Pascal Script, not by Free Pascal, and the editor agrees
 with it: a form Pascal Script refuses (a class, a pointer type, `raise`, `for … in`, a routine inside a routine,
-a default parameter, a typed constant, `uses`…) is marked as an error that names it. The names the server gives a page at run time (`Request`, `Response`, `Session`,
-`Server`, `Write`) are written in no source file, so the editor neither completes nor checks them: an unknown
-name in a page is never reported. *Reformat Code* leaves a page untouched, and a page is not run from the IDE.
+a default parameter, a typed constant, `uses`…) is marked as an error that names it. What the server gives every page *(since 1.49.0)* —
+`Request`, `Response`, `Server`, `Session`, `Application`, `DB`, the functions `Write`, `FormatDateTime`,
+`PasswordHash`… — is completed, with the members of each object after the dot, their parameters and *Go to
+Declaration* (it opens the plugin's own read-only description of the server's API). The popup in a page offers
+what Pascal Script has (`IntToStr`, `PadL`, `VarIsNull`…) and never Free Pascal's `WriteLn` or a name that
+would need a `uses` clause. The objects your site adds itself, and what `before.psp` or an included file
+declares, are not known to the editor: for that reason an unknown name in a page is never reported. *Reformat Code* leaves a page untouched, and a page is not run from the IDE.
 
 **PasBuild** *(since 1.47.0)*. *Tools → Import PasBuild Project…* reads a
 [PasBuild](https://github.com/graemeg/pasbuild) `project.xml`, multi-module projects included, and marks each

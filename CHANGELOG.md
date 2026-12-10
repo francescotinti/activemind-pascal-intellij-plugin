@@ -7,6 +7,29 @@ All notable, user-visible changes to the Object Pascal plugin. Format based on
 Engineering detail — decisions, verified facts and things deliberately left out — lives in
 `docs/HISTORY.md`. This file records only what a user of the plugin would notice.
 
+## [Unreleased]
+
+### Added
+- **Completion for what the server gives a page.** In a `.psp` page `Request`, `Response`, `Server`,
+  `Session`, `Application` and `DB` are completed, and so are their members after the dot (`Request.Form`,
+  `Response.Redirect`, `Server.HTMLEncode`, `DB.Query(…).EOF`…), the query class `TPspQuery` and the server's
+  functions (`Write`, `FormatDateTime`, `FormatMoney`, `PasswordHash`, `IsEmail`…), each with its parameters,
+  Parameter Info and Go to Declaration. The declarations are the plugin's own copy of what the server
+  registers, checked against the server. *Known limits:* the objects a site adds itself (its "beans") and
+  what `before.psp` or an included file declares are not known to the editor — which is why an unknown name
+  in a page is still never reported as an error.
+- **Members are offered after a call**, in every Pascal file: `Data.Query('…').`, `Open('…').` and
+  `TFoo(X).` now list the members of what the call returns. The popup used to stay empty there.
+
+### Fixed
+- **Completion in a page no longer breaks the page.** Accepting a name that lives in a unit of the project
+  could add `uses ThatUnit;` to a `.psp` page, which Pascal Script refuses — the page stopped compiling.
+  Names of other units are no longer offered in a page.
+- **A page is offered what its compiler has.** The popup in a page listed Free Pascal's names (`WriteLn`,
+  `TObject`, `Format`…), which Pascal Script does not know, and keywords of forms it refuses (`class`,
+  `uses`, `raise`). It now lists Pascal Script's own (`IntToStr`, `StrToIntDef`, `PadL`, `Trim`, `VarIsNull`…),
+  every one checked on the server, and the statement keywords (`while`, `if`, `for`…) that were missing.
+
 ## [1.48.0] — 2026-12-07
 
 Pascal Server Pages (`.psp`) open in the editor, judged by their own compiler, Pascal Script.

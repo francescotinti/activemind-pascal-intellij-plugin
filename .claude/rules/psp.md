@@ -28,8 +28,18 @@ Il formato non è del plugin: è quello del traduttore del server (`~/IdeaProjec
   `PsiWhiteSpace`. Un delimitatore si riconosce dal testo.
 - **Un dialetto eredita ogni registrazione `language="Object Pascal"`**: ciò che una pagina non deve avere si
   sostituisce in `pascal-psp.xml` (il formatter è un blocco unico apposta).
-- **I nomi che il server registra a run time** (`Request`, `Session`, `Write`…) non stanno in nessun sorgente:
-  in una pagina «Cannot resolve» tace (decisione dell'owner, 2026-12-07). Non inventare un elenco.
+- **I nomi che il server registra a run time** (`Request`, `Session`, `Write`…) non stanno in nessun sorgente
+  del progetto: li dichiara `resources/psp/PspServerApi.pas`, **trascrizione** di `ScriptOnUses`
+  (`src/pspengine.pas`) con il commit del server in testa (owner, 2026-12-10; prima erano solo silenzio). Non
+  si aggiunge un nome a memoria: si rilegge il server, e `PSP_SERVER_SOURCE=~/IdeaProjects/pascalscript
+  ./gradlew test --tests '*PspServerApi*'` confronta i due elenchi (senza la variabile quel test non misura
+  nulla). «Cannot resolve» **continua a tacere** in una pagina: i bean del sito, `before.psp` e gli include
+  non sono modellati.
+- **Una pagina ha il suo compilatore** (`PascalFile.ownCompiler` → `PspScriptCompiler`): builtin e parole
+  chiave del completamento sono quelli di Pascal Script, misurati un nome per pagina su `pspd` (pagine e
+  risposte in `work/psp-probe/names/` e `names-result.json`); niente unit implicite, niente `TObject` sotto le
+  classi del server (`Request.Free` è «Unknown identifier»), niente completamento che scrive `uses`. Chi
+  chiede qualcosa al `PascalCompilerDriver` per un file chiede prima al file.
 - **Due lexer, stessi confini**: `PspLexer(false)` per colori e albero HTML (`createLexer`), `PspLexer(true)`
   per il parser. Lo stato a un confine di token è il tipo di blocco più lo stato del lexer Pascal: l'editor
   riparte da metà pagina (`PspLexerTest.restartingInsideABlockGivesTheSameTokens`).

@@ -5264,3 +5264,55 @@ cerca chi lavora al codice: regola 0-bis 20 nel contratto e `.claude/rules/psp.m
 Script, le trappole pagate), `ARCHITECTURE` (layer A), `SCOPE` §3.2, `TESTING` (come si prova una pagina),
 `VERIFICATION` §8.7 (API dei linguaggi template, cosa è deprecato o sperimentale lì), `TROUBLESHOOTING` §28.31,
 `GRAMMAR-COVERAGE`, `PLUGIN-XML`, le note della grammatica e la skill. Solo testo: nessun test rieseguito.
+
+## 2026-12-10 — Il completamento degli oggetti del server nelle pagine (verso la 1.49.0)
+
+**Chiesto dall'owner**: «il completamento automatico nell'editor per le pagine PSP per gli oggetti disponibili
+(Application, Request, …)». Rovescia la decisione del 2026-12-07 («non inventare un elenco»): l'owner ha scelto
+un elenco **incluso nel plugin** e che i nomi sconosciuti restino in silenzio.
+
+**Da dove viene l'elenco.** Non a memoria: `ScriptOnUses` in `src/pspengine.pas` del server (commit c089623) è
+l'unico punto che registra ciò che una pagina può nominare — 21 funzioni, sette classi (`TPspRequest`,
+`TPspResponse`, `TPspServer`, `TPspSession`, `TPspApplication`, `TPspQuery`, `TPspDB`), sei variabili.
+Trascritto in `resources/psp/PspServerApi.pas`, una unit di sole dichiarazioni mai compilata. Le forme d'uso
+sono state servite da `pspd --dev` (`Request['a']`, `Session['k'] := 1`, `DB.Query(…).FieldName(0)`,
+`Response.Cookies['a'] := 'b'`): compilano; `Session.SessionID := …` risponde «Read-only property»,
+`I := Response.Expires` «Write-only property».
+
+**Come arriva alla pagina.** Dichiarazioni vere, non nomi: il completamento dei membri, Parameter Info e la
+scheda leggono una dichiarazione. `PspServerApi` (servizio di progetto) legge la risorsa una volta in un albero
+Pascal non indicizzato; `PascalFile.ownCompiler` — il compilatore di UN file quando non è quello del progetto
+— lo porta nella camminata di scope (`PascalScopes.visibleDeclarations`), dopo le dichiarazioni della pagina.
+Nessuna scorciatoia nel completamento: passa da resolve, quindi Ctrl+B e i tipi in catena funzionano con il
+codice che c'era.
+
+**Il difetto della 1.48.0 trovato strada facendo** (segnalato anche da una nota a lato, letta dal codice; qui
+riprodotto con un test rosso): in una pagina il completamento offriva i nomi delle altre unit del progetto e
+quelli di Free Pascal. Accettarne uno poteva scrivere `uses X;` nella pagina, che Pascal Script rifiuta. Con
+i sorgenti FPC configurati la pagina vedeva anche `System`, e le classi del server avrebbero ereditato `Free` da
+`TObject` (misurato: «Unknown identifier 'FREE'»). Ora lo stadio cross-unit, le unit implicite e il `TObject`
+implicito si fermano davanti a un file con un compilatore suo.
+
+**I builtin, misurati.** 192 pagine-sonda, una per nome: tutto ciò che `uPSCompiler.pas` registra più l'elenco
+di Free Pascal. Compilano 36 tipi e un centinaio fra routine e costanti (`IntToStr`, `StrToIntDef`, `PadL`,
+`Trim`, `VarIsNull`, `RaiseException`, `Ord`, `Chr`…). **Rifiutati**: `WriteLn`, `Format`, `TObject`, `Pointer`,
+`Real`, `TDateTime`, `Exception`, `Odd`, `Random`, `Sqr`, `MaxInt`, `StringReplace`, `IntToHex`, `AnsiChar`,
+`VarIsClear`, `varUString`… Sorprese: `StrGet2` compila e poi «Cannot Import»; `Assigned(array)` è «Type
+mismatch» (lasciati fuori entrambi). Pagine e risposte in `work/psp-probe/names/` e `names-result.json`.
+
+**Scoperto per via: dopo una chiamata il popup era vuoto in ogni file Pascal.** `DB.Query('c','s').` non
+offriva nulla, e nemmeno `Data.Query('a').` in una unit: la foglia prima del punto era `)`, il suo genitore
+la lista degli argomenti, che non nomina nulla. Corretto in generale (commit a parte): il ricevitore è il nome
+chiamato. `(Expr).` resta vuoto come prima — limite preesistente, non toccato.
+
+**Parole chiave.** In una pagina non c'è un `BLOCK`, quindi il popup offriva solo le parole di dichiarazione:
+`while` mancava. Una lista sola per le pagine, senza le parole delle forme rifiutate.
+
+**Test:** `PspServerApiTest` (11), rossi prima in 8; `testTheDeclarationsAreTheOnesTheServerRegisters` è
+opt-in (`PSP_SERVER_SOURCE`) e una mutazione (tolto `Flush` dalla risorsa) lo ha reso rosso.
+`PascalCompletionTest.testMembersAreOfferedAfterACall`. Suite con la RTL: 1526 verdi.
+
+**Non fatto, dichiarato:** i bean del sito, `before.psp`, gli include; la segnalazione dei nomi sconosciuti;
+la prova nell'IDE (popup su `Request.`, navigazione al file dell'API, che è un file leggero non su disco: che
+si apra in una scheda è atteso, non visto). Sotto un progetto Blaise la risorsa è letta con il dialetto del
+progetto: oggi passa, e ogni guardia futura di dialetto va provata anche su di essa.

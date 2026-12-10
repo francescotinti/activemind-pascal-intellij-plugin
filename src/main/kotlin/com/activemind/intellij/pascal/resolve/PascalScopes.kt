@@ -67,6 +67,9 @@ object PascalScopes {
                     scope = host
                     continue
                 }
+                // A file whose compiler is not the project's — a page, compiled by Pascal Script — has that
+                // compiler's declarations around it: the server's objects, after everything the page declares.
+                (scope as? PascalFile)?.ownCompiler?.let { yieldAll(it.declarations(scope.project)) }
                 break
             }
             scope = scope.parent

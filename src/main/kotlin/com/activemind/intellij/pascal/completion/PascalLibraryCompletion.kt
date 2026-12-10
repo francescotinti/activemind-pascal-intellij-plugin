@@ -58,6 +58,9 @@ object PascalLibraryCompletion {
         // Not in a debugger fragment (1.43.0): the insert handler writes `uses X;` into the file being
         // completed, which here is the Evaluate field — and hopping to the host would edit the user's source.
         if (file.isDebuggerFragment) return
+        // Nor in a file with a compiler of its own (1.49.0): a page is compiled by Pascal Script, which refuses
+        // `uses` — accepting a name from here would write the one line that stops the page from compiling.
+        if (file.ownCompiler != null) return
         val project = file.project
         if (DumbService.isDumb(project)) return
 

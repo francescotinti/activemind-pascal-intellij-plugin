@@ -143,6 +143,8 @@ object PascalMembers {
         depth: Int,
     ): List<PascalNamedElement> {
         if (owner?.name?.toPascalKey() == TOBJECT) return emptyList()
+        // A class the server registers with Pascal Script has no ancestor at all (`psp/PspServerApi`).
+        if ((owner?.containingFile as? com.activemind.intellij.pascal.psi.PascalFile)?.hasImplicitUnits == false) return emptyList()
         if (!visited.add(TOBJECT) || depth > MAX_INHERITANCE_DEPTH) return emptyList()
         val project = (context ?: owner)?.project ?: return emptyList()
         val declaration = PascalImplicitUnits.implicitTObject(project) ?: return emptyList()

@@ -24,6 +24,10 @@ import com.intellij.psi.tree.TokenSet
 class PspFile(viewProvider: FileViewProvider) : PascalFile(viewProvider, PspLanguage) {
     override fun getFileType(): com.intellij.openapi.fileTypes.FileType = PspFileType
     override fun toString(): String = "Pascal Server Page"
+
+    /** The compiler of a page is Pascal Script, whatever the project compiles its units with. */
+    override val ownCompiler: com.activemind.intellij.pascal.resolve.PascalFileCompiler
+        get() = PspScriptCompiler
 }
 
 class PspParserDefinition : ParserDefinition {

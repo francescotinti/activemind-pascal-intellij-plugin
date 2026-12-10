@@ -459,8 +459,11 @@ compili; oppure un nome inesistente non è segnalato; oppure il file si apre com
 
 **Causa.** (1) Una pagina la compila **Pascal Script**, che legge un sottoinsieme: l'editor segnala ciò che è
 stato misurato come rifiutato (elenco in `docs/HISTORY.md`, 2026-12-07). (2) I nomi che il server dà alla pagina
-(`Request`, `Response`, `Session`, `Server`, `Write`) non sono in nessun sorgente, quindi in una pagina un nome
-non risolto non viene mai segnalato — anche quando è un errore di battitura. (3) Il supporto alle pagine è
+(`Request`, `Response`, `Session`, `Server`, `Application`, `DB`, `Write`…) sono completati dalla 1.49.0, da una
+copia della registrazione del server inclusa nel plugin; gli oggetti propri del sito e ciò che dichiara
+`before.psp` no, quindi in una pagina un nome non risolto non viene mai segnalato — anche quando è un errore di
+battitura. Se un membro che il server ha non compare nel popup, la copia è indietro rispetto al server
+(`.claude/rules/psp.md` dice come confrontarle). (3) Il supporto alle pagine è
 un modulo opzionale che richiede il supporto HTML dell'IDE; oppure un altro plugin ha preso l'estensione `psp`.
 
 **Cosa fare.** (1) Riscrivere la forma come Pascal Script la vuole (un `except` semplice al posto di `on E: T
