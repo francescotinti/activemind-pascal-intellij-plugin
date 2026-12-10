@@ -116,7 +116,7 @@ scelta di prodotto non definita (`docs/ROADMAP.md`); occorre riutilizzare codice
 # 0-bis. Vincoli verificati
 
 Ogni voce è una **regola**, verificata (`docs/VERIFICATION.md`) o pagata con un guasto (`docs/HISTORY.md`). Il
-dettaglio delle regole 2, 9, 11, 14 è in `.claude/rules/stubs-and-indices.md`; 12, 13, 18 in
+dettaglio delle regole 2, 9, 11, 14, 21 è in `.claude/rules/stubs-and-indices.md`; 12, 13, 18 in
 `.claude/rules/diagram-hierarchy.md`; 15, 16, 17 in `.claude/rules/debugger.md`; 20 in `.claude/rules/psp.md`.
 
 1. **Plugin ID** senza la parola `intellij` (`verifyPlugin`: `TemplateWordInPluginId`); vale solo per l'ID, non
