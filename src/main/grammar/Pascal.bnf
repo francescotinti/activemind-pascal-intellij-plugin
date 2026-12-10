@@ -601,7 +601,13 @@ private unaryOp ::= '+' | '-' | NOT | '@'
 postfixExpr ::= primaryExpr postfixOp*
 private postfixOp ::= '.' IDENTIFIER | argumentList | indexList | '^'
 
-argumentList ::= '(' (expr (',' expr)*)? ')'
+// `WriteLn(D:0:2)`, `Str(X:8:3, S)`: an argument of Write, WriteLn, Str and WriteStr may carry a width and
+// a number of decimals (fpc 3.2.3; Blaise 0.16.2 has the same form). Only the compiler knows which routines
+// take them, so the form is read after any argument; a node of its own, so that the expressions that are
+// direct children of the list stay the arguments and nothing that counts them is off by a width.
+argumentList ::= '(' (callArgument (',' callArgument)*)? ')'
+private callArgument ::= expr writeFormat?
+writeFormat ::= ':' expr (':' expr)? { pin=1 }
 indexList ::= '[' (expr (',' expr)*)? ']'
 
 primaryExpr ::= literal

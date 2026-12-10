@@ -137,8 +137,10 @@ class PascalStubDefinition : LanguageStubDefinition {
      *
      * Version 23 is a grammar change: under Blaise `operator` opens a routine only after `class`, and
      * a statement that is a bare reference carries an error.
+     *
+     * Version 24 is a grammar change: an argument may carry a width and decimals (`WriteLn(D:0:2)`).
      */
-    override val stubVersion: Int get() = 23
+    override val stubVersion: Int get() = 24
 
     override val builder: StubBuilder get() = PascalStubBuilder()
 }

@@ -7,6 +7,12 @@ All notable, user-visible changes to the Object Pascal plugin. Format based on
 Engineering detail — decisions, verified facts and things deliberately left out — lives in
 `docs/HISTORY.md`. This file records only what a user of the plugin would notice.
 
+## [Unreleased]
+
+### Fixed
+- **`WriteLn(X:0:2)` is read.** The width and decimals after an argument of `Write`, `WriteLn` and `Str` were a
+  syntax error to the editor, in every Pascal file; the statement lost its highlighting and navigation.
+
 ## [1.50.0] — 2026-12-10
 
 A new project is created for the compiler and the build tool you choose.

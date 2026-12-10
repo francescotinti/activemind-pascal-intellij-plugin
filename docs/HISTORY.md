@@ -5371,3 +5371,18 @@ saltati) eseguita sul commit della funzione — il commit di rilascio cambia sol
 `~/.cache/activemind-pascal-toolchains/work/gate-1.50.0/`. **Corpus non rieseguito**: grammatica e lexer non
 toccati. **Non eseguito, dichiarato:** `runIde`, l'installazione dello ZIP nell'IDE in uso e la prova a mano
 del wizard nelle sue combinazioni. **Né tag né push**: non richiesti.
+
+## 2026-12-10 — Sintassi Blaise, verso la 1.51.0: il corpus largo e la prima cosa che ha trovato
+
+**Corpus largo.** Il «165 su 165» del corpus Blaise misurava RTL e stdlib, che non usano metà della lingua.
+`work/widen.py` prende i sorgenti di Blaise master (compilatore, stdlib, strumenti, gli esempi dei due
+manuali) e del progetto `pascalscript/blaise`, e tiene solo ciò che `blaise --check` **0.16.2** accetta:
+490 file su 795 (205 scartati sono i test del compilatore di master, che vogliono la stdlib di master).
+Linea di base: fpcsrc 5129/7595 puliti (17 325 error element), Blaise 165/165, largo 471/487 con 30 error
+element. `work/corpora.sh` ora misura i tre, fuori da `build/`.
+
+**Trovato per primo, e non è di dialetto:** `WriteLn(D:0:2)` — larghezza e decimali dopo un argomento — era
+un errore di sintassi **anche per Free Pascal** (dieci dei sedici file sporchi del corpus largo erano esempi
+del manuale che stampano un numero). `argumentList` ora legge `expr writeFormat?`; `writeFormat` è un nodo
+suo, così le espressioni figlie dirette della lista restano gli argomenti. Fixture compilata con fpc 3.2.3.
+`stubVersion` 24. fpcsrc: **5178** puliti (+49), 17 158 error element; largo 478/487.
