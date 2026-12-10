@@ -346,4 +346,99 @@ class PascalBlaiseDeclarationsTest : BasePlatformTestCase() {
         assertTrue(routines.toString(), routines.containsAll(listOf("NextId", "Make")))
         assertTrue(PsiTreeUtil.findChildrenOfType(file, PascalFieldDecl::class.java).map { it.name }.containsAll(listOf("FOpen", "X", "property")))
     }
+
+    /**
+     * An attribute before a type and before a variable, and the capture list of an anonymous routine
+     * (`blaise --check` 0.16.2 accepts the fixture; it wants the word `Weak` first in the list).
+     */
+    private val attributesOutside = """
+        program attr2;
+        type
+          TableAttribute = class(TCustomAttribute)
+            FName: string;
+            constructor Create(const AName: string);
+          end;
+          KeyAttribute = class(TCustomAttribute)
+          end;
+
+          [Table('people')]
+          TPerson = class
+            [Key] FId: Int32;
+            FName: string;
+          end;
+
+          [Key]
+          [Table('points')]
+          TPoint = record
+            X: Int32;
+          end;
+
+          TAction = reference to procedure();
+
+          TOwner = class
+            FCount: Int32;
+            function Later(AOther: TOwner): TAction;
+          end;
+
+        constructor TableAttribute.Create(const AName: string);
+        begin
+          FName := AName;
+        end;
+
+        function TOwner.Later(AOther: TOwner): TAction;
+        begin
+          Result := procedure [Weak Self] ()
+          begin
+            FCount := FCount + 1;
+          end;
+        end;
+
+        var
+          [Weak] Shared: TOwner;
+          [Unretained] Borrowed: TOwner;
+          Plain: Int32;
+        begin
+          Plain := 1;
+          WriteLn(Plain);
+        end.
+    """.trimIndent()
+
+    fun testAnAttributeBeforeATypeOrAVariableLeavesItsName() {
+        val file = parseCleanly("attr2.pas", attributesOutside)
+
+        assertEquals(
+            listOf("TableAttribute", "KeyAttribute", "TPerson", "TPoint", "TAction", "TOwner"),
+            PsiTreeUtil.findChildrenOfType(file, PascalTypeDecl::class.java).map { it.name },
+        )
+        assertEquals(
+            listOf("Shared", "Borrowed", "Plain"),
+            PsiTreeUtil.findChildrenOfType(file, com.activemind.intellij.pascal.psi.PascalVarDecl::class.java).map { it.name },
+        )
+        assertEquals(listOf("[Weak Self]"), PsiTreeUtil.findChildrenOfType(file, com.activemind.intellij.pascal.psi.PascalCaptureList::class.java).map { it.text })
+    }
+
+    fun testAFieldUsedInsideAClosureWithACaptureListResolves() {
+        myFixture.configureByText("attr2.pas", attributesOutside.replace("FCount := FCount + 1;", "FCount := FCo<caret>unt + 1;"))
+
+        val target = myFixture.getReferenceAtCaretPositionWithAssertion().resolve()
+
+        assertTrue(target?.text, target is PascalFieldDecl && target.text.startsWith("FCount: Int32"))
+    }
+
+    /** fpc: `"identifier" expected but "[" found` at the first attribute. */
+    fun testInAFreePascalProjectAnAttributeBeforeATypeIsASyntaxError() {
+        compiler(PascalCompilerKind.FPC)
+        val file = myFixture.configureByText("attr2.pas", attributesOutside)
+
+        assertTrue(errorsOf(file).isNotEmpty())
+        assertTrue(PsiTreeUtil.findChildrenOfType(file, com.activemind.intellij.pascal.psi.PascalCaptureList::class.java).isEmpty())
+    }
+
+    /** Truncated: the attribute before a type still being typed. The types around it survive. */
+    fun testAnUnfinishedAttributeBeforeATypeCostsOnlyItself() {
+        val file = myFixture.configureByText("attr2.pas", attributesOutside.replace("[Table('people')]", "[Table("))
+
+        val types = PsiTreeUtil.findChildrenOfType(file, PascalTypeDecl::class.java).map { it.name }
+        assertTrue(types.toString(), types.containsAll(listOf("TableAttribute", "KeyAttribute", "TPoint", "TOwner")))
+    }
 }

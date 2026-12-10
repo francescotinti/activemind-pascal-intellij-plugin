@@ -171,7 +171,7 @@ private usesRecover ::= !(';' | INTERFACE | IMPLEMENTATION | INITIALIZATION | FI
 // ============================================================================
 
 // A global `property cmdline: PChar read get_cmdline;` is a declaration too (`rtl/linux/system.pp`).
-declaration ::= constSection | typeSection | varSection | threadVarSection
+declaration ::= constSection | typeSection | blaiseVarSection | varSection | threadVarSection
               | resourceStringSection | labelSection | exportsClause | routineDecl | propertyDecl
               { recoverWhile=declarationRecover }
 
@@ -204,7 +204,14 @@ private constDeclBody ::= (':' typeRef)? '=' expr hintDirective* ';' { pin=2 }
 // never a declaration; without the guard `public` was committed as a type name and reported. The same
 // guard closes constSection. Everything else that starts with an identifier IS a declaration here — fpc says
 // `"=" expected` to a field written right after a nested type section — so typeDecl may pin on its name.
-typeSection ::= TYPE (!visibilityWord !staticModifier typeDecl)* { pin=1 }
+// An attribute may stand before a type — `[Table('people')] TPerson = class` — in Blaise (measured on 0.16.2).
+// It is the member attribute's node, an item of its own in the section; under Free Pascal its guard fails at
+// once and the section reads as it always did.
+// `&attributeStart` first: the item recovers like a declaration (an attribute still being typed must not end
+// the section), and a rule that recovers is closed as an error when it fails before its pin — which, without
+// the look-ahead, would be at every declaration of a Free Pascal file.
+typeSection ::= TYPE (!visibilityWord !staticModifier (&attributeStart sectionAttribute | typeDecl))* { pin=1 }
+sectionAttribute ::= '[' attributeItem (',' attributeItem)* ']' { pin=1 recoverWhile=memberRecover elementType=memberAttribute }
 private visibilityWord ::= <<contextualKeyword "private">> | <<contextualKeyword "protected">>
                          | <<contextualKeyword "public">> | <<contextualKeyword "published">>
                          | <<contextualKeyword "strict">>
@@ -222,6 +229,11 @@ private typeDeclBody ::= '=' typeRef hintDirective* ';' callingConvention? { pin
 // A node of its own (not private): its IDENTIFIER must not become a direct child of the declaration.
 callingConvention ::= <<callingConventionWord>> ';'
 
+// `[Weak] Shared: TOwner;` — the same attribute before a variable (Blaise).
+// A rule of its own, tried first and in Blaise only, so that `varSection` is to a Free Pascal file the very rule
+// it was: a choice inside its loop moved 36 error elements in fpcsrc's Amiga includes (measured), and a dialect
+// rule may move none (ADR-0005).
+blaiseVarSection ::= <<blaiseDialect>> VAR (&'[' sectionAttribute | varDecl)* { pin=2 elementType=varSection }
 varSection ::= VAR varDecl* { pin=1 }
 threadVarSection ::= THREADVAR varDecl* { pin=1 }
 // `Word0: LongWord absolute Key;` overlays a variable on another; `cvar; public name '_X';` after the `;` are the
@@ -268,7 +280,7 @@ private exportsQualifier ::= IDENTIFIER (STRING_LITERAL | INTEGER_LITERAL | qual
 // ASM beside BEGIN for the reason given at declarationRecover: `const LARGESIZE = 1024; asm … end;`
 // (`rtl/i386/fastmove.inc`) had its `asm` eaten after the constant and its instructions read as constants.
 private memberRecover ::= !(IDENTIFIER | declarationStart | BEGIN | ASM | END | INTERFACE
-                          | IMPLEMENTATION | INITIALIZATION | FINALIZATION | USES)
+                          | IMPLEMENTATION | INITIALIZATION | FINALIZATION | USES | attributeStart)
 
 // ----------------------------------------------------------------------------
 // Routines
@@ -666,7 +678,11 @@ private lambdaParameters ::= parameter | '(' (parameter (';' parameter)*)? ')'
 // `function(A, B: Int64): Int32 begin … end`, `procedure begin … end`, with a local section if it wants one.
 // No pin: a routine keyword among statements is far more often a missing `end` than a closure, and the
 // statement recovery already stops there.
-anonymousRoutineExpr ::= <<blaiseDialect>> (PROCEDURE | FUNCTION) parameterList? (':' typeRef)? declaration* block
+// `procedure [Weak Self] () begin … end`: what the closure holds without owning. 0.16.2 wants the word `Weak`
+// first ("Expected 'Weak' in anonymous-method capture-modifier list") and reads a list of names after it; the
+// names are references, so `Self` and a local resolve and are renamed like anywhere else.
+anonymousRoutineExpr ::= <<blaiseDialect>> (PROCEDURE | FUNCTION) captureList? parameterList? (':' typeRef)? declaration* block
+captureList ::= '[' <<contextualKeyword "weak">> referenceExpr (',' referenceExpr)* ']' { pin=1 }
 
 // Adjacent string and character-code literals are one string constant — `'Hello'#13#10'World'`, `#27'['` —
 // as the compiler reads them; the corpus has hundreds of these (`strtxt.inc`, `keyboard.pp`).

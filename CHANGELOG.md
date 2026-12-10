@@ -18,6 +18,8 @@ Engineering detail — decisions, verified facts and things deliberately left ou
 ### Added
 - **Blaise: type-level members.** `private static var`, `public static const`, `static property` and a record
   field called `property` are read in a Blaise project, each with its name, navigation and completion.
+- **Blaise: attributes before a type and a variable, and capture lists.** `[Table('people')] TPerson = class`,
+  `[Weak] Shared: TOwner;` and `procedure [Weak Self] () begin … end` are read in a Blaise project.
 
 ## [1.50.0] — 2026-12-10
 

@@ -5402,3 +5402,13 @@ per indice grezzo (lineare, 8000 token), il corpo si chiude con `end` prima di u
 mancavano `static property` (`staticModifierWord` ora accetta `property` dopo di sé) e il campo `property`,
 che è un token rimappato a identificatore solo sotto Blaise e solo davanti a `:` o dopo un punto. Sotto Free
 Pascal restano errori (test). `stubVersion` 26. fpcsrc **identico** (5188 / 17 122); largo 480/487.
+
+**Blaise, attributi fuori dai membri e capture list.** Misurati: un attributo prima di un tipo e prima di
+una variabile globale (`[Packed]` no: è una parola riservata); `procedure [Weak Self] ()` — la 0.16.2 vuole
+`Weak` come prima parola («Expected 'Weak' in anonymous-method capture-modifier list») e poi una lista di nomi,
+che sono riferimenti. **Due cose pagate.** Un attributo troncato (`[Table(`) chiudeva la sezione `type` e
+perdeva ogni tipo: `sectionAttribute` recupera come una dichiarazione, dietro `&attributeStart` perché una
+regola con `recoverWhile` che fallisce prima del pin è un errore. E una scelta dentro il ciclo di `varSection`
+spostava 36 error element negli include Amiga di fpcsrc (17 122 → 17 086, file puliti invariati): non è «non
+peggiore» che la regola chiede, quindi le variabili con attributo stanno in `blaiseVarSection`, provata prima
+e solo sotto Blaise, e `varSection` è rimasta la regola di prima. `stubVersion` 27. fpcsrc **identico**.

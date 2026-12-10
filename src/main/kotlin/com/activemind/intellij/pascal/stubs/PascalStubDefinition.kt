@@ -143,8 +143,11 @@ class PascalStubDefinition : LanguageStubDefinition {
      * Version 25 is a grammar change: `var` among the members of a class or record.
      *
      * Version 26 is a grammar change: Blaise's `static property` and a field called `property`.
+     *
+     * Version 27 is a grammar change: Blaise's attributes before a type and a variable, and the capture
+     * list of an anonymous routine.
      */
-    override val stubVersion: Int get() = 26
+    override val stubVersion: Int get() = 27
 
     override val builder: StubBuilder get() = PascalStubBuilder()
 }
