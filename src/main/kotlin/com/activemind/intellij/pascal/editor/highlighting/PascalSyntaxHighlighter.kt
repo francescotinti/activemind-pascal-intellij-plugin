@@ -30,7 +30,7 @@ class PascalSyntaxHighlighter(
         PascalTokenSets.PUNCTUATION.contains(tokenType) -> PUNCTUATION_KEYS
         tokenType == PascalTypes.LINE_COMMENT -> LINE_COMMENT_KEYS
         tokenType == PascalTypes.BLOCK_COMMENT -> BLOCK_COMMENT_KEYS
-        tokenType == PascalTypes.COMPILER_DIRECTIVE -> DIRECTIVE_KEYS
+        tokenType == PascalTypes.COMPILER_DIRECTIVE || tokenType == PascalTypes.EMBED_DIRECTIVE -> DIRECTIVE_KEYS
         tokenType == PascalTypes.IDENTIFIER -> IDENTIFIER_KEYS
         tokenType == TokenType.BAD_CHARACTER -> BAD_CHARACTER_KEYS
         else -> EMPTY_KEYS

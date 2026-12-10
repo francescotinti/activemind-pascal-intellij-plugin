@@ -123,8 +123,41 @@ import static com.activemind.intellij.pascal.psi.PascalTypes.*;
     if (blaise && NOT_RESERVED_IN_BLAISE.contains(word)) {
       return IDENTIFIER;
     }
+    // Blaise's arithmetic shift right (measured on 0.16.2: a reserved word there, a name to Free Pascal). It
+    // stands where `shr` stands, so it is the same token.
+    if (blaise && word.equals("sar")) {
+      return SHR;
+    }
     IElementType keyword = KEYWORDS.get(word);
     return keyword != null ? keyword : IDENTIFIER;
+  }
+
+  /**
+   * `{$EMBED 'file'}` and `{$EMBEDSTR 'file'}` are, in Blaise, the value of a constant: the bytes of the file
+   * or its text (measured on 0.16.2). Unlike every other directive they are not trivia, so there they get a
+   * token the grammar reads as a literal.
+   */
+  private IElementType directiveKind() {
+    if (!blaise) {
+      return COMPILER_DIRECTIVE;
+    }
+    int at = tokenStart + 2;
+    int end = zzMarkedPos;
+    String word = "embed";
+    if (at + word.length() >= end) {
+      return COMPILER_DIRECTIVE;
+    }
+    for (int i = 0; i < word.length(); i++) {
+      if (Character.toLowerCase(zzBuffer.charAt(at + i)) != word.charAt(i)) {
+        return COMPILER_DIRECTIVE;
+      }
+    }
+    at += word.length();
+    if (at + 3 < end && Character.toLowerCase(zzBuffer.charAt(at)) == 's'
+        && Character.toLowerCase(zzBuffer.charAt(at + 1)) == 't' && Character.toLowerCase(zzBuffer.charAt(at + 2)) == 'r') {
+      at += 3;
+    }
+    return Character.isWhitespace(zzBuffer.charAt(at)) ? EMBED_DIRECTIVE : COMPILER_DIRECTIVE;
   }
 
   /** Re-span the current token back to {@link #tokenStart} and emit it. */
@@ -168,6 +201,7 @@ CHAR_CODE        = "#" ({DIGITS} | "$" [0-9a-fA-F]+)
 SEP_DIGITS       = [0-9] [0-9_]*
 SEP_HEX          = "$" [0-9a-fA-F] [0-9a-fA-F_]*
 SEP_BIN          = "%" [01] [01_]*
+SEP_OCT          = "&" [0-7] [0-7_]*
 SEP_EXPONENT     = [eE] [+-]? {SEP_DIGITS}
 SEP_REAL         = {SEP_DIGITS} "." {SEP_DIGITS} {SEP_EXPONENT}? | {SEP_DIGITS} {SEP_EXPONENT}
 
@@ -212,6 +246,7 @@ LINE_COMMENT_TXT = "//" [^\r\n]*
   {SEP_DIGITS}          { return separatedNumber(false); }
   {SEP_HEX}             { return separatedNumber(false); }
   {SEP_BIN}             { return separatedNumber(false); }
+  {SEP_OCT}             { return separatedNumber(false); }
 
   // Longer than anything the two string rules below match at this position, so it is chosen; for Free
   // Pascal the line break is put back and the token is the unclosed string it always was.
@@ -266,8 +301,8 @@ LINE_COMMENT_TXT = "//" [^\r\n]*
 }
 
 <BRACE_DIRECTIVE> {
-  "}"                   { return finishSpan(COMPILER_DIRECTIVE); }
-  <<EOF>>               { return finishSpan(COMPILER_DIRECTIVE); }
+  "}"                   { return finishSpan(directiveKind()); }
+  <<EOF>>               { return finishSpan(directiveKind()); }
   [^]                   { }
 }
 

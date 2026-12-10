@@ -238,7 +238,7 @@ private class PascalCompletionProvider : CompletionProvider<CompletionParameters
     private fun PsiElement.isInsideNonCodeToken(): Boolean {
         val type = node?.elementType ?: return false
         return type == PascalTypes.LINE_COMMENT || type == PascalTypes.BLOCK_COMMENT ||
-            type == PascalTypes.COMPILER_DIRECTIVE || type == PascalTypes.STRING_LITERAL
+            type == PascalTypes.COMPILER_DIRECTIVE || type == PascalTypes.EMBED_DIRECTIVE || type == PascalTypes.STRING_LITERAL
     }
 
     /**

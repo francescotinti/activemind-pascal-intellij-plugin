@@ -5422,3 +5422,11 @@ resta un confronto (test). **Scoperto per via, generale:** il ricevitore `TBox<�
 (l'identificatore sta nel `qualifiedName` della specializzazione, non fra i figli diretti), quindi nessun
 membro dopo `>` si risolveva, nemmeno in un progetto Free Pascal; corretto in `typeOfReceiver`, con un test
 in modo Delphi compilato da fpc. `stubVersion` 28. fpcsrc **identico**.
+
+**Blaise, lexer: `sar`, `&7_55`, `{$EMBED}`.** Misurati sulla 0.16.2. `sar` lì è riservata (una variabile
+`Sar` è «Expected 'begin'»), per fpc è un nome: il lexer la rende `SHR` solo in dialetto Blaise — sta dove sta
+`shr`, nessuna regola nuova. L'ottale con separatori segue le altre basi (`separatedNumber`). `{$EMBED 'f'}` e
+`{$EMBEDSTR 'f'}` sono l'unica direttiva che **è un valore**: come trivia lasciavano `Text = ;`. In Blaise il
+lexer emette `EMBED_DIRECTIVE`, che `literal` accetta; in Free Pascal resta `COMPILER_DIRECTIVE` e la costante
+è l'«Illegal expression» che fpc dice. `{$EMBEDDED …}` resta una direttiva (serve lo spazio dopo la parola).
+`stubVersion` 29. fpcsrc **identico**.

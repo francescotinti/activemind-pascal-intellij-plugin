@@ -24,6 +24,8 @@ Engineering detail — decisions, verified facts and things deliberately left ou
   `[Weak] Shared: TOwner;` and `procedure [Weak Self] () begin … end` are read in a Blaise project.
 - **Blaise: richer lambdas and inferred type arguments.** A lambda may have a local section before its block and
   parameters of a generic type, of an open array, or with a default value; `TList<>.Create()` is read.
+- **Blaise: `sar`, octal numbers with separators, embedded files.** `A sar 1`, `&7_55` and a constant whose
+  value is `{$EMBED 'file'}` or `{$EMBEDSTR 'file'}` are read in a Blaise project.
 
 ## [1.50.0] — 2026-12-10
 

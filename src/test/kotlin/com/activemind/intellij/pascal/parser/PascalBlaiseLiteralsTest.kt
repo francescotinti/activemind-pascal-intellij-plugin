@@ -97,4 +97,75 @@ class PascalBlaiseLiteralsTest : BasePlatformTestCase() {
         val separated = myFixture.configureByText("sep.pas", "program sep;\nconst\n  Million = 1_000_000;\nbegin\nend.")
         assertTrue(PsiTreeUtil.findChildrenOfType(separated, PsiErrorElement::class.java).isNotEmpty())
     }
+
+    /**
+     * `sar`, an octal with separators, and the two directives that are a value. `blaise --check` 0.16.2 accepts
+     * the fixture; fpc says "Illegal expression" at each `{$EMBED…}`.
+     */
+    private val lexical = """
+        program lex2;
+        const
+          Text = {${'$'}EMBEDSTR 'lex2.pas'};
+          Page: string = {${'$'}EMBEDSTR 'lex2.pas'};
+          Icon: array of Byte = {${'$'}EMBED 'lex2.pas'};
+          Mode = &7_55;
+        var
+          A: Int32;
+        begin
+          A := -8;
+          WriteLn(A sar 1, ' ', A shr 28, ' ', Mode, ' ', Length(Text), ' ', Length(Page), ' ', Length(Icon));
+        end.
+    """.trimIndent()
+
+    fun testAnEmbedDirectiveIsTheValueOfAConstant() {
+        val file = myFixture.configureByText("lex2.pas", lexical)
+
+        assertEquals(emptyList<String>(), PsiTreeUtil.findChildrenOfType(file, PsiErrorElement::class.java).map { it.errorDescription })
+        val constants = PsiTreeUtil.findChildrenOfType(file, PascalConstDecl::class.java)
+        assertEquals(listOf("Text", "Page", "Icon", "Mode"), constants.map { it.name })
+        val embedded = PsiTreeUtil.findChildrenOfType(file, PascalLiteral::class.java)
+            .filter { it.node.firstChildNode.elementType == com.activemind.intellij.pascal.psi.PascalTypes.EMBED_DIRECTIVE }
+        assertEquals(3, embedded.size)
+        assertEquals("&7_55", constants.last().lastChild.let { PsiTreeUtil.prevVisibleLeaf(it)!!.text })
+    }
+
+    fun testSarIsAnOperatorAndTheNameBesideItResolves() {
+        myFixture.configureByText("lex2.pas", lexical.replace("WriteLn(A sar 1", "WriteLn(<caret>A sar 1"))
+
+        val target = myFixture.getReferenceAtCaretPositionWithAssertion().resolve()
+
+        assertTrue(target?.text, target is com.activemind.intellij.pascal.psi.PascalVarDecl && target.text.startsWith("A: Int32"))
+        val sar = myFixture.file.findElementAt(myFixture.file.text.indexOf(" sar ") + 1)!!
+        assertEquals(com.activemind.intellij.pascal.psi.PascalTypes.SHR, sar.node.elementType)
+    }
+
+    /** Any other directive stays trivia in Blaise too: only the two that are a value become one. */
+    fun testAnotherDirectiveIsStillADirective() {
+        val file = myFixture.configureByText("d.pas", "program d;\n{${'$'}EMBEDDED on}\n{${'$'}R+}\nbegin\nend.")
+
+        assertEquals(0, PsiTreeUtil.findChildrenOfType(file, PsiErrorElement::class.java).size)
+    }
+
+    /** Truncated: the directive not closed yet runs to the end, as every directive does. */
+    fun testAnUnclosedEmbedDirectiveRunsToTheEnd() {
+        val file = myFixture.configureByText("lex2.pas", lexical.substringBefore("'lex2.pas'};"))
+
+        val last = PsiTreeUtil.lastChild(file).let { if (it is PsiErrorElement) PsiTreeUtil.prevLeaf(it)!! else it }
+        assertEquals(com.activemind.intellij.pascal.psi.PascalTypes.EMBED_DIRECTIVE, last.node.elementType)
+    }
+
+    /** To Free Pascal `sar` is a name, the directive no value, and `&7_55` ends at the underscore. */
+    fun testInAFreePascalProjectTheseAreWhatFpcSaysTheyAre() {
+        compiler(PascalCompilerKind.FPC)
+
+        val file = myFixture.configureByText("lex2.pas", lexical)
+        assertTrue(PsiTreeUtil.findChildrenOfType(file, PsiErrorElement::class.java).isNotEmpty())
+        assertTrue(PsiTreeUtil.findChildrenOfType(file, PascalLiteral::class.java)
+            .none { it.node.firstChildNode.elementType == com.activemind.intellij.pascal.psi.PascalTypes.EMBED_DIRECTIVE })
+
+        val name = myFixture.configureByText("s.pas", "program s;\nvar\n  Sar: Integer;\nbegin\n  Sar := 1;\n  WriteLn(Sar shr 1);\nend.")
+        assertEquals(0, PsiTreeUtil.findChildrenOfType(name, PsiErrorElement::class.java).size)
+        val octal = myFixture.configureByText("o.pas", "program o;\nconst\n  Mode = &7_55;\nbegin\nend.")
+        assertTrue(PsiTreeUtil.findChildrenOfType(octal, PsiErrorElement::class.java).isNotEmpty())
+    }
 }
