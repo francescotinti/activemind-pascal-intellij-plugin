@@ -249,4 +249,101 @@ class PascalBlaiseDeclarationsTest : BasePlatformTestCase() {
             assertEquals(form, emptyList<String>(), errorsOf(file))
         }
     }
+
+    /**
+     * Type-level members the way Blaise writes them (measured on 0.16.2, the fixture passes `--check`): the
+     * `static` section qualifier, `var` before fields, `static property`, and `property` as a field's name.
+     */
+    private val staticMembers = """
+        program stat2;
+        type
+          TCounter = class
+          private static var
+            FNext: Int32;
+          strict private static var
+            FSeed: Int32;
+          private var
+            FOwn: Int32;
+          public static const
+            Limit = 10;
+          public
+            var FOpen: Int32;
+            static property Next: Int32 read FNext write FNext;
+            static function NextId(): Int32;
+          end;
+          TPoint = record
+            X: Int32;
+            static function Make(AX: Int32): TPoint;
+          private static var
+            FMade: Int32;
+          end;
+          TEvent = record
+            window: Int32;
+            property: Int32;
+          end;
+
+        static function TCounter.NextId(): Int32;
+        begin
+          FNext := FNext + 1;
+          Result := FNext;
+        end;
+
+        static function TPoint.Make(AX: Int32): TPoint;
+        begin
+          FMade := FMade + 1;
+          Result.X := AX;
+        end;
+
+        var
+          E: TEvent;
+        begin
+          TCounter.Next := 4;
+          E.property := TCounter.NextId() + TCounter.Limit + TPoint.Make(1).X;
+          WriteLn(E.property);
+        end.
+    """.trimIndent()
+
+    fun testStaticSectionsAndPropertiesKeepEveryMemberItsName() {
+        val file = parseCleanly("stat2.pas", staticMembers)
+
+        assertEquals(
+            listOf("FNext", "FSeed", "FOwn", "FOpen", "X", "FMade", "window", "property"),
+            PsiTreeUtil.findChildrenOfType(file, PascalFieldDecl::class.java).map { it.name },
+        )
+        assertEquals(listOf("Next"), PsiTreeUtil.findChildrenOfType(file, com.activemind.intellij.pascal.psi.PascalPropertyDecl::class.java).map { it.name })
+        assertEquals(listOf("Limit"), PsiTreeUtil.findChildrenOfType(file, com.activemind.intellij.pascal.psi.PascalConstDecl::class.java).map { it.name })
+        assertEquals(listOf("TCounter", "TPoint", "TEvent"), PsiTreeUtil.findChildrenOfType(file, PascalTypeDecl::class.java).map { it.name })
+    }
+
+    fun testAStaticFieldAndAFieldCalledPropertyResolve() {
+        myFixture.configureByText("stat2.pas", staticMembers.replace("Result := FNext;", "Result := FNe<caret>xt;"))
+        val static = myFixture.getReferenceAtCaretPositionWithAssertion().resolve()
+        assertTrue(static?.text, static is PascalFieldDecl && static.text.startsWith("FNext: Int32"))
+
+        myFixture.configureByText("stat3.pas", staticMembers.replace("WriteLn(E.property);", "WriteLn(E.prop<caret>erty);"))
+        val named = myFixture.getReferenceAtCaretPositionWithAssertion().resolve()
+        assertTrue(named?.text, named is PascalFieldDecl && named.text.startsWith("property: Int32"))
+    }
+
+    /** fpc: `"=" expected` at the static method, `"END" expected but "PROPERTY" found` at the field. */
+    fun testInAFreePascalProjectStaticPropertiesAndAFieldCalledPropertyAreErrors() {
+        compiler(PascalCompilerKind.FPC)
+        val file = myFixture.configureByText("stat2.pas", staticMembers)
+
+        val errors = errorsOf(file)
+        assertTrue(errors.toString(), errors.any { it.contains("at ':'") || it.contains("IDENTIFIER expected") })
+        assertFalse(PsiTreeUtil.findChildrenOfType(file, PascalFieldDecl::class.java).any { it.name == "property" })
+    }
+
+    /** Truncated: the property still being typed. The members after it survive. */
+    fun testAnUnfinishedStaticPropertyCostsOnlyItself() {
+        val file = myFixture.configureByText(
+            "stat2.pas",
+            staticMembers.replace("static property Next: Int32 read FNext write FNext;", "static property"),
+        )
+
+        val routines = PsiTreeUtil.findChildrenOfType(file, PascalRoutineDecl::class.java).mapNotNull { it.name }
+        assertTrue(routines.toString(), routines.containsAll(listOf("NextId", "Make")))
+        assertTrue(PsiTreeUtil.findChildrenOfType(file, PascalFieldDecl::class.java).map { it.name }.containsAll(listOf("FOpen", "X", "property")))
+    }
 }

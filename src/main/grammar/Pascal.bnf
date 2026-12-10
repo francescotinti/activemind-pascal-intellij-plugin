@@ -450,7 +450,9 @@ ancestorRef ::= SPECIALIZE? qualifiedName typeArguments?
 // ordinary fields. `<<memberVarWord>>` takes the word only when the body it stands in is closed further on: a
 // class still being typed, with the unit's own `var` section after it, must not take that section's variables
 // as its fields.
-memberDecl ::= memberAttribute | fpClassVarSection | typeSection | constSection | fieldDecl | routineDecl | propertyDecl | visibilitySection | <<memberVarWord>>
+// `softKeywordField`: in Blaise `property` is a word only where a property can start, so a record of an X11
+// binding may have a field called `property` (measured on 0.16.2; fpc refuses it).
+memberDecl ::= memberAttribute | fpClassVarSection | typeSection | constSection | softKeywordField | fieldDecl | routineDecl | propertyDecl | visibilitySection | <<memberVarWord>>
              { recoverWhile=memberDeclRecover }
 // `[Unretained] FOwner: TNode;`, `[Weak] FPeer: TNode;` — Blaise's attributes on a member (ADR-0005; 139 of them
 // in its own sources). A member of its own, so the field after it is an ordinary field with its own name. The
@@ -478,7 +480,9 @@ fieldDecl ::= identifierList ':' typeRef hintDirective* (';' | &(')' | OF)) { pi
 // default VALUE and is already read as an accessor.
 // `class property Build: Integer read FBuild;` — a class-level property (TOSVersion, TThread). The pin moves
 // to PROPERTY: a leading CLASS is shared with `class var`, `class function` and `class constructor`.
-propertyDecl ::= CLASS? PROPERTY IDENTIFIER propertyIndex? (':' typeRef)? propertyAccessor* ';' propertyDefault?
+// Blaise's type-level property is `static property` (measured on 0.16.2): the word takes the place `class` has.
+private softKeywordField ::= <<keywordAsFieldName>> fieldDecl
+propertyDecl ::= (CLASS | staticModifier)? PROPERTY IDENTIFIER propertyIndex? (':' typeRef)? propertyAccessor* ';' propertyDefault?
                { pin=2 }
 private propertyDefault ::= <<contextualKeyword "default">> ';'
 private propertyIndex ::= '[' parameter (';' parameter)* ']'
@@ -605,7 +609,7 @@ unaryExpr ::= unaryOp* postfixExpr
 private unaryOp ::= '+' | '-' | NOT | '@'
 
 postfixExpr ::= primaryExpr postfixOp*
-private postfixOp ::= '.' IDENTIFIER | argumentList | indexList | '^'
+private postfixOp ::= '.' (IDENTIFIER | <<keywordAsMemberName>>) | argumentList | indexList | '^'
 
 // `WriteLn(D:0:2)`, `Str(X:8:3, S)`: an argument of Write, WriteLn, Str and WriteStr may carry a width and
 // a number of decimals (fpc 3.2.3; Blaise 0.16.2 has the same form). Only the compiler knows which routines

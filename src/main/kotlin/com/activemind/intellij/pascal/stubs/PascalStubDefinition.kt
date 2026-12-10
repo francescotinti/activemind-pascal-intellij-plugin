@@ -141,8 +141,10 @@ class PascalStubDefinition : LanguageStubDefinition {
      * Version 24 is a grammar change: an argument may carry a width and decimals (`WriteLn(D:0:2)`).
      *
      * Version 25 is a grammar change: `var` among the members of a class or record.
+     *
+     * Version 26 is a grammar change: Blaise's `static property` and a field called `property`.
      */
-    override val stubVersion: Int get() = 25
+    override val stubVersion: Int get() = 26
 
     override val builder: StubBuilder get() = PascalStubBuilder()
 }

@@ -5394,3 +5394,11 @@ parola faceva inghiottire a una classe ancora senza `end` la sezione `var` della
 (`PascalHelperTest.testTruncatedHelperRecovers` rosso). `<<memberVarWord>>` la prende solo se, leggendo avanti
 per indice grezzo (lineare, 8000 token), il corpo si chiude con `end` prima di un `begin`, di
 `implementation` o della fine del file. `stubVersion` 25. fpcsrc 5188 puliti (+10), 17 122; largo 479/487.
+
+**Blaise, membri statici.** Misurati su 0.16.2: `private static var`, `strict private static var`,
+`public static const`, `public static` prima dei metodi, `static property`, `static function` in un record,
+`property` come nome di campo (un record di `x11.pas`). Rifiutata dalla 0.16.2, quindi fuori: la sezione
+`static` nuda («Expected ':'»). Le sezioni passavano già come parole di visibilità seguite da `var`/`const`;
+mancavano `static property` (`staticModifierWord` ora accetta `property` dopo di sé) e il campo `property`,
+che è un token rimappato a identificatore solo sotto Blaise e solo davanti a `:` o dopo un punto. Sotto Free
+Pascal restano errori (test). `stubVersion` 26. fpcsrc **identico** (5188 / 17 122); largo 480/487.

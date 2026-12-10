@@ -182,7 +182,8 @@ public class PascalParserUtil extends GeneratedParserUtilBase {
         }
         IElementType next = builder.lookAhead(1);
         if (next != PascalTypes.FUNCTION && next != PascalTypes.PROCEDURE
-                && next != PascalTypes.CONSTRUCTOR && next != PascalTypes.DESTRUCTOR) {
+                && next != PascalTypes.CONSTRUCTOR && next != PascalTypes.DESTRUCTOR
+                && next != PascalTypes.PROPERTY) {
             return false;
         }
         builder.advanceLexer();
@@ -220,6 +221,32 @@ public class PascalParserUtil extends GeneratedParserUtilBase {
             }
         }
         return false;
+    }
+
+    /**
+     * Zero-width guard: is this `property` the NAME of a field (ADR-0005)?
+     *
+     * Blaise reserves `property` only where a property can start. `property: Atom;` — a colon right after
+     * the word — can never be one, so there the token is turned into the identifier Blaise reads, and the
+     * field is a field with a name like any other. In Free Pascal the word stays reserved.
+     */
+    public static boolean keywordAsFieldName(PsiBuilder builder, int level) {
+        if (!blaiseDialect(builder, level) || builder.getTokenType() != PascalTypes.PROPERTY
+                || builder.lookAhead(1) != PascalTypes.COLON) {
+            return false;
+        }
+        builder.remapCurrentToken(PascalTypes.IDENTIFIER);
+        return true;
+    }
+
+    /** The same word after a dot — `Event.property` — where nothing but a member's name can stand. Consumes it. */
+    public static boolean keywordAsMemberName(PsiBuilder builder, int level) {
+        if (!blaiseDialect(builder, level) || builder.getTokenType() != PascalTypes.PROPERTY) {
+            return false;
+        }
+        builder.remapCurrentToken(PascalTypes.IDENTIFIER);
+        builder.advanceLexer();
+        return true;
     }
 
     /**

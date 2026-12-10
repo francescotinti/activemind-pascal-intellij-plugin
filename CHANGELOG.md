@@ -15,6 +15,10 @@ Engineering detail — decisions, verified facts and things deliberately left ou
 - **`var` among the members of a class is read.** `private var FA: Integer;` — the word that says fields follow
   after a nested `type` or `const` section — made the whole class body an error.
 
+### Added
+- **Blaise: type-level members.** `private static var`, `public static const`, `static property` and a record
+  field called `property` are read in a Blaise project, each with its name, navigation and completion.
+
 ## [1.50.0] — 2026-12-10
 
 A new project is created for the compiler and the build tool you choose.
