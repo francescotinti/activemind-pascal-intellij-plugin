@@ -639,6 +639,7 @@ primaryExpr ::= literal
               | setConstructor
               | inheritedExpr
               | specializeExpr
+              | diamondExpr
               | referenceExpr
 
 // Also the constant-aggregate form, which is not optional to support: `(1, 2, 3)` for arrays and
@@ -667,13 +668,22 @@ specializeExpr ::= specializeExprFpc | specializeExprDelphi
 private specializeExprFpc ::= SPECIALIZE qualifiedName typeArguments? { pin=1 }
 private specializeExprDelphi ::= <<typeArgumentListAheadInExpr>> qualifiedName typeArguments
 referenceExpr ::= IDENTIFIER
+// `TList<>.Create()`: Blaise fills the type arguments in from what the value is assigned to (measured on
+// 0.16.2). The same node as a specialization with no arguments written, so `.Create` resolves in the generic
+// type. `<<diamondAhead>>` sees the whole shape — a name, `<>`, then a dot or a bracket — before anything is
+// parsed: `A <> B` never has one of those two after the operator.
+diamondExpr ::= <<diamondAhead>> qualifiedName '<>' { elementType=specializeExpr }
 
 // Blaise's closures (ADR-0005, measured on 0.16.2). A lambda is `A -> expr`, `(A, B) -> expr`, `() -> expr`,
 // `(A: Int32) -> expr`, and its body may be a block; `<<lambdaAhead>>` looks for the arrow before anything
 // is parsed, so an ordinary parenthesised expression or name costs one look and no backtracking. The
 // parameters are `parameter` nodes — the names resolve through the scope walk like any routine's. Before
 // `parenExpr` in primaryExpr, which pins on its bracket.
-lambdaExpr ::= <<lambdaAhead>> lambdaParameters '->' (block | expr) { pin=3 }
+// The block may have a local section first — `(A: Int32) -> var T: Int32; begin … end` (measured). Only a word
+// that opens a section lets `declaration` start: it recovers, and tried on an expression it would take the
+// expression for its error.
+lambdaExpr ::= <<lambdaAhead>> lambdaParameters '->' (lambdaLocals? block | expr) { pin=3 }
+private lambdaLocals ::= (&(VAR | CONST | TYPE) declaration)+
 private lambdaParameters ::= parameter | '(' (parameter (';' parameter)*)? ')'
 // `function(A, B: Int64): Int32 begin … end`, `procedure begin … end`, with a local section if it wants one.
 // No pin: a routine keyword among statements is far more often a missing `end` than a closure, and the

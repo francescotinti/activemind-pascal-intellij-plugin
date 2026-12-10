@@ -5412,3 +5412,13 @@ regola con `recoverWhile` che fallisce prima del pin è un errore. E una scelta 
 spostava 36 error element negli include Amiga di fpcsrc (17 122 → 17 086, file puliti invariati): non è «non
 peggiore» che la regola chiede, quindi le variabili con attributo stanno in `blaiseVarSection`, provata prima
 e solo sotto Blaise, e `varSection` è rimasta la regola di prima. `stubVersion` 27. fpcsrc **identico**.
+
+**Blaise, lambda più ricche e `TList<>`.** Misurati: `(A: Int32) -> var T: Int32; const K = 2; begin … end`,
+parametri `A: TBox<Int32>`, `A: array of Int32`, `B: Int32 = 2`, e `TBox<>.Create()`. `lambdaAhead` rifiutava
+la parentesi al primo `<`, `array` o `=`; il corpo non aveva sezione locale — che entra solo dietro
+`&(VAR | CONST | TYPE)`, perché `declaration` recupera e, provata su un'espressione, se la prenderebbe come
+errore. `<>` è un token solo: `<<diamondAhead>>` vuole nome, `<>`, poi un punto o una parentesi, e `A <> B`
+resta un confronto (test). **Scoperto per via, generale:** il ricevitore `TBox<…>` non era mai tipizzato
+(l'identificatore sta nel `qualifiedName` della specializzazione, non fra i figli diretti), quindi nessun
+membro dopo `>` si risolveva, nemmeno in un progetto Free Pascal; corretto in `typeOfReceiver`, con un test
+in modo Delphi compilato da fpc. `stubVersion` 28. fpcsrc **identico**.

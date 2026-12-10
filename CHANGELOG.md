@@ -14,12 +14,16 @@ Engineering detail — decisions, verified facts and things deliberately left ou
   syntax error to the editor, in every Pascal file; the statement lost its highlighting and navigation.
 - **`var` among the members of a class is read.** `private var FA: Integer;` — the word that says fields follow
   after a nested `type` or `const` section — made the whole class body an error.
+- **A member after a specialized type resolves.** `TBox<Integer>.Make` — navigation and completion after the
+  closing `>` — found nothing, in Free Pascal projects too.
 
 ### Added
 - **Blaise: type-level members.** `private static var`, `public static const`, `static property` and a record
   field called `property` are read in a Blaise project, each with its name, navigation and completion.
 - **Blaise: attributes before a type and a variable, and capture lists.** `[Table('people')] TPerson = class`,
   `[Weak] Shared: TOwner;` and `procedure [Weak Self] () begin … end` are read in a Blaise project.
+- **Blaise: richer lambdas and inferred type arguments.** A lambda may have a local section before its block and
+  parameters of a generic type, of an open array, or with a default value; `TList<>.Create()` is read.
 
 ## [1.50.0] — 2026-12-10
 

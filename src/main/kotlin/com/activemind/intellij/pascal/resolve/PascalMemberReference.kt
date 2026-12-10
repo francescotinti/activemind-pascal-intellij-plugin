@@ -63,6 +63,11 @@ object PascalMemberResolution {
             ?.lastOrNull { it.elementType == PascalTypes.IDENTIFIER }
             ?.psi
             ?: receiver.takeIf { it.node?.elementType == PascalTypes.IDENTIFIER }
+            // `TBox<Int32>.Create`, `TBox<>.Create`: the receiver is a specialization, and the name that types
+            // it is inside its qualified name. Only a plain name: a unit-qualified one is not typed here.
+            ?: receiver.takeIf { it.node?.elementType == PascalTypes.SPECIALIZE_EXPR }
+                ?.node?.findChildByType(PascalTypes.QUALIFIED_NAME)
+                ?.getChildren(null)?.singleOrNull { it.elementType == PascalTypes.IDENTIFIER }?.psi
             ?: return null
 
         // In a chain `a.b.c` the receiver of `.c` is the leaf `b`, which is a MEMBER of `a` and

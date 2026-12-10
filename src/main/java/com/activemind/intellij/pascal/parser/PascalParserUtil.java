@@ -276,11 +276,31 @@ public class PascalParserUtil extends GeneratedParserUtilBase {
             }
             if (token != PascalTypes.IDENTIFIER && token != PascalTypes.COMMA && token != PascalTypes.SEMI
                     && token != PascalTypes.COLON && token != PascalTypes.DOT && token != PascalTypes.STRING
-                    && token != PascalTypes.CONST && token != PascalTypes.VAR && token != PascalTypes.OUT) {
+                    && token != PascalTypes.CONST && token != PascalTypes.VAR && token != PascalTypes.OUT
+                    && !LAMBDA_PARAMETER_EXTRAS.contains(token)) {
                 return false;
             }
         }
         return false;
+    }
+
+    /**
+     * Zero-width guard: `Name<>` followed by a dot or a bracket — Blaise's inferred type arguments.
+     */
+    public static boolean diamondAhead(PsiBuilder builder, int level) {
+        if (!blaiseDialect(builder, level) || builder.getTokenType() != PascalTypes.IDENTIFIER) {
+            return false;
+        }
+        int at = 1;
+        while (at < MAX_LOOKAHEAD && builder.lookAhead(at) == PascalTypes.DOT
+                && builder.lookAhead(at + 1) == PascalTypes.IDENTIFIER) {
+            at += 2;
+        }
+        if (builder.lookAhead(at) != PascalTypes.NEQ) {
+            return false;
+        }
+        IElementType after = builder.lookAhead(at + 1);
+        return after == PascalTypes.DOT || after == PascalTypes.LPAREN;
     }
 
     /**
@@ -476,6 +496,15 @@ public class PascalParserUtil extends GeneratedParserUtilBase {
 
     /** Longest plausible type-argument list, in tokens. A runaway scan must never be possible. */
     private static final int MAX_LOOKAHEAD = 48;
+
+    /**
+     * What a lambda's parameter list may hold besides names and separators: a generic or open-array type
+     * (`A: TList<Int32>`, `A: array of Int32`) and a default value (`B: Int32 = 2`). Measured on 0.16.2.
+     */
+    private static final com.intellij.psi.tree.TokenSet LAMBDA_PARAMETER_EXTRAS = com.intellij.psi.tree.TokenSet.create(
+            PascalTypes.LT, PascalTypes.GT, PascalTypes.ARRAY, PascalTypes.OF, PascalTypes.EQ, PascalTypes.MINUS,
+            PascalTypes.INTEGER_LITERAL, PascalTypes.REAL_LITERAL, PascalTypes.STRING_LITERAL,
+            PascalTypes.CHAR_CODE_LITERAL, PascalTypes.NIL);
 
     /** Raw tokens (trivia included) `memberVarWord` reads before giving up: a class body of a few hundred lines. */
     private static final int MEMBER_SCAN_LIMIT = 8000;

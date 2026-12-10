@@ -146,8 +146,10 @@ class PascalStubDefinition : LanguageStubDefinition {
      *
      * Version 27 is a grammar change: Blaise's attributes before a type and a variable, and the capture
      * list of an anonymous routine.
+     *
+     * Version 28 is a grammar change: a local section in a Blaise lambda and `TList<>.Create()`.
      */
-    override val stubVersion: Int get() = 27
+    override val stubVersion: Int get() = 28
 
     override val builder: StubBuilder get() = PascalStubBuilder()
 }

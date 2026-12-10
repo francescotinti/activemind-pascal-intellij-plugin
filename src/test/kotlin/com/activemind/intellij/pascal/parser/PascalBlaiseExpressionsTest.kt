@@ -184,4 +184,124 @@ class PascalBlaiseExpressionsTest : BasePlatformTestCase() {
             assertEquals(kind.name, emptyList<String>(), errorsOf(file))
         }
     }
+
+    /**
+     * A lambda with a local section and with parameters of a generic type, an open array and a default, and
+     * `TBox<>.Create()` — the type arguments left to the compiler. `blaise --check` 0.16.2 accepts the fixture.
+     */
+    private val richer = """
+        program lam2;
+        type
+          TBox<T> = class
+            FValue: T;
+            constructor Create();
+            function Count(): Int32;
+          end;
+          TMap = reference to function(A: Int32): Int32;
+          TSum = reference to function(A: Int32; B: Int32 = 2): Int32;
+          TSize = reference to function(A: TBox<Int32>): Int32;
+          TLen = reference to function(A: array of Int32): Int32;
+
+        constructor TBox<T>.Create();
+        begin
+        end;
+
+        function TBox<T>.Count(): Int32;
+        begin
+          Result := 1;
+        end;
+
+        var
+          Twice: TMap;
+          Sum: TSum;
+          Size: TSize;
+          Len: TLen;
+          Box: TBox<Int32>;
+        begin
+          Twice := (A: Int32) ->
+            var T: Int32;
+            const K = 2;
+            begin
+              T := A * K;
+              Result := T;
+            end;
+          Sum := (A: Int32; B: Int32 = 2) -> A + B;
+          Size := (A: TBox<Int32>) -> A.Count();
+          Len := (A: array of Int32) -> Length(A);
+          Box := TBox<>.Create();
+          WriteLn(Twice(2), Sum(1, 2), Size(Box), Box.Count());
+        end.
+    """.trimIndent()
+
+    fun testALocalSectionInALambdaAndInferredTypeArgumentsParse() {
+        val file = myFixture.configureByText("lam2.pas", richer)
+
+        assertEquals(emptyList<String>(), errorsOf(file))
+        assertEquals(4, PsiTreeUtil.findChildrenOfType(file, com.activemind.intellij.pascal.psi.PascalLambdaExpr::class.java).size)
+        assertEquals(
+            listOf("Twice", "Sum", "Size", "Len", "Box", "T"),
+            PsiTreeUtil.findChildrenOfType(file, PascalVarDecl::class.java).map { it.name },
+        )
+    }
+
+    fun testALocalOfALambdaAndAConstructorBehindInferredArgumentsResolve() {
+        myFixture.configureByText("lam2.pas", richer.replace("Result := T;", "Result := <caret>T;"))
+        val local = myFixture.getReferenceAtCaretPositionWithAssertion().resolve()
+        assertTrue("local: " + local?.javaClass?.simpleName + " " + local?.text?.take(60), local is PascalVarDecl && local.text.startsWith("T: Int32"))
+
+        myFixture.configureByText("lam3.pas", richer.replace("TBox<>.Create();", "TBox<>.Cre<caret>ate();"))
+        val constructor = myFixture.getReferenceAtCaretPositionWithAssertion().resolve()
+        assertTrue("constructor: " + constructor?.javaClass?.simpleName + " " + constructor?.text?.take(60), constructor is PascalRoutineDecl && constructor.text.startsWith("constructor Create()"))
+    }
+
+    /** To fpc `TBox<>` is "Illegal expression" and the arrow does not exist. */
+    fun testInAFreePascalProjectInferredTypeArgumentsAreASyntaxError() {
+        compiler(PascalCompilerKind.FPC)
+        val file = myFixture.configureByText("d.pas", "program d;\nvar B: TObject;\nbegin\n  B := TBox<>.Create();\nend.")
+
+        assertTrue(errorsOf(file).isNotEmpty())
+    }
+
+    /** `A <> B` is still a comparison: nothing but a dot or a bracket after the operator makes it anything else. */
+    fun testNotEqualIsStillAnOperator() {
+        val file = myFixture.configureByText("ne.pas", "program ne;\nvar A, B: Int32;\nbegin\n  if A <> B then WriteLn(A);\n  if A <> (B) then WriteLn(B);\nend.")
+
+        assertEquals(emptyList<String>(), errorsOf(file))
+    }
+
+    /** Truncated: the member after the inferred arguments not typed yet. */
+    fun testUnfinishedInferredArgumentsCostOnlyTheirStatement() {
+        val file = myFixture.configureByText("lam2.pas", richer.replace("Box := TBox<>.Create();", "Box := TBox<>.;"))
+
+        assertTrue(errorsOf(file).isNotEmpty())
+        assertEquals(4, PsiTreeUtil.findChildrenOfType(file, com.activemind.intellij.pascal.psi.PascalLambdaExpr::class.java).size)
+    }
+
+    /** The same receiver with its arguments written out — in a Free Pascal project (fpc 3.2.3 compiles the fixture). */
+    fun testAMemberBehindWrittenTypeArgumentsResolvesInFreePascalToo() {
+        compiler(PascalCompilerKind.FPC)
+        myFixture.configureByText("g.pas", """
+            program g;
+            {${'$'}mode delphi}
+            type
+              TBox<T> = class
+                FValue: T;
+                class function Make: TBox<T>;
+              end;
+            class function TBox<T>.Make: TBox<T>;
+            begin
+              Result := TBox<T>.Create;
+            end;
+            var
+              B: TBox<Integer>;
+            begin
+              B := TBox<Integer>.Make;
+              B.Free;
+            end.
+        """.trimIndent().replace("B := TBox<Integer>.Make;", "B := TBox<Integer>.Ma<caret>ke;"))
+
+        val target = myFixture.getReferenceAtCaretPositionWithAssertion().resolve()
+
+        assertTrue(target?.text, target is PascalRoutineDecl && target.text.startsWith("class function Make"))
+    }
 }
