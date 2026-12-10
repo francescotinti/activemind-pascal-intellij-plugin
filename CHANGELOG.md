@@ -52,6 +52,12 @@ and an editor that follows the project's compiler. A Free Pascal project is read
 - **Blaise: Quick Documentation for the compiler's own names.** `Ctrl+Q` on `Int32`, `Pos`, `Copy`, `MaxInt`,
   `Exit`… in a Blaise project shows a card that describes Blaise — `Pos` and `Copy` count from zero, `MaxInt`
   is 64 bits wide — for the 75 names measured; the others have none rather than Free Pascal's text.
+- **Blaise: the directives are read as Blaise reads them, and the ones it passes over are marked.** Blaise
+  0.16 knows `{$IFDEF}`, `{$IFNDEF}`, `{$ELSE}`, `{$ENDIF}`, `{$DEFINE}` and `{$UNDEF}`; `{$IF}`, `{$IFOPT}`,
+  `{$ELSEIF}`, `{$IFEND}`, `{$I file}` and the `(*$…*)` form are ignored without a word. In a Blaise project
+  each now carries a warning, the body of an `{$IF}` is code whatever its condition says, and the editor
+  greys exactly what the compiler skips — which includes the `{$ELSE}` branch of an `{$IF}`. An included
+  file no longer lends its declarations to the unit, since Blaise does not read it.
 
 ## [1.50.0] — 2026-12-10
 

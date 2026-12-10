@@ -2,7 +2,7 @@
 
 ## Active Mind Object Pascal — plugin linguistico nativo per IntelliJ IDEA
 
-**Stato:** 1.51.0 · 1598 test verdi (37 opt-in saltati) · `fpcIntegrationTest` 37/37 · dettaglio in `docs/ROADMAP.md` «Where … stands»  
+**Stato:** 1.51.0 · 1608 test verdi (37 opt-in saltati) · `fpcIntegrationTest` 37/37 · dettaglio in `docs/ROADMAP.md` «Where … stands»  
 **Target di compilazione:** IntelliJ IDEA 2026.2.0.1, build `262.8665.337`, `since-build 262`  
 **Verificato su:** `262.8665.337`, `262.11879.100` (2026.2.4) e `263.7307.200` (2026.3, la build in uso) — tutte `Compatible`  
 **Plugin ID:** `com.activemind.pascal` — **permanente dopo la pubblicazione** · **Package radice:** `com.activemind.intellij.pascal` · **Vendor:** Active Mind · **Licenza:** Artistic License 2.0  

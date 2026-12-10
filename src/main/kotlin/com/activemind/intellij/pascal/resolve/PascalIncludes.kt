@@ -117,6 +117,8 @@ object PascalIncludes {
      * edges, pinned by a test.
      */
     private fun includeDirectivesIn(file: PsiFile, before: Int? = null): List<String> {
+        // Blaise has no include files: the directive is passed over, so nothing arrives through it.
+        if (PascalDefinesSettings.getInstance(file.project).configurationFor(file).symbolConditionalsOnly) return emptyList()
         val inactive = PascalInactiveRanges.of(file)
         return PascalConditionalBranches.directivesIn(file.viewProvider.contents)
             .filter { before == null || it.startOffset < before }

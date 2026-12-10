@@ -41,5 +41,6 @@ class PascalInactiveBranchAnnotator : Annotator {
         is PascalInactiveReason.SymbolDefined -> PascalBundle.message("directive.inactive.defined", reason.symbol)
         is PascalInactiveReason.ConditionFalse -> PascalBundle.message("directive.inactive.false", reason.expression)
         PascalInactiveReason.EarlierBranchTaken -> PascalBundle.message("directive.inactive.taken")
+        PascalInactiveReason.ElseWithoutOpener -> PascalBundle.message("directive.inactive.orphan")
     }
 }

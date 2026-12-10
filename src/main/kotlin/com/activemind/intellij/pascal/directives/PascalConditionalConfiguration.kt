@@ -30,6 +30,11 @@ class PascalConditionalConfiguration private constructor(
     private val definedPrefixes: Set<String>,
     private val undefinedPatterns: List<Regex>,
     val strict: Boolean,
+    /**
+     * The compiler reads only `IFDEF`, `IFNDEF`, `ELSE`, `ENDIF`, `DEFINE` and `UNDEF`, in braces; any other
+     * directive is not one — Blaise ([BlaiseDirectives], measured on 0.16.2).
+     */
+    val symbolConditionalsOnly: Boolean = false,
 ) {
 
     fun stateOf(symbol: String): PascalDefineState {
@@ -67,7 +72,7 @@ class PascalConditionalConfiguration private constructor(
     }
 
     private fun copy(defined: Set<String> = this.defined, undefined: Set<String> = this.undefined) =
-        PascalConditionalConfiguration(defined, undefined, numeric, definedPrefixes, undefinedPatterns, strict)
+        PascalConditionalConfiguration(defined, undefined, numeric, definedPrefixes, undefinedPatterns, strict, symbolConditionalsOnly)
 
     override fun toString(): String =
         "PascalConditionalConfiguration(strict=$strict, defined=$defined, undefined=$undefined, numeric=$numeric, " +
@@ -81,6 +86,7 @@ class PascalConditionalConfiguration private constructor(
             definedPrefixes: Set<String> = emptySet(),
             undefinedPatterns: List<Regex> = emptyList(),
             strict: Boolean,
+            symbolConditionalsOnly: Boolean = false,
         ): PascalConditionalConfiguration {
             val definedKeys = defined.map { it.toPascalKey() }.toSet()
             return PascalConditionalConfiguration(
@@ -90,6 +96,7 @@ class PascalConditionalConfiguration private constructor(
                 definedPrefixes.map { it.toPascalKey() }.toSet(),
                 undefinedPatterns,
                 strict,
+                symbolConditionalsOnly,
             )
         }
 

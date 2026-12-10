@@ -157,7 +157,9 @@ what Free Pascal has and Blaise refuses is marked where it stands with the reaso
 follows the compiler: completion offers `sar`, `static`, `reference` and not `with`; new files and the live
 templates `unit`, `func`, `prop` are written without `{$mode}` and with `Int32`; `Ctrl+Q` on `Pos`, `Copy`,
 `MaxInt`, `Int`… describes Blaise's (strings count from zero there); in `U := B -> B.Count` the parameter
-`B` has the type the closure type gives it. A Free Pascal
+`B` has the type the closure type gives it. Blaise reads only `{$IFDEF}`, `{$IFNDEF}`, `{$ELSE}`, `{$ENDIF}`,
+`{$DEFINE}` and `{$UNDEF}`: `{$IF}`, `{$IFOPT}`, `{$ELSEIF}`, `{$I file}` are passed over by the compiler
+without an error, so each has a warning and the greyed text is what Blaise really skips. A Free Pascal
 project is read exactly as before. A
 PasBuild `project.xml` that declares `<compilers>` sets the compiler on import, and PasBuild runs are given
 `--compiler` with the executable you configured.

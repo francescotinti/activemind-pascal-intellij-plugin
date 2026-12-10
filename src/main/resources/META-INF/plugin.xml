@@ -301,6 +301,10 @@
 
         <annotator
             language="Object Pascal"
+            implementationClass="com.activemind.intellij.pascal.directives.BlaiseIgnoredDirectiveAnnotator"/>
+
+        <annotator
+            language="Object Pascal"
             implementationClass="com.activemind.intellij.pascal.editor.highlighting.PascalContextualKeywordAnnotator"/>
 
         <gotoSymbolContributor

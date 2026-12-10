@@ -38,7 +38,7 @@ opinionated on purpose: a list of everything possible would help nobody choose.
 - **New Project** (1.50.0): compiler and its path, mode and FPC sources, PasBuild and its path, four starting
   shapes, a *Test tools* button; every shape is built by the real tools in the integration tests. Not run: the
   page itself and the opening of the project, which only the IDE shows.
-- 1598 tests green (37 opt-in platform tests skipped without their environment), `fpcIntegrationTest` 37/37
+- 1608 tests green (37 opt-in platform tests skipped without their environment), `fpcIntegrationTest` 37/37
   against real fpc, gdb, PasBuild 1.11.1 and Blaise 0.16.2; Plugin Verifier reports `Compatible` against `262.8665.337`
   (the compile target), `262.11879.100` (2026.2.4) and `263.7307.200` (2026.3), with no deprecated, experimental
   or internal API.
@@ -385,11 +385,12 @@ Asked for by the owner. Planned as three releases, shipped as one (the owner's c
    editor follows: keywords, postfix, templates, rename, documentation cards, the type of an untyped lambda
    parameter. fpcsrc after 1.51.0: **5188 of 7595 clean (68.31%), 17 122 error elements, 5.60 per 1000
    lines** — the gain is two Free Pascal fixes found on the way (the width of a `Write` argument, `var` among
-   class members), and the number did not move across any of the eight dialect commits. **Open — a decision
-   for the owner:** the directives. Blaise 0.16.2 ignores `{$IF}`, `{$ELSEIF}`, `{$IFOPT}` and `{$I file}` in
-   silence (measured: the body of a false `{$IF}` is compiled; the include is not read) and 0.17 makes them
-   errors; the plugin still evaluates them as Free Pascal does. Either read them as 0.16.2 does, or mark
-   them — not decided. **Open, smaller:** a lambda passed as an argument has untyped parameters; a routine
+   class members), and the number did not move across any of the eight dialect commits. **Decided by the
+   owner (2026-12-10): the directives are marked.** Blaise 0.16.2 reads six directives and passes over the
+   rest in silence — `{$IF}`, `{$ELSEIF}`, `{$IFOPT}`, `{$IFEND}`, `{$I file}`, `(*$…*)`; each carries a
+   warning in a Blaise project and the dead branches are the ones the compiler skips (an `{$IF}` opens
+   nothing, so its `{$ELSE}` branch is skipped and its `{$ENDIF}` closes the enclosing `{$IFDEF}`). To
+   revisit when the supported Blaise moves to 0.17, whose grammar makes them errors. **Open, smaller:** a lambda passed as an argument has untyped parameters; a routine
    named `Break` is not marked; 65 of Blaise's own names have no documentation card (not measured); what
    Blaise refuses for its meaning rather than its shape is the compiler's to say. **Owner's pass, not run before the release:** open a Blaise project in the IDE (highlighting
    of a `'''` string, a lambda, `with` refused, `Int32` resolved, switch the compiler back and forth).

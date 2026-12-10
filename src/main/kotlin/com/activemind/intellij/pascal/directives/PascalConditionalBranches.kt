@@ -12,13 +12,21 @@ sealed interface PascalInactiveReason {
     data class SymbolDefined(val symbol: String) : PascalInactiveReason
     data class ConditionFalse(val expression: String) : PascalInactiveReason
     data object EarlierBranchTaken : PascalInactiveReason
+    /** Blaise: an `{$ELSE}` no conditional opened; the compiler skips from it to the next `{$ENDIF}`. */
+    data object ElseWithoutOpener : PascalInactiveReason
 }
 
 /** A stretch of source that a conditional directive excludes, given the configuration. */
 data class PascalInactiveBranch(val range: TextRange, val reason: PascalInactiveReason)
 
 /** A compiler directive found by lexing, with where it sits in the text. */
-data class PascalDirectiveToken(val startOffset: Int, val endOffset: Int, val directive: PascalDirective)
+data class PascalDirectiveToken(
+    val startOffset: Int,
+    val endOffset: Int,
+    val directive: PascalDirective,
+    /** Written `{$…}` rather than `(*$…*)`: the second is a comment to Blaise. */
+    val braces: Boolean = true,
+)
 
 /**
  * Evaluates the conditional directives of a file against a [PascalConditionalConfiguration] and reports
@@ -60,7 +68,7 @@ object PascalConditionalBranches {
         while (lexer.tokenType != null) {
             if (lexer.tokenType == PascalTypes.COMPILER_DIRECTIVE) {
                 PascalDirective.parse(text.subSequence(lexer.tokenStart, lexer.tokenEnd).toString())
-                    ?.let { found += PascalDirectiveToken(lexer.tokenStart, lexer.tokenEnd, it) }
+                    ?.let { found += PascalDirectiveToken(lexer.tokenStart, lexer.tokenEnd, it, braces = text[lexer.tokenStart] == '{') }
             }
             lexer.advance()
         }
@@ -110,6 +118,14 @@ object PascalConditionalBranches {
         fun run(directives: List<PascalDirectiveToken>): List<PascalInactiveBranch> {
             directives.forEach { token ->
                 val argument = token.directive.argument.trim()
+                if (configuration.symbolConditionalsOnly) {
+                    // Not one of the six: no frame opens, none closes, nothing is defined (BlaiseDirectives).
+                    if (!BlaiseDirectives.reads(token)) return@forEach
+                    if (token.directive.kind == PascalDirectiveKind.ELSE_BRANCH && stack.isEmpty()) {
+                        open(token, PascalDefineState.UNDEFINED, PascalInactiveReason.ElseWithoutOpener)
+                        return@forEach
+                    }
+                }
                 when (token.directive.kind) {
                     PascalDirectiveKind.DEFINE -> redefine(listOf(symbolOf(argument))) { it.withDefined(symbolOf(argument)) }
                     PascalDirectiveKind.UNDEFINE -> redefine(listOf(symbolOf(argument))) { it.withUndefined(symbolOf(argument)) }

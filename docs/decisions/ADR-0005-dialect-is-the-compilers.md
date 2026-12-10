@@ -68,6 +68,13 @@ knows, and every later dialect would widen it further. The owner stopped it on s
 9. **The editor asks too** (1.51.0): completion keywords (`PascalCompilerDriver.completionKeywords`), what a
    rename accepts as a name (`PascalIdentifiers` with the file's dialect), postfix keys, file and live
    templates, and the documentation cards of compiler-provided names are the project's compiler's.
+10. **The directives are the compiler's too** (owner, 2026-12-10). Blaise 0.16.2 reads `IFDEF`, `IFNDEF`,
+   `ELSE`, `ENDIF`, `DEFINE`, `UNDEF` and passes over every other directive without an error. In a Blaise
+   file the evaluator does the same — not "the condition is true", but "the directive is not there", with
+   what follows from it for the `{$ELSE}` and `{$ENDIF}` around — and each passed-over directive that reads
+   like a conditional, a definition or an include carries a warning (`BlaiseDirectives`). The alternative,
+   reading them as Free Pascal does, showed grey what Blaise compiles. An unclosed `{$IFDEF}` is the one
+   place the compiler is not followed (it skips to the end of the file).
 
 ## Consequences
 

@@ -154,8 +154,11 @@ class PascalStubDefinition : LanguageStubDefinition {
      * Version 30 is a grammar change: the declarations Blaise refuses are marked in a Blaise file.
      *
      * Version 31 is a grammar change: the statements, expressions and names Blaise refuses are marked.
+     *
+     * Version 32 has no grammar change: in a Blaise file the dead branches are the ones Blaise skips
+     * (`{$IF}` opens nothing), so which declarations carry a stub changed.
      */
-    override val stubVersion: Int get() = 31
+    override val stubVersion: Int get() = 32
 
     override val builder: StubBuilder get() = PascalStubBuilder()
 }

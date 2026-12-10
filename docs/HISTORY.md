@@ -5522,3 +5522,20 @@ o interne. Corpus: fpcsrc 5188/7595 (68,31%), 17 122 error element; Blaise 165/1
 eccezione, nessun file abbandonato. **Non eseguiti:** `runIde`, l'installazione dello ZIP nell'IDE 2026.3 con
 il contatore «Plugin to blame», il passaggio manuale su un progetto Blaise — sono dell'owner. Nessun push,
 nessun tag.
+
+**Blaise, direttive — decise e fatte** (owner, 2026-12-10: «la 2, segnalare con avviso»). Rimisurato il modello
+prima di scrivere, un programma per forma con un `Bad()` non dichiarato come testimone (`work/dialect/dir/`, 26
+casi). La 0.16.2 non «valuta sempre vero» un `{$IF}`: **non lo legge**. Conosce sei direttive (`IFDEF`, `IFNDEF`,
+`ELSE`, `ENDIF`, `DEFINE`, `UNDEF`, fra graffe) e ogni altra non apre né chiude nulla: l'`{$ENDIF}` scritto per
+un `{$IF}` chiude l'`{$IFDEF}` che lo contiene (il testo dopo è compilato), e un `{$ELSE}` rimasto senza
+apertura spegne il testo fino all'`{$ENDIF}` — quindi di `{$IF c} A {$ELSE} B {$ENDIF}` Blaise compila `A` e
+salta `B`, qualunque sia `c`. Ignorate anche `{$ELSEIF}`, `{$IFEND}`, le grafie Mac (`IFC`, `ELSEC`, `ENDC`,
+`DEFINEC`, `UNDEFC`), `{$MODE}`, `{$I file}` e la forma `(*$…*)`. «Rami vivi» preso alla lettera avrebbe
+mostrato vivo `B`, che non viene compilato: l'evaluator segue il compilatore
+(`PascalConditionalConfiguration.symbolConditionalsOnly`, `BlaiseDirectives`), e lo scostamento dalla frase
+della decisione è stato detto all'owner durante il lavoro. `BlaiseIgnoredDirectiveAnnotator` mette un WARNING
+su ogni direttiva saltata che un lettore prenderebbe per condizionale, definizione o include; non su
+`{$MODE}`, `{$R-}`, `{$I+}`. `PascalIncludes` non compone più un include in un file Blaise (la navigazione sul
+percorso resta). Non imitato: un `{$IFDEF}` non chiuso, che Blaise salta fino a fine file — mentre si scrive
+ingrigirebbe tutto il resto. `stubVersion` 32: nessuna grammatica, ma cambiano i rami morti e quindi gli stub
+dei progetti Blaise. Corpora identici (5188 / 17 122; 165/165; 487/487). Dieci test, otto rossi prima.

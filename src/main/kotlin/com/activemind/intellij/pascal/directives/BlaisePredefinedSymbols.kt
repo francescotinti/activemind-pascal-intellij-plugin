@@ -42,6 +42,7 @@ object BlaisePredefinedSymbols {
             undefined = (OS_FAMILY + CPU_FAMILY + PascalPredefinedSymbols.FREE_PASCAL_ONLY) - defined,
             undefinedPatterns = listOf(PascalPredefinedSymbols.VERSION_FAMILY),
             strict = strict,
+            symbolConditionalsOnly = true,
         )
     }
 }
