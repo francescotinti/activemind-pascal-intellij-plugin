@@ -183,8 +183,8 @@ Order, never skipped:
   `--rerun` for a mutation check: without it Gradle reuses the result and says BUILD SUCCESSFUL in 2 s.
 - **Opt-in suites**: `FPC_EXECUTABLE=/usr/bin/fpc GDB_EXECUTABLE=/usr/bin/gdb PASBUILD_EXECUTABLE=<pasbuild> BLAISE_EXECUTABLE=<blaise> ./gradlew fpcIntegrationTest --rerun`
   (differential, both directions against the compiler's own tables, the debugger against a real gdb, and the
-  two optional tools: `PascalFpcIntegrationTest` 7, `PascalGdbIntegrationTest` 6, `PasBuildIntegrationTest` 10,
-  `BlaiseIntegrationTest` 9 — **32 with all four variables; a missing variable skips its tests, it does not
+  two optional tools: `PascalFpcIntegrationTest` 9, `PascalGdbIntegrationTest` 6, `PasBuildIntegrationTest` 12,
+  `BlaiseIntegrationTest` 10 — **37 with all four variables; a missing variable skips its tests, it does not
   fail them**, so count them; with fpc and gdb set `test` also runs `PascalDebugLauncherTest`), `FPC_SOURCE_DIR=… ./gradlew test` (real RTL),
   `PASCAL_CORPUS_DIR=… ./gradlew corpusTest` (in a fresh checkout: `prepareTestSandbox` first).
 
@@ -194,7 +194,7 @@ Order, never skipped:
 2. **Gate, chained in one background command**, results read from the JUnit XML:
    ```bash
    FPC_SOURCE_DIR=/usr/share/fpcsrc ./gradlew test --no-build-cache
-   FPC_EXECUTABLE=/usr/bin/fpc GDB_EXECUTABLE=/usr/bin/gdb PASBUILD_EXECUTABLE=<pasbuild> BLAISE_EXECUTABLE=<blaise> ./gradlew fpcIntegrationTest --rerun   # 32/32
+   FPC_EXECUTABLE=/usr/bin/fpc GDB_EXECUTABLE=/usr/bin/gdb PASBUILD_EXECUTABLE=<pasbuild> BLAISE_EXECUTABLE=<blaise> ./gradlew fpcIntegrationTest --rerun   # 37/37
    ./gradlew verifyPluginProjectConfiguration verifyPluginStructure verifyPlugin buildPlugin
    PASCAL_CORPUS_DIR=/usr/share/fpcsrc ./gradlew corpusTest      # only when the grammar changed
    PASCAL_CORPUS_COMPILER=blaise PASCAL_CORPUS_MAX_LINES=100000 PASCAL_CORPUS_DIR=<blaise> ./gradlew corpusTest   # with it, when a dialect rule changed

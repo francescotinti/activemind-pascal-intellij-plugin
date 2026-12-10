@@ -43,6 +43,14 @@ class PascalPendingFile {
     @Volatile
     var pasBuildProjectFile: Path? = null
 
+    /**
+     * Set when the wizard chose the compiler, the mode or anything else the editor reads files with: every
+     * such write goes through `PascalDefinesSettings.configurationChanged()` (CLAUDE.md 0-bis 14), and that
+     * needs the project open too.
+     */
+    @Volatile
+    var configurationChanged: Boolean = false
+
     companion object {
         fun getInstance(project: Project): PascalPendingFile = project.service()
     }
@@ -64,6 +72,15 @@ class PascalGeneratedFileOpener : ProjectActivity {
         pending.moduleRequest?.let { (root, sources) ->
             pending.moduleRequest = null
             PascalProjectModule.ensureExists(project, root, sources)
+        }
+
+        // The compiler the wizard chose decides how every file is read: say so before anything is read
+        // with the default one. For a project that is seconds old the reindex costs nothing.
+        if (pending.configurationChanged) {
+            pending.configurationChanged = false
+            withContext(Dispatchers.EDT) {
+                if (!project.isDisposed) PascalDefinesSettings.getInstance(project).configurationChanged()
+            }
         }
 
         // The wizard's own file, just written at the user's request: read, never run (§27.4).

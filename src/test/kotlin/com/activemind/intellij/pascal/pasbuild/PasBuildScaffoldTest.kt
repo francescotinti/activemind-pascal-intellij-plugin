@@ -92,4 +92,61 @@ class PasBuildScaffoldTest {
         assertEquals("mine", reactor().root.project.name)
         assertEquals("// mine", Files.readString(root.resolve("src/main/pascal/Main.pas")))
     }
+
+    /** The import sets the project's compiler from the file: one that named none would come up as Free Pascal (1.50.0). */
+    @Test
+    fun `the project file names the compiler that was chosen`() {
+        PasBuildScaffold.create(root, "demo", createMainProgram = true)
+        assertEquals(com.activemind.intellij.pascal.toolchain.PascalCompilerKind.FPC, PasBuildImport.plan(reactor()).compiler)
+        assertTrue(Files.readString(root.resolve("project.xml")).contains("<minimumVersion>3.2.2</minimumVersion>"))
+    }
+
+    @Test
+    fun `a Blaise project names Blaise, has no fpc options and no mode directive`() {
+        val blaise = com.activemind.intellij.pascal.toolchain.PascalCompilerKind.BLAISE
+        val main = PasBuildScaffold.create(root, "demo", createMainProgram = true, compiler = blaise)!!
+
+        assertEquals(blaise, PasBuildImport.plan(reactor()).compiler)
+        val xml = Files.readString(root.resolve("project.xml"))
+        assertFalse("the debug profile's options are fpc's: $xml", xml.contains("<profiles>") || xml.contains("-gw3"))
+        assertFalse(Files.readString(main).contains("{\$mode"))
+    }
+
+    @Test
+    fun `a library project is a unit and no program`() {
+        val unit = PasBuildScaffold.create(
+            root, "My Lib", createMainProgram = false, kind = com.activemind.intellij.pascal.project.PascalProjectKind.LIBRARY,
+        )
+
+        assertEquals(root.resolve("src/main/pascal/My_Lib.pas"), unit)
+        assertTrue(Files.readString(unit!!).startsWith("unit My_Lib;"))
+        assertEquals(PasBuildProjectType.LIBRARY, reactor().root.project.type)
+        val plan = PasBuildImport.plan(reactor())
+        assertNull(plan.mainSource)
+        assertTrue(plan.warnings.toString(), plan.warnings.isEmpty())
+    }
+
+    @Test
+    fun `a project of modules is a root that lists a library and the program that uses it`() {
+        val program = PasBuildScaffold.create(
+            root, "demo", createMainProgram = true, kind = com.activemind.intellij.pascal.project.PascalProjectKind.MODULES,
+        )!!
+
+        assertEquals(root.resolve("app/src/main/pascal/App.pas"), program)
+        assertEquals(PasBuildProjectType.POM, reactor().root.project.type)
+        val plan = PasBuildImport.plan(reactor())
+        assertEquals(listOf(root.resolve("core/src/main/pascal"), root.resolve("app/src/main/pascal")), plan.sourceRoots)
+        assertEquals(program, plan.mainSource)
+        assertEquals(root.resolve("app/target/app"), plan.executable)
+        assertEquals(com.activemind.intellij.pascal.toolchain.PascalCompilerKind.FPC, plan.compiler)
+        assertTrue(plan.warnings.toString(), plan.warnings.isEmpty())
+
+        // The root's debug profile reaches the modules (measured: fpc got -g -gw3 -O- for app): Debug accepts it.
+        val decision = PasBuildProgramPlanner.decide(
+            reactor = reactor(), mainSource = program, importedProfiles = emptyList(),
+            debugInfo = true, debugProfile = "debug", windows = false,
+        )
+        assertTrue(decision.toString(), decision is PasBuildProgramDecision.Build)
+        assertEquals(root.resolve("app/target/app"), (decision as PasBuildProgramDecision.Build).executable)
+    }
 }

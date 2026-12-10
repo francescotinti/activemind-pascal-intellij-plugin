@@ -35,7 +35,10 @@ opinionated on purpose: a list of everything possible would help nobody choose.
 - **Pascal Server Pages** (1.48.0): `.psp` pages open with two trees, Pascal and HTML, and are judged by what
   Pascal Script was measured to compile; `Pascal.bnf` unchanged, so the corpus numbers below are 1.47.0's.
   Since 1.49.0 the server's objects (`Request`, `Response`, `DB`…) are completed in a page.
-- 1526 tests green (32 opt-in platform tests skipped without their environment), `fpcIntegrationTest` 32/32
+- **New Project** (1.50.0): compiler and its path, mode and FPC sources, PasBuild and its path, four starting
+  shapes, a *Test tools* button; every shape is built by the real tools in the integration tests. Not run: the
+  page itself and the opening of the project, which only the IDE shows.
+- 1549 tests green (37 opt-in platform tests skipped without their environment), `fpcIntegrationTest` 37/37
   against real fpc, gdb, PasBuild 1.11.1 and Blaise 0.16.2; Plugin Verifier reports `Compatible` against `262.8665.337`
   (the compile target), `262.11879.100` (2026.2.4) and `263.7307.200` (2026.3), with no deprecated, experimental
   or internal API.
@@ -456,7 +459,9 @@ Dove si sovrappongono, il corpo sopra vince: è più recente.
 - docs;
 - inspections;
 - quick fixes;
-- project templates.
+- ~~project templates~~ — 1.50.0: the New Project wizard asks for the compiler (Free Pascal or Blaise) and
+  its path, PasBuild, and what the project starts with (program, library, two PasBuild modules, nothing).
+  File templates beyond those four shapes are not planned.
 
 ## P3 — Avanzato
 

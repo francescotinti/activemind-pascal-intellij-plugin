@@ -2,7 +2,7 @@
 
 ## Active Mind Object Pascal — plugin linguistico nativo per IntelliJ IDEA
 
-**Stato:** 1.49.0 · 1526 test verdi (32 opt-in saltati) · `fpcIntegrationTest` 32/32 · dettaglio in `docs/ROADMAP.md` «Where … stands»  
+**Stato:** 1.49.0 · 1549 test verdi (37 opt-in saltati) · `fpcIntegrationTest` 37/37 · dettaglio in `docs/ROADMAP.md` «Where … stands»  
 **Target di compilazione:** IntelliJ IDEA 2026.2.0.1, build `262.8665.337`, `since-build 262`  
 **Verificato su:** `262.8665.337`, `262.11879.100` (2026.2.4) e `263.7307.200` (2026.3, la build in uso) — tutte `Compatible`  
 **Plugin ID:** `com.activemind.pascal` — **permanente dopo la pubblicazione** · **Package radice:** `com.activemind.intellij.pascal` · **Vendor:** Active Mind · **Licenza:** Artistic License 2.0  
@@ -256,7 +256,7 @@ in `.claude/rules/tests.md`; due regole sono imposte da hook (`.claude/settings.
 ./gradlew generateParser generateLexer                      # dopo una modifica alla grammatica
 FPC_SOURCE_DIR=/usr/share/fpcsrc ./gradlew test             # con la RTL vera (PascalRtlIntegrationTest): il gate di ogni release
 FPC_EXECUTABLE=/usr/bin/fpc GDB_EXECUTABLE=/usr/bin/gdb PASBUILD_EXECUTABLE=<pasbuild> BLAISE_EXECUTABLE=<blaise> ./gradlew fpcIntegrationTest --rerun
-# i quattro strumenti veri (percorsi in CLAUDE.local.md); senza una variabile i suoi test sono SALTATI, non falliti: 32/32 solo con tutte; senza --rerun riusa il risultato
+# i quattro strumenti veri (percorsi in CLAUDE.local.md); senza una variabile i suoi test sono SALTATI, non falliti: 37/37 solo con tutte; senza --rerun riusa il risultato
 PASCAL_CORPUS_DIR=/usr/share/fpcsrc ./gradlew corpusTest    # corpus reale dopo OGNI modifica alla grammatica; i numeri si confrontano, non si guardano verdi
 PASCAL_CORPUS_COMPILER=blaise PASCAL_CORPUS_MAX_LINES=100000 PASCAL_CORPUS_DIR=<blaise> ./gradlew corpusTest   # i sorgenti di Blaise letti come Blaise: il controllo di ogni regola di dialetto (ADR-0005)
 # le righe SKIP del rapporto (> 20 000 righe) NON sono misurate: un «N su N puliti» vale solo senza SKIP

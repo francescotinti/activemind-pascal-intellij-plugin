@@ -25,7 +25,7 @@ Con la RTL vera e i tool installati (il gate reale di ogni release dalla 1.37.0)
 ```bash
 FPC_SOURCE_DIR=/usr/share/fpcsrc ./gradlew test --no-build-cache
 FPC_EXECUTABLE="$(command -v fpc)" GDB_EXECUTABLE="$(command -v gdb)" \
-  PASBUILD_EXECUTABLE=<pasbuild> BLAISE_EXECUTABLE=<blaise> ./gradlew fpcIntegrationTest --rerun   # 32/32: 7 fpc + 6 gdb + 10 PasBuild + 9 Blaise
+  PASBUILD_EXECUTABLE=<pasbuild> BLAISE_EXECUTABLE=<blaise> ./gradlew fpcIntegrationTest --rerun   # 37/37: 9 fpc + 6 gdb + 12 PasBuild + 10 Blaise
 ```
 
 Dalla 1.47.0 il gate vuole tutte e quattro le variabili: senza `PASBUILD_EXECUTABLE` o `BLAISE_EXECUTABLE` i

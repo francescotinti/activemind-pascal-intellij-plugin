@@ -181,9 +181,28 @@ compiler errors, and *Build with PasBuild* on a Free Pascal configuration makes 
 --offline`, on *Import* only) and indexes dependency sources outside the project as the read-only library
 *PasBuild Dependencies*; a dependency installed as compiled units has no sources to read and stays unresolved
 in the editor. A reactor is one IDE module. A `project.xml` that was never imported, or that changed since,
-says so in a banner at the top of its editor, with the action. *New Project → Object Pascal* has a *PasBuild
-layout* box: it writes `project.xml` (with a `debug` profile), `src/main/pascal/Main.pas` and `src/test/pascal`,
-and the project opens imported.
+says so in a banner at the top of its editor, with the action.
+
+**A new project.** *File → New → Project → Object Pascal* asks for what a project cannot be used without, and
+writes it into the project's settings before the first file is read:
+
+- the **compiler** — Free Pascal or Blaise — and its executable. Free Pascal's is filled in with the `fpc` found
+  on the machine; Blaise is not looked for, its path is typed or browsed. For Free Pascal also the **mode**
+  (`objfpc` or `delphi`, pinned in the generated source as well) and, optionally, the directory of the FPC
+  sources;
+- **what the project starts with**: a console program, a library (one unit with something to call), a program
+  and a library as two PasBuild modules (`core` and `app` under a root `project.xml`), or nothing but
+  directories and settings;
+- **Build with PasBuild**, with the `pasbuild` executable (empty = the one on PATH): the project gets
+  `project.xml` naming its compiler, `src/main/pascal` and `src/test/pascal`, and opens imported. A Free Pascal
+  project also gets the `debug` profile the Debug button needs. Without the box the three directories
+  (sources, compiled units, executable) are yours to name;
+- **Test tools** runs the compiler and PasBuild you named and reports their versions, before anything is
+  created.
+
+The project opens with its file in the editor and its run configurations ready: the one that builds and runs
+the program, and for a PasBuild project the `compile` goal. A Blaise source is written without a `{$mode}`
+directive. Nothing that already exists in the directory is overwritten.
 
 **Debugging.** On Linux, with GDB: the *Debug* button on a *Free Pascal* configuration builds with debug
 information and stops on your breakpoints — on a condition written in Pascal, as a log or temporary

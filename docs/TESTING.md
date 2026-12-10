@@ -162,11 +162,11 @@ the gdb tests need fpc anyway and have the same stock-JVM constraint, so one tas
 FPC_EXECUTABLE=/usr/bin/fpc GDB_EXECUTABLE=/usr/bin/gdb ./gradlew fpcIntegrationTest --rerun
 ```
 
-With both variables set the task runs 13 tests: `PascalFpcIntegrationTest` (7, needs `FPC_EXECUTABLE`) and
+With both variables set the task runs 15 tests: `PascalFpcIntegrationTest` (9, needs `FPC_EXECUTABLE`) and
 `PascalGdbIntegrationTest` (6, needs both; skipped by `assumeTrue` otherwise). Since 1.47.0 two more classes
-ride on the same task, each behind its own variable: `PasBuildIntegrationTest` (10, `PASBUILD_EXECUTABLE`; it
-uses the `fpc` on the PATH) and `BlaiseIntegrationTest` (9, `BLAISE_EXECUTABLE`; includes the differential
-that keeps `BlaiseBuiltins` equal to what the compiler knows). **32 with all four**; a missing variable skips,
+ride on the same task, each behind its own variable: `PasBuildIntegrationTest` (12, `PASBUILD_EXECUTABLE`; one of them needs `BLAISE_EXECUTABLE` too; it
+uses the `fpc` on the PATH) and `BlaiseIntegrationTest` (10, `BLAISE_EXECUTABLE`; includes the differential
+that keeps `BlaiseBuiltins` equal to what the compiler knows). **37 with all four** (since 1.50.0, which builds what the New Project wizard writes); a missing variable skips,
 it does not fail — the release gate counts the total. `--rerun` forces a real
 execution: without it Gradle can report the earlier result in seconds.
 

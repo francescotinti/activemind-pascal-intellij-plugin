@@ -7,6 +7,22 @@ All notable, user-visible changes to the Object Pascal plugin. Format based on
 Engineering detail — decisions, verified facts and things deliberately left out — lives in
 `docs/HISTORY.md`. This file records only what a user of the plugin would notice.
 
+## [Unreleased]
+
+### Added
+- **New Project asks for the compiler and the tools.** *File → New → Project → Object Pascal* now lets you
+  choose Free Pascal or Blaise and the path of its executable, the Free Pascal mode and source directory,
+  whether PasBuild builds the project (and where `pasbuild` is), and what the project starts with: a console
+  program, a library, a program and a library as two PasBuild modules, or nothing. *Test tools* runs what you
+  named and shows the versions before the project is created. The project opens with the compiler already
+  set, the sources written for it (a Blaise program has no `{$mode}` line; a Delphi-mode project says
+  `{$mode delphi}`), and its run configurations ready — for a PasBuild project also the `compile` goal.
+
+### Changed
+- A PasBuild project created by the wizard names its compiler in `project.xml` (`fpc` with the minimum
+  version, or `blaise`), so importing it no longer depends on the project's setting. The `debug` profile is
+  written for Free Pascal only: its options are fpc's.
+
 ## [1.49.0] — 2026-12-10
 
 In a Pascal Server Page the server's objects are completed, and completion no longer offers what the page's

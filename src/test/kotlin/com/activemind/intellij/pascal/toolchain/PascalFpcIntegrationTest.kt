@@ -242,4 +242,48 @@ class PascalFpcIntegrationTest {
             assertEquals("symbols the table defines that fpc $mode does not", emptyList<String>(), invented)
         }
     }
+
+    /** What New Project writes for a plain Free Pascal project is something fpc builds, in either mode (1.50.0). */
+    @Test
+    fun theWizardsProgramBuildsAndRunsInBothModes() {
+        PascalMode.entries.forEach { mode ->
+            val root = workspace().toRealPath()
+            val wizard = com.activemind.intellij.pascal.project.PascalProjectRequest(mode = mode)
+            val files = com.activemind.intellij.pascal.project.PascalNewProject.create(root, "Demo", wizard)
+            val request = PascalBuildRequest(compiler = requireCompiler(), mainSource = files.program!!).apply {
+                workingDirectory = root
+                outputExecutableDirectory = root.resolve(wizard.layout.executableOutputDirectory)
+                outputUnitDirectory = root.resolve(wizard.layout.unitOutputDirectory)
+                this.mode = mode
+            }
+
+            val (exitCode, output) = compile(request)
+
+            assertEquals("$mode\n$output", 0, exitCode)
+            val executable = FpcCompilerDriver.expectedExecutable(request)
+            assertEquals("Hello from Demo", ExecUtil.execAndGetOutput(com.intellij.execution.configurations.GeneralCommandLine(executable.toString()), 30_000).stdout.trim())
+        }
+    }
+
+    /** The unit of a library project, used by the program the reactor's `app` module has: both are fpc's to accept. */
+    @Test
+    fun theWizardsLibraryUnitCompilesAndIsUsable() {
+        val root = workspace().toRealPath()
+        val wizard = com.activemind.intellij.pascal.project.PascalProjectRequest(kind = com.activemind.intellij.pascal.project.PascalProjectKind.LIBRARY)
+        val unit = com.activemind.intellij.pascal.project.PascalNewProject.create(root, "Greeting", wizard).open!!
+        val main = program(
+            unit.parent, "app.pas",
+            com.activemind.intellij.pascal.project.PascalProjectSources.programUsing("App", "Greeting", PascalCompilerKind.FPC, PascalMode.OBJFPC),
+        )
+        val request = PascalBuildRequest(compiler = requireCompiler(), mainSource = main).apply {
+            workingDirectory = root
+            outputExecutableDirectory = root.resolve("out/bin")
+            outputUnitDirectory = root.resolve("out/units")
+        }
+
+        val (exitCode, output) = compile(request)
+
+        assertEquals(output, 0, exitCode)
+        assertEquals("Hello, App", ExecUtil.execAndGetOutput(com.intellij.execution.configurations.GeneralCommandLine(FpcCompilerDriver.expectedExecutable(request).toString()), 30_000).stdout.trim())
+    }
 }

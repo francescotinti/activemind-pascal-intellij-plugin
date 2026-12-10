@@ -38,7 +38,7 @@ object PascalProjectModule {
      * the `.iml` and `modules.xml` and then failed with `Cannot find module entity for ModuleId(...)`:
      * at that point the project is still being assembled and the workspace model has no entity behind
      * the module bridge, so configuring its roots throws and the module never comes alive. The wizard
-     * therefore records the request and [PascalProjectModuleActivity] performs it once the project is
+     * therefore records the request and [PascalGeneratedFileOpener] performs it once the project is
      * open — the same shape already used for opening the generated file.
      *
      * Idempotent: a project that already has modules is left exactly as it is, because the user may

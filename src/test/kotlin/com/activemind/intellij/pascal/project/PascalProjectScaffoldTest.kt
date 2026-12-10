@@ -118,4 +118,40 @@ class PascalProjectScaffoldTest {
         assertTrue(Files.isDirectory(root.resolve("build/ppu")))
         assertFalse("the default layout must not appear too", Files.exists(root.resolve("src")))
     }
+
+    /** Blaise has one language and no Lazarus: no mode directive, and a `.pas` program (1.50.0). */
+    @Test
+    fun `a Blaise program has no mode directive and is a pas file`() {
+        val request = PascalProjectRequest(compiler = com.activemind.intellij.pascal.toolchain.PascalCompilerKind.BLAISE)
+        val main = PascalProjectScaffold.create(root, "Demo", PascalProjectLayout(), request)
+
+        assertEquals(root.resolve("src/demo.pas"), main)
+        val text = main!!.readText()
+        assertTrue(text, text.startsWith("program Demo;") && text.contains("WriteLn('Hello from Demo')"))
+        assertFalse("Blaise sources carry no directive: $text", text.contains("{\$mode"))
+
+        val state = PascalToolchainState()
+        PascalProjectScaffold.configure(state, root, "Demo", PascalProjectLayout(), request)
+        assertEquals(root.resolve("src/demo.pas").toString(), state.mainSourcePath)
+    }
+
+    @Test
+    fun `the mode that was chosen is the mode the source pins`() {
+        val request = PascalProjectRequest(mode = com.activemind.intellij.pascal.toolchain.PascalMode.DELPHI)
+        val text = PascalProjectScaffold.create(root, "Demo", PascalProjectLayout(), request)!!.readText()
+
+        assertTrue(text, text.contains("{\$mode delphi}"))
+        assertFalse(text, text.contains("objfpc"))
+    }
+
+    @Test
+    fun `a library is one unit named as its file, with something to call`() {
+        val request = PascalProjectRequest(kind = PascalProjectKind.LIBRARY)
+        val unit = PascalProjectScaffold.create(root, "Demo", PascalProjectLayout(), request)
+
+        assertEquals(root.resolve("src/Demo.pas"), unit)
+        val text = unit!!.readText()
+        assertTrue(text, text.startsWith("unit Demo;") && text.contains("{\$mode objfpc}") && text.contains("function Greet("))
+        assertTrue(text, text.trimEnd().endsWith("end."))
+    }
 }

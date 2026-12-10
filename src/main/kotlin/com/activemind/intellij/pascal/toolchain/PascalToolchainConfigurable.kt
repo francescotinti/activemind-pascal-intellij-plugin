@@ -315,21 +315,5 @@ class PascalToolchainConfigurable(private val project: Project) :
             PascalBundle.message("settings.toolchain.invalid", "")
         }
 
-    private fun describe(result: PascalToolchainProbe?): String = when (result) {
-        is PascalToolchainProbe.Valid ->
-            if (result.isSupported) {
-                PascalBundle.message("settings.toolchain.detected", result.version, result.cpu, result.os)
-            } else {
-                PascalBundle.message(
-                    "settings.toolchain.unsupported",
-                    result.version,
-                    PascalToolchainProbe.MINIMUM_VERSION,
-                )
-            }
-
-        is PascalToolchainProbe.Invalid ->
-            PascalBundle.message("settings.toolchain.invalid", result.reason)
-
-        null -> " "
-    }
+    private fun describe(result: PascalToolchainProbe?): String = PascalToolProbes.describe(result)
 }

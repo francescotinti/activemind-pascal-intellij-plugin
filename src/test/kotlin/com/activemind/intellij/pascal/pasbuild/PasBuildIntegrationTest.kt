@@ -350,4 +350,62 @@ class PasBuildIntegrationTest {
         assertEquals("Main", located.message.unit)
         assertEquals(3, located.message.line)
     }
+
+    private fun runProgram(executable: Path): String =
+        CapturingProcessHandler(com.intellij.execution.configurations.GeneralCommandLine(executable.toString())).runProcess(30_000).stdout.trim()
+
+    /** The wizard's other shapes (1.50.0): a library, and a root with a library module and the program that uses it. */
+    @Test
+    fun theWizardsLibraryAndModulesBuild() {
+        val library = workspace()
+        PasBuildScaffold.create(library, "my lib", createMainProgram = false, kind = com.activemind.intellij.pascal.project.PascalProjectKind.LIBRARY)
+        val (libraryExit, libraryOutput) = run(library, "compile")
+        assertEquals(libraryOutput, 0, libraryExit)
+
+        val modules = workspace()
+        val program = PasBuildScaffold.create(modules, "demo", createMainProgram = true, kind = com.activemind.intellij.pascal.project.PascalProjectKind.MODULES)!!
+        val decision = PasBuildProgramPlanner.decide(
+            reactor(modules), program, emptyList(), debugInfo = true, debugProfile = "debug", windows = false,
+        ) as PasBuildProgramDecision.Build
+
+        val (exitCode, output) = run(modules, "compile", profiles = decision.profiles)
+
+        assertEquals(output, 0, exitCode)
+        assertEquals("the program of app, using the unit of core", "Hello, App", runProgram(decision.executable))
+    }
+
+    /** The same shapes for Blaise: the file names its compiler, and PasBuild is handed the configured binary. */
+    @Test
+    fun theWizardsBlaiseProjectsBuildWithTheConfiguredBinary() {
+        val blaise = System.getenv("BLAISE_EXECUTABLE")?.trim()?.takeIf { it.isNotEmpty() }
+        assumeTrue("set BLAISE_EXECUTABLE too", blaise != null)
+        val kind = com.activemind.intellij.pascal.toolchain.PascalCompilerKind.BLAISE
+        val toolchain = com.activemind.intellij.pascal.toolchain.PascalToolchainState().apply { blaiseExecutablePath = blaise!! }
+        fun build(root: Path): Path? {
+            val plan = PasBuildImport.plan(reactor(root))
+            assertEquals("the import reads the compiler the wizard wrote", kind, plan.compiler)
+            val built = CapturingProcessHandler(
+                PasBuildCommandLineBuilder.commandLineFor(
+                    PasBuildRequest(
+                        requirePasBuild(), root.resolve("project.xml"), listOf("compile"),
+                        compiler = PasBuildCompilerChoice.executableFor(toolchain, kind),
+                    ),
+                ),
+            ).runProcess(120_000)
+            assertEquals(built.stdout + built.stderr, 0, built.exitCode)
+            return plan.executable
+        }
+
+        val single = workspace()
+        PasBuildScaffold.create(single, "wizard demo", createMainProgram = true, compiler = kind)
+        assertEquals("Hello from wizard demo", runProgram(build(single)!!))
+
+        val modules = workspace()
+        PasBuildScaffold.create(modules, "demo", createMainProgram = true, compiler = kind, kind = com.activemind.intellij.pascal.project.PascalProjectKind.MODULES)
+        assertEquals("Hello, App", runProgram(build(modules)!!))
+
+        val library = workspace()
+        PasBuildScaffold.create(library, "lib", createMainProgram = false, compiler = kind, kind = com.activemind.intellij.pascal.project.PascalProjectKind.LIBRARY)
+        build(library)
+    }
 }

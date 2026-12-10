@@ -258,4 +258,30 @@ class BlaiseIntegrationTest {
             (fpc.ROUTINES + fpc.CONSTANTS).filter { !builtins.isBuiltin(it) && nameKnown(it) },
         )
     }
+
+    /** What New Project writes for a plain Blaise project is something Blaise builds: a program, and a unit it uses (1.50.0). */
+    @Test
+    fun `the wizard's Blaise program and library unit build and run`() {
+        val root = Files.createTempDirectory("blaise-wizard").toRealPath().also(workspaces::add)
+        val wizard = com.activemind.intellij.pascal.project.PascalProjectRequest(compiler = PascalCompilerKind.BLAISE)
+        val files = com.activemind.intellij.pascal.project.PascalNewProject.create(root, "Demo", wizard)
+        fun run(request: PascalBuildRequest): String {
+            val output = compile(request)
+            assertEquals(output.stdout + output.stderr, 0, output.exitCode)
+            return CapturingProcessHandler(com.intellij.execution.configurations.GeneralCommandLine(BlaiseCompilerDriver.expectedExecutable(request).toString())).runProcess(30_000).stdout.trim()
+        }
+
+        assertEquals("src/demo.pas", root.relativize(files.program!!).toString())
+        assertEquals("Hello from Demo", run(request(root, "src/demo.pas")))
+
+        val library = com.activemind.intellij.pascal.project.PascalProjectRequest(
+            compiler = PascalCompilerKind.BLAISE, kind = com.activemind.intellij.pascal.project.PascalProjectKind.LIBRARY,
+        )
+        val unit = com.activemind.intellij.pascal.project.PascalNewProject.create(root, "Greeting", library).open!!
+        Files.writeString(
+            unit.resolveSibling("app.pas"),
+            com.activemind.intellij.pascal.project.PascalProjectSources.programUsing("App", "Greeting", PascalCompilerKind.BLAISE, PascalMode.OBJFPC),
+        )
+        assertEquals("Hello, App", run(request(root, "src/app.pas")))
+    }
 }

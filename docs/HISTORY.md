@@ -5327,3 +5327,37 @@ risultati e ZIP in `~/.cache/activemind-pascal-toolchains/work/gate-1.49.0/`. **
 `Pascal.bnf` né `Pascal.flex` sono cambiati. **Non eseguito, dichiarato:** l'installazione dello ZIP nell'IDE
 in uso e la prova a mano (popup su `Request.`, Ctrl+B verso il file dell'API): è dell'owner. **Né tag né
 push**: non richiesti.
+
+## 2026-12-10 — Il wizard chiede compilatore e strumenti (verso la 1.50.0)
+
+Richiesta dell'owner: creare un progetto scegliendo cartella, compilatore, PasBuild. Il wizard c'era, ma
+scriveva sempre `{$mode objfpc}`, non sapeva di Blaise e un `project.xml` senza `<compilers>`: un progetto
+Blaise creato così sarebbe tornato Free Pascal al primo import.
+
+**Forma.** La pagina raccoglie un `PascalProjectRequest`; cosa significa lo decide `PascalNewProject`
+(`create`, `configure`, `runPlans`), che non ha bisogno di wizard, progetto o IDE: è lì che stanno i test.
+`PascalToolProbes` dà le stesse parole al pulsante *Test* del wizard e alla pagina delle impostazioni.
+
+**Misurato con gli strumenti veri prima di scrivere** (`work/wizard-probe`): Blaise 0.16.2 accetta programmi
+e unit con o senza direttiva di modo — i sorgenti Blaise nascono senza; PasBuild 1.11.1 costruisce programma
+singolo, libreria e due moduli (`core` libreria, `app` che la usa) sia con fpc sia con `--compiler <blaise>`;
+il profilo `debug` della radice arriva ai moduli sotto fpc (`-g -gw3 -O-` nel log di `app`); sotto Blaise
+quelle opzioni non compaiono, quindi un progetto Blaise non ha il profilo.
+
+**Regole del contratto.** Niente modulo dal wizard (0-bis 3): il wizard scrive file e impostazioni, e
+`PascalPendingFile.configurationChanged` chiede all'attività di apertura la chiamata che 0-bis 14 impone dopo
+aver scritto `compilerKind` e `mode`. Il pulsante *Test* gira su un thread del pool e torna con la modalità
+del dialogo (`ModalityState.stateForComponent`): `runProcessWithProgressSynchronously` è `@Obsolete` su 262
+e 263 e non si usa. La visibilità delle righe dipende dai combo con due `ComponentPredicate` scritti a mano.
+`javap` su 262 e 263: `ComponentPredicate`, `and`/`not`/`selected`, `Row.visibleIf/enabledIf`,
+`ModalityState.stateForComponent`, `RunManager.createConfiguration(String, ConfigurationFactory)` puliti.
+
+**Test.** `PascalNewProjectTest` (11), `PascalProjectScaffoldTest` (+3), `PasBuildScaffoldTest` (+4);
+mutazioni rosse: tolto `<compilers>`, tolta la scrittura di `compilerKind`. Integrazione, +5 (37 con i quattro
+strumenti): fpc costruisce ed esegue il programma del wizard nei due modi e la unit di libreria; Blaise il suo
+programma e la sua unit; PasBuild la libreria e i due moduli con fpc (con il profilo `debug` deciso dal
+planner) e le tre forme con il binario Blaise configurato. Suite con la RTL: 1549, nessun fallimento.
+
+**Non eseguito, dichiarato:** la pagina (righe che compaiono e spariscono, il pulsante *Test*, il Browse) e
+l'apertura del progetto creato — modulo, import PasBuild, run configuration selezionata — si vedono solo
+nell'IDE: `runIde` è dell'owner. Corpus non rieseguito: grammatica e lexer non toccati.

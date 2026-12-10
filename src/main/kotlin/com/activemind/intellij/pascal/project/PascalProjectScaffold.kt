@@ -1,5 +1,6 @@
 package com.activemind.intellij.pascal.project
 
+import com.activemind.intellij.pascal.toolchain.PascalCompilerKind
 import com.activemind.intellij.pascal.toolchain.PascalToolchainState
 import com.activemind.intellij.pascal.util.PascalIdentifiers
 import com.intellij.openapi.diagnostic.logger
@@ -29,23 +30,52 @@ data class PascalProjectLayout(
  */
 object PascalProjectScaffold {
 
-    /** Creates the layout. Returns the main program, or null when none was asked for. */
-    fun create(root: Path, projectName: String, layout: PascalProjectLayout): Path? {
+    /**
+     * Creates the layout. Returns the file the project opens with — the main program, or the unit of a
+     * library — or null when no source was asked for.
+     */
+    fun create(
+        root: Path,
+        projectName: String,
+        layout: PascalProjectLayout,
+        request: PascalProjectRequest = requestFor(layout),
+    ): Path? {
         listOf(layout.sourceDirectory, layout.unitOutputDirectory, layout.executableOutputDirectory)
             .forEach { Files.createDirectories(root.resolve(it)) }
 
-        if (!layout.createMainProgram) {
-            return null
-        }
-
         val unitName = identifierFor(projectName)
-        val main = root.resolve(layout.sourceDirectory).resolve("${unitName.lowercase(Locale.ROOT)}.lpr")
-        if (Files.exists(main)) {
-            LOG.info("not overwriting the existing $main")
-            return main
+        val sources = root.resolve(layout.sourceDirectory)
+        val (file, text) = when (request.kind) {
+            PascalProjectKind.PROGRAM ->
+                sources.resolve(mainFileName(projectName, request.compiler)) to
+                    PascalProjectSources.program(unitName, unitName, request.compiler, request.mode)
+            // Named as the unit is, case included: that is the one spelling every compiler finds.
+            PascalProjectKind.LIBRARY ->
+                sources.resolve("$unitName.pas") to PascalProjectSources.unit(unitName, request.compiler, request.mode)
+            // A reactor of modules is PasBuild's (`PasBuildScaffold`); without it there is nothing to write.
+            PascalProjectKind.MODULES, PascalProjectKind.EMPTY -> return null
         }
-        Files.writeString(main, mainProgram(unitName))
-        return main
+        if (Files.exists(file)) {
+            LOG.info("not overwriting the existing $file")
+            return file
+        }
+        Files.writeString(file, text)
+        return file
+    }
+
+    /** What the layout alone asks for: the wizard before it knew of compilers and project kinds. */
+    private fun requestFor(layout: PascalProjectLayout): PascalProjectRequest = PascalProjectRequest(
+        kind = if (layout.createMainProgram) PascalProjectKind.PROGRAM else PascalProjectKind.EMPTY,
+        layout = layout,
+    )
+
+    /**
+     * `demo.lpr` for Free Pascal — the extension Lazarus and fpc give a program — and `demo.pas` for Blaise,
+     * which knows nothing of Lazarus.
+     */
+    fun mainFileName(projectName: String, compiler: PascalCompilerKind): String {
+        val extension = if (compiler == PascalCompilerKind.FPC) "lpr" else "pas"
+        return identifierFor(projectName).lowercase(Locale.ROOT) + "." + extension
     }
 
     /**
@@ -59,6 +89,7 @@ object PascalProjectScaffold {
         root: Path,
         projectName: String,
         layout: PascalProjectLayout,
+        request: PascalProjectRequest = requestFor(layout),
     ) {
         val source = root.resolve(layout.sourceDirectory)
         if (settings.unitPaths.none { it == source.toString() }) {
@@ -67,9 +98,8 @@ object PascalProjectScaffold {
         settings.outputUnitDirectory = root.resolve(layout.unitOutputDirectory).toString()
         settings.outputExecutableDirectory = root.resolve(layout.executableOutputDirectory).toString()
 
-        if (layout.createMainProgram) {
-            val fileName = identifierFor(projectName).lowercase(Locale.ROOT)
-            settings.mainSourcePath = source.resolve("$fileName.lpr").toString()
+        if (request.kind == PascalProjectKind.PROGRAM) {
+            settings.mainSourcePath = source.resolve(mainFileName(projectName, request.compiler)).toString()
         }
     }
 
@@ -91,13 +121,4 @@ object PascalProjectScaffold {
         return if (PascalIdentifiers.isValidIdentifier(candidate)) candidate else "${candidate}_"
     }
 
-    private fun mainProgram(name: String): String = """
-        program $name;
-
-        {${'$'}mode objfpc}{${'$'}H+}
-
-        begin
-          WriteLn('Hello from $name');
-        end.
-    """.trimIndent() + "\n"
 }
