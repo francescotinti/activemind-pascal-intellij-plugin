@@ -59,7 +59,7 @@
     <variable name="NAME" expression="" defaultValue="&quot;Compute&quot;" alwaysStopAt="true"/>
     <variable name="PARAMS" expression="" defaultValue="&quot;&quot;" alwaysStopAt="true"/>
     <variable name="TYPE" expression="" defaultValue="&quot;Integer&quot;" alwaysStopAt="true"/>
-    <context><option name="OBJECT_PASCAL" value="true"/></context>
+    <context><option name="OBJECT_PASCAL" value="true"/><option name="OBJECT_PASCAL_BLAISE" value="false"/></context>
   </template>
 
   <template name="cls" value="$NAME$ = class($ANCESTOR$)&#10;private&#10;  $END$&#10;public&#10;end;"
@@ -79,20 +79,20 @@
             description="property backed by a field" toReformat="true" toShortenFQNames="false">
     <variable name="NAME" expression="" defaultValue="&quot;Value&quot;" alwaysStopAt="true"/>
     <variable name="TYPE" expression="" defaultValue="&quot;Integer&quot;" alwaysStopAt="true"/>
-    <context><option name="OBJECT_PASCAL" value="true"/></context>
+    <context><option name="OBJECT_PASCAL" value="true"/><option name="OBJECT_PASCAL_BLAISE" value="false"/></context>
   </template>
 
   <template name="propro" value="property $NAME$: $TYPE$ read F$NAME$;"
             description="read-only property" toReformat="true" toShortenFQNames="false">
     <variable name="NAME" expression="" defaultValue="&quot;Count&quot;" alwaysStopAt="true"/>
     <variable name="TYPE" expression="" defaultValue="&quot;Integer&quot;" alwaysStopAt="true"/>
-    <context><option name="OBJECT_PASCAL" value="true"/></context>
+    <context><option name="OBJECT_PASCAL" value="true"/><option name="OBJECT_PASCAL_BLAISE" value="false"/></context>
   </template>
 
   <template name="unit" value="unit $NAME$;&#10;&#10;{$$mode objfpc}{$$H+}&#10;&#10;interface&#10;&#10;$END$&#10;&#10;implementation&#10;&#10;end."
             description="unit skeleton" toReformat="false" toShortenFQNames="false">
     <variable name="NAME" expression="" defaultValue="&quot;MyUnit&quot;" alwaysStopAt="true"/>
-    <context><option name="OBJECT_PASCAL" value="true"/></context>
+    <context><option name="OBJECT_PASCAL" value="true"/><option name="OBJECT_PASCAL_BLAISE" value="false"/></context>
   </template>
 
   <template name="wr" value="WriteLn($END$);"

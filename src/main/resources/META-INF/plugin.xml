@@ -195,7 +195,14 @@
             contextId="OBJECT_PASCAL"
             implementation="com.activemind.intellij.pascal.editor.PascalTemplateContextType"/>
 
+        <!-- A file read as Blaise (ADR-0005): the skeletons that differ there live in their own group. -->
+        <liveTemplateContext
+            contextId="OBJECT_PASCAL_BLAISE"
+            baseContextId="OBJECT_PASCAL"
+            implementation="com.activemind.intellij.pascal.editor.PascalBlaiseTemplateContextType"/>
+
         <defaultLiveTemplates file="/liveTemplates/Pascal.xml"/>
+        <defaultLiveTemplates file="/liveTemplates/PascalBlaise.xml"/>
 
         <lang.importOptimizer
             language="Object Pascal"
@@ -457,6 +464,8 @@
 
         <internalFileTemplate name="Pascal Unit"/>
         <internalFileTemplate name="Pascal Program"/>
+        <internalFileTemplate name="Pascal Blaise Unit"/>
+        <internalFileTemplate name="Pascal Blaise Program"/>
         <internalFileTemplate name="Pascal Include"/>
 
         <notificationGroup

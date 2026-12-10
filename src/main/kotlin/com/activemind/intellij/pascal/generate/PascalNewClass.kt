@@ -43,7 +43,6 @@ internal sealed interface PascalNewClassResult {
  */
 internal object PascalNewClass {
 
-    private const val UNIT_TEMPLATE = "Pascal Unit"
 
     /** `TFatturaPro` → `UFatturaPro`, the naming in the project this was designed against. */
     fun suggestUnitName(className: String): String {
@@ -84,7 +83,7 @@ internal object PascalNewClass {
             PascalBundle.message("generate.newClass.title"),
             null,
             {
-                val template = FileTemplateManager.getInstance(project).getInternalTemplate(UNIT_TEMPLATE)
+                val template = FileTemplateManager.getInstance(project).getInternalTemplate(com.activemind.intellij.pascal.lang.PascalFileTemplates.unit(project))
                 val properties = Properties().apply { setProperty("NAME", unitName) }
                 // `createFromTemplate`, never `FileTemplate.getText()`: the latter leaves undefined
                 // Velocity references alone, and every `{$mode …}` in these templates is one, so the

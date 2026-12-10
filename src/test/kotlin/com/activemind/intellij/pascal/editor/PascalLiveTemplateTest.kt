@@ -69,4 +69,49 @@ class PascalLiveTemplateTest : BasePlatformTestCase() {
         assertTrue("the mode directive must be intact:\n$text", text.contains("{\$mode objfpc}"))
         assertTrue("the H directive must be intact:\n$text", text.contains("{\$H+}"))
     }
+
+    private fun compiler(kind: com.activemind.intellij.pascal.toolchain.PascalCompilerKind) {
+        com.activemind.intellij.pascal.toolchain.PascalToolchainSettings.getInstance(project).state.compilerKind = kind.name
+        com.activemind.intellij.pascal.project.PascalDefinesSettings.getInstance(project).configurationChanged()
+    }
+
+    private fun expanded(fileName: String, text: String): String {
+        myFixture.configureByText(fileName, text)
+        myFixture.performEditorAction("ExpandLiveTemplateByTab")
+        com.intellij.openapi.command.WriteCommandAction.runWriteCommandAction(project) {
+            com.intellij.codeInsight.template.impl.TemplateManagerImpl.getTemplateState(myFixture.editor)?.gotoEnd(false)
+        }
+        return myFixture.file.text
+    }
+
+    /**
+     * In a Blaise project the same abbreviations write Blaise (ADR-0005): no `{$mode}`, which that compiler
+     * ignores, and `Int32` where Free Pascal's skeleton says `Integer` — "Unknown type 'Integer'" on 0.16.2.
+     */
+    fun testInABlaiseProjectTheSkeletonsAreBlaise() {
+        compiler(com.activemind.intellij.pascal.toolchain.PascalCompilerKind.BLAISE)
+        try {
+            val unit = expanded("U.pas", "unit<caret>")
+            assertFalse(unit, unit.contains("mode"))
+            assertTrue(unit, unit.contains("interface") && unit.contains("implementation"))
+
+            val function = expanded("F.pas", "program P;\nfunc<caret>\nbegin\nend.")
+            assertTrue(function, function.contains("function Compute(") && function.contains("): Int32;"))
+            assertFalse(function, function.contains("Integer"))
+
+            val property = expanded("C.pas", "program P;\ntype\n  TFoo = class\n    prop<caret>\n  end;\nbegin\nend.")
+            assertTrue(property, property.contains("property Value: Int32 read FValue write FValue;"))
+
+            val shared = expanded("T.pas", "program P;\nbegin\n  tryf<caret>\nend.")
+            assertTrue("the ones that do not differ are the same templates", shared.contains("finally"))
+        } finally {
+            compiler(com.activemind.intellij.pascal.toolchain.PascalCompilerKind.FPC)
+        }
+    }
+
+    fun testInAFreePascalProjectTheFunctionSkeletonIsFreePascal() {
+        val function = expanded("F.pas", "program P;\nfunc<caret>\nbegin\nend.")
+
+        assertTrue(function, function.contains("): Integer;"))
+    }
 }

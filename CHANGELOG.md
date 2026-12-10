@@ -39,6 +39,8 @@ Engineering detail — decisions, verified facts and things deliberately left ou
   `library` and does offer `sar`, `static` and `reference`; the `.with` postfix key is gone; `static`,
   `reference to` and the `Weak` of a capture list are coloured as keywords; Rename, Change Signature, Extract
   Routine and the new-member dialog accept `with` as a name and refuse `sar`, `Exit`, `virtual`…
+- **Blaise skeletons.** In a Blaise project *New | Object Pascal File*, *New Class* and the live templates
+  `unit`, `func`, `prop`, `propro` write Blaise: no `{$mode objfpc}`, and `Int32` where Free Pascal's say `Integer`.
 
 ## [1.50.0] — 2026-12-10
 

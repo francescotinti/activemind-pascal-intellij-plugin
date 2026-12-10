@@ -73,4 +73,24 @@ class PascalFileTemplatesTest : BasePlatformTestCase() {
             assertTrue("$it must state its mode, got: $rendered", rendered.contains("{\$mode objfpc}"))
         }
     }
+
+    /**
+     * A Blaise project gets Blaise skeletons: the same two kinds without `{$mode}`, which that compiler
+     * does not have. `PascalFileTemplates` is what File | New and New Class ask.
+     */
+    fun testTheSkeletonsOfABlaiseProjectHaveNoMode() {
+        val settings = com.activemind.intellij.pascal.toolchain.PascalToolchainSettings.getInstance(project)
+        assertEquals("Pascal Unit", PascalFileTemplates.unit(project))
+        assertEquals("Pascal Program", PascalFileTemplates.program(project))
+        settings.state.compilerKind = com.activemind.intellij.pascal.toolchain.PascalCompilerKind.BLAISE.name
+        try {
+            listOf(PascalFileTemplates.unit(project) to "unit X;", PascalFileTemplates.program(project) to "program X;").forEach { (name, heading) ->
+                val rendered = render(name, "X")
+                assertTrue(rendered, rendered.startsWith(heading))
+                assertFalse("$name: $rendered", rendered.contains("mode"))
+            }
+        } finally {
+            settings.state.compilerKind = com.activemind.intellij.pascal.toolchain.PascalCompilerKind.FPC.name
+        }
+    }
 }

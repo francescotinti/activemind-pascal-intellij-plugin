@@ -1,0 +1,34 @@
+<templateSet group="Object Pascal (Blaise)">
+
+  <!-- The four skeletons whose Free Pascal spelling Blaise refuses or ignores (ADR-0005): Int32 for Integer
+       ("Unknown type 'Integer'", 0.16.2) and no {$mode}. Same abbreviations; the context keeps them apart. -->
+
+  <template name="func" value="function $NAME$($PARAMS$): $TYPE$;&#10;begin&#10;  Result := $END$;&#10;end;"
+            description="function with a body" toReformat="true" toShortenFQNames="false">
+    <variable name="NAME" expression="" defaultValue="&quot;Compute&quot;" alwaysStopAt="true"/>
+    <variable name="PARAMS" expression="" defaultValue="&quot;&quot;" alwaysStopAt="true"/>
+    <variable name="TYPE" expression="" defaultValue="&quot;Int32&quot;" alwaysStopAt="true"/>
+    <context><option name="OBJECT_PASCAL_BLAISE" value="true"/></context>
+  </template>
+
+  <template name="prop" value="property $NAME$: $TYPE$ read F$NAME$ write F$NAME$;"
+            description="property backed by a field" toReformat="true" toShortenFQNames="false">
+    <variable name="NAME" expression="" defaultValue="&quot;Value&quot;" alwaysStopAt="true"/>
+    <variable name="TYPE" expression="" defaultValue="&quot;Int32&quot;" alwaysStopAt="true"/>
+    <context><option name="OBJECT_PASCAL_BLAISE" value="true"/></context>
+  </template>
+
+  <template name="propro" value="property $NAME$: $TYPE$ read F$NAME$;"
+            description="read-only property" toReformat="true" toShortenFQNames="false">
+    <variable name="NAME" expression="" defaultValue="&quot;Count&quot;" alwaysStopAt="true"/>
+    <variable name="TYPE" expression="" defaultValue="&quot;Int32&quot;" alwaysStopAt="true"/>
+    <context><option name="OBJECT_PASCAL_BLAISE" value="true"/></context>
+  </template>
+
+  <template name="unit" value="unit $NAME$;&#10;&#10;interface&#10;&#10;$END$&#10;&#10;implementation&#10;&#10;end."
+            description="unit skeleton" toReformat="false" toShortenFQNames="false">
+    <variable name="NAME" expression="" defaultValue="&quot;MyUnit&quot;" alwaysStopAt="true"/>
+    <context><option name="OBJECT_PASCAL_BLAISE" value="true"/></context>
+  </template>
+
+</templateSet>

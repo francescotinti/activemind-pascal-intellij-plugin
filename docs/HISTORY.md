@@ -5470,3 +5470,11 @@ il dialetto del file (`dialectOf`), e in Blaise rifiuta anche le sei parole rise
 identificatori. Mutation check: tolte le quattro correzioni, quattro test rossi. Restano con il default Free
 Pascal i due dialoghi che validano mentre si scrive (`PascalNewClassDialog`, `PascalNewMemberDialog`): il
 piano che segue rifiuta comunque con il dialetto giusto.
+
+**Blaise, skeleton.** I template scrivevano `{$mode objfpc}{$H+}` e `Integer` in ogni progetto: Blaise ignora la
+prima e rifiuta il secondo («Unknown type 'Integer'»). File template: due skeleton Blaise accanto a quelli di
+Free Pascal, scelti da `PascalFileTemplates` (File | New e New Class). Live template: un contesto figlio
+`OBJECT_PASCAL_BLAISE` (`baseContextId`), così i dodici template uguali restano uno solo, e i quattro che
+differiscono si spengono lì (`value="false"`) e hanno la loro grafia Blaise in un secondo gruppo, stessa
+abbreviazione. Nessuna API nuova: `TemplateContextType` e l'EP `liveTemplateContext` erano già in uso (letto
+dagli XML dei jar 262 e 263).
