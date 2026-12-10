@@ -5487,3 +5487,12 @@ numero di parametri diverso; `(N, S) ->`, che è **un** elemento con due nomi, q
 tipi diversi (test). Il primo fixture aveva un `var` di blocco nel corpo del programma, che la 0.16.2 rifiuta
 («only allowed inside a routine»): corretto prima del commit — la misura precede il test anche quando il test
 è già verde.
+
+**Blaise, schede di documentazione** (aperto di ROADMAP). Sotto Blaise `Ctrl+Q` su un nome fornito non mostrava
+nulla, per decisione: le schede descrivono Free Pascal. `BlaiseBuiltinDocumentation` ne ha di proprie, e **ogni
+frase è misurata eseguendo un programma compilato con la 0.16.2**: `SizeOf` dei tipi (`Int`, `UInt`, `Float` =
+8 byte su linux-x86_64), `MaxInt` = 9223372036854775807, `Pos('b','abc')` = 1 e `Copy('abcd',2,2)` = 'cd' — le
+stringhe sono **a base zero** e `S[0]` è un numero —, `Round(2.5)` = 2, `GetMem` è una funzione. Sono le
+differenze che il testo di Free Pascal avrebbe sbagliato. 75 nomi su ~140: chi non è stato misurato non ha
+scheda (test), e nessuna scheda sta fuori dalla tabella dei nomi (test). Le firme mostrano la forma della
+chiamata, non tipi che nessuno ha letto dal compilatore.

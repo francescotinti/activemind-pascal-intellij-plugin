@@ -156,22 +156,26 @@ object PascalBuiltinDocumentation {
     /** The documentation html for a builtin, or null when [name] is not one. */
     fun render(name: String): String? {
         val entry = ENTRIES[name.toPascalKey()] ?: return null
-        val shown = PascalBuiltins.presentable(name)
-        return buildString {
+        return builtinCardHtml(entry.signature, entry.description, entry.kind, PascalBuiltins.presentable(name))
+    }
+}
+
+/** One card: signature, description, and the table that says there is no declaration to go to. */
+internal fun builtinCardHtml(signature: String, description: String, kind: String, shown: String): String {
+    fun String.escapeHtml(): String = replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    return buildString {
+        run {
             append("<div class='definition'><pre>")
-            append(entry.signature.escapeHtml())
+            append(signature.escapeHtml())
             append("</pre></div>")
             append("<div class='content'>")
-            append(entry.description.escapeHtml().replace(Regex("`([^`]+)`"), "<code>$1</code>"))
+            append(description.escapeHtml().replace(Regex("`([^`]+)`"), "<code>$1</code>"))
             append("</div>")
             append("<table class='sections'>")
-            append("<tr><td valign='top' class='section'><p>Kind</td><td valign='top'>built-in ${entry.kind}</td></tr>")
+            append("<tr><td valign='top' class='section'><p>Kind</td><td valign='top'>built-in ${kind}</td></tr>")
             append("<tr><td valign='top' class='section'><p>Name</td><td valign='top'>${shown.escapeHtml()}</td></tr>")
             append("<tr><td valign='top' class='section'><p>Declared</td><td valign='top'>by the compiler, without a unit: there is no declaration to go to</td></tr>")
             append("</table>")
         }
     }
-
-    private fun String.escapeHtml(): String =
-        replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 }

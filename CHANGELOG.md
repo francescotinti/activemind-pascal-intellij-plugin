@@ -44,6 +44,9 @@ Engineering detail — decisions, verified facts and things deliberately left ou
 - **Blaise: a lambda's untyped parameter has a type.** In `U := B -> B.Count` the parameter takes its type from
   the closure type on the left, so its members resolve, complete and navigate. Known limit: a lambda passed
   as an argument, and `(A, B) ->` when the two positions have different types.
+- **Blaise: Quick Documentation for the compiler's own names.** `Ctrl+Q` on `Int32`, `Pos`, `Copy`, `MaxInt`,
+  `Exit`… in a Blaise project shows a card that describes Blaise — `Pos` and `Copy` count from zero, `MaxInt`
+  is 64 bits wide — for the 75 names measured; the others have none rather than Free Pascal's text.
 
 ## [1.50.0] — 2026-12-10
 

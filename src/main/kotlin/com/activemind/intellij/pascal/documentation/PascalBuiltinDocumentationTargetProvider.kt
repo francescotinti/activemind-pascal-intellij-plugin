@@ -2,6 +2,7 @@ package com.activemind.intellij.pascal.documentation
 
 import com.activemind.intellij.pascal.psi.PascalFile
 import com.activemind.intellij.pascal.psi.PascalTypes
+import com.activemind.intellij.pascal.resolve.BlaiseBuiltins
 import com.activemind.intellij.pascal.resolve.PascalBuiltins
 import com.activemind.intellij.pascal.toolchain.PascalCompilerDriver
 import com.intellij.model.Pointer
@@ -28,12 +29,17 @@ class PascalBuiltinDocumentationTargetProvider : DocumentationTargetProvider {
         if (file !is PascalFile) return emptyList()
         val identifier = identifierAt(file, offset) ?: return emptyList()
         val name = identifier.text
-        // The cards describe Free Pascal's intrinsics. Under another compiler the same name may mean something
-        // else (`Int` is a function there and a type in Blaise), so nothing is shown rather than fpc's text.
-        if (PascalCompilerDriver.forProject(file.project).builtins !== PascalBuiltins) return emptyList()
-        if (!PascalBuiltins.isBuiltin(name) || PascalBuiltinDocumentation.render(name) == null) return emptyList()
+        // Each compiler has its own cards: the same name may mean something else (`Int` is a function to Free
+        // Pascal and a type in Blaise), so a name is described by the compiler that provides it or not at all.
+        val builtins = PascalCompilerDriver.forProject(file.project).builtins
+        val html = when {
+            !builtins.isBuiltin(name) -> null
+            builtins === PascalBuiltins -> PascalBuiltinDocumentation.render(name)
+            builtins === BlaiseBuiltins -> BlaiseBuiltinDocumentation.render(name)
+            else -> null
+        } ?: return emptyList()
         if (resolves(file, identifier)) return emptyList()
-        return listOf(PascalBuiltinDocumentationTarget(name))
+        return listOf(PascalBuiltinDocumentationTarget(builtins.presentable(name), html))
     }
 
     private fun identifierAt(file: PsiFile, offset: Int): PsiElement? {
@@ -49,13 +55,12 @@ class PascalBuiltinDocumentationTargetProvider : DocumentationTargetProvider {
     }
 }
 
-private class PascalBuiltinDocumentationTarget(private val name: String) : DocumentationTarget {
+private class PascalBuiltinDocumentationTarget(private val name: String, private val html: String) : DocumentationTarget {
 
     override fun createPointer(): Pointer<out DocumentationTarget> = Pointer.hardPointer(this)
 
     override fun computePresentation(): TargetPresentation =
-        TargetPresentation.builder(PascalBuiltins.presentable(name)).presentation()
+        TargetPresentation.builder(name).presentation()
 
-    override fun computeDocumentation(): DocumentationResult? =
-        PascalBuiltinDocumentation.render(name)?.let { DocumentationResult.documentation(it) }
+    override fun computeDocumentation(): DocumentationResult = DocumentationResult.documentation(html)
 }
