@@ -41,7 +41,7 @@ opinionated on purpose: a list of everything possible would help nobody choose.
   page itself and the opening of the project, which only the IDE shows.
 - 1612 tests green (37 opt-in platform tests skipped without their environment), `fpcIntegrationTest` 37/37
   against real fpc, gdb, PasBuild 1.11.1 and Blaise 0.16.2; Plugin Verifier reports `Compatible` against `262.8665.337`
-  (the compile target), `262.11879.100` (2026.2.4) and `263.7307.200` (2026.3), with no deprecated, experimental
+  (the compile target), `262.11879.100` (2026.2.4), `263.7307.200` (2026.3) and `263.9005.84` (2026.3.2), with no deprecated, experimental
   or internal API.
 - Corpus: **67.5 % of Free Pascal's own 7 595 source files parse with zero error elements** (5 129 files),
   at **5.67 error elements per 1000 lines** (17 325 elements) over 3.06 M lines, zero exceptions, zero files
@@ -314,7 +314,7 @@ a line is not.
   unit — in 1.20.0, **Change Signature** in 1.23.0, **Extract Routine** in 1.24.0 and **Move to another
   unit** in 1.25.0. §14.4 is complete.
 - **Keep `platformVerifyVersions` honest.** It names every IDE build in use beside the compile target
-  (2026.2.4 and 2026.3 today). An IDE upgrade that nobody reflects there silently narrows the matrix — and
+  (2026.2.4, 2026.3 and 2026.3.2 today). An IDE upgrade that nobody reflects there silently narrows the matrix — and
   the verifier does not see run-time threading rules anyway: 2026.3's paint-time lock prohibition was found
   by installing the ZIP, not by `verifyPlugin`. A new build gets a manual pass too.
 - **An update source for the plugin.** Since 2026.3 the IDE asks, for a plugin installed from disk, «Unable

@@ -4,7 +4,7 @@
 
 **Stato:** 1.52.0 · 1612 test verdi (37 opt-in saltati) · `fpcIntegrationTest` 37/37 · dettaglio in `docs/ROADMAP.md` «Where … stands»  
 **Target di compilazione:** IntelliJ IDEA 2026.2.0.1, build `262.8665.337`, `since-build 262`  
-**Verificato su:** `262.8665.337`, `262.11879.100` (2026.2.4) e `263.7307.200` (2026.3, la build in uso) — tutte `Compatible`  
+**Verificato su:** `262.8665.337`, `262.11879.100` (2026.2.4), `263.7307.200` (2026.3) e `263.9005.84` (2026.3.2, la build in uso) — tutte `Compatible`  
 **Plugin ID:** `com.activemind.pascal` — **permanente dopo la pubblicazione** · **Package radice:** `com.activemind.intellij.pascal` · **Vendor:** Active Mind · **Licenza:** Artistic License 2.0  
 **Toolchain Pascal:** FPC 3.2.3 di sviluppo, **3.2.2 minima supportata** · Lazarus 4.8 · GDB (18.1 in sviluppo), `gdbExecutablePath` vuoto = PATH · opzionali: PasBuild (minima 1.10.0), Blaise (minima 0.16.0)
 
@@ -183,7 +183,7 @@ girano in locale, e i difetti che solo il verifier trova si cercano in locale pr
 | Componente | Versione | Nota |
 |---|---:|---|
 | IntelliJ IDEA (compilazione) | `2026.2.0.1` | build `262.8665.337` |
-| IntelliJ IDEA (verifier) | `2026.2.0.1`, `2026.2.4`, `2026.3` | `platformVerifyVersions`; vedi §2.2 |
+| IntelliJ IDEA (verifier) | `2026.2.0.1`, `2026.2.4`, `2026.3`, `2026.3.2` | `platformVerifyVersions`; vedi §2.2 |
 | `since-build` | `262` | `until-build` non specificato — vedi §2.2 |
 | Java toolchain · target Kotlin/JVM | `25` | richiesta da IntelliJ Platform 2026.2+ |
 | Gradle Wrapper | `9.5.0` | massima pienamente supportata da Kotlin Gradle Plugin `2.4.10`; non passare a `9.6+` |

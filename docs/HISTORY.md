@@ -5605,3 +5605,12 @@ quindi non dato per fatto: quali pagine e quali forme sono state provate. **Trov
 uso è ora la 2026.3.2 (`263.9005.84`), che non è nella matrice del verifier (`platformVerifyVersions` risolve
 «2026.3» in `263.7307.200`): la prova a mano su quella build c'è stata, `verifyPlugin` no. Da aggiungere alla
 matrice (§2.2).
+
+**La 2026.3.2 entra nella matrice del verifier** (2026-12-20). L'IDE in uso era passato a `263.9005.84` senza che
+`platformVerifyVersions` lo seguisse: trovato leggendo `idea.log` per il gate della 1.52.0, non cercandolo.
+Aggiunta `2026.3.2` (la `2026.3` = `263.7307.200` resta); `verifyPlugin` sulla 1.52.0: `Compatible` su tutte e
+quattro le build, nessuna riga «usages of deprecated/experimental/internal API». Il conteggio grezzo
+`grep -ci "deprecated\|experimental\|internal"` del log dava 14: sono nomi di file dell'IDE appena scaricato
+(`jdk.internal.*`, `intellij.internal.jcef.jar`), non usi di API — al primo giro su una build nuova quel numero
+si legge, non si confronta con zero. Solo il verifier: suite e integrazione non rieseguite (nessun codice
+cambiato), `javap` sui jar della build nuova non fatto.
