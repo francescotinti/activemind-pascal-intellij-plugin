@@ -114,6 +114,8 @@ object PascalMemberResolution {
         val siblings = identifier.parent?.node?.getChildren(null) ?: return null
         val index = siblings.indexOfFirst { it.psi === identifier }
         if (index < 1 || siblings[index - 1].elementType != PascalTypes.DOT) return null
-        return siblings.take(index - 1).lastOrNull { it.psi != null }?.psi
+        // `F(x).b.c`, `a.F(x).b.c`: what stands before the dot is the argument list, and what types the receiver
+        // is the name that is called — its declaration is the routine, whose type is what it returns.
+        return siblings.take(index - 1).lastOrNull { it.psi != null && it.elementType != PascalTypes.ARGUMENT_LIST }?.psi
     }
 }

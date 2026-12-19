@@ -205,4 +205,49 @@ class PascalMemberResolveTest : BasePlatformTestCase() {
         assertTrue("member of the chain's last link, got $items", items.contains("Leaf"))
         assertFalse("must not offer the intermediate member again: $items", items.contains("Inner"))
     }
+    /**
+     * A member read from what a call returns: `F(x).Inner.Depth`, `M.Make(x).Inner.Depth` (compiled with fpc
+     * 3.2.3). The receiver of the link after the call was typed from the argument list, which holds no name,
+     * and the chain went silent there — found on a `.psp` page, `LocalNow(SystemOffset()).Date.Year` (1.52.0).
+     */
+    fun testAChainThroughACallIsTyped() {
+        val program = """
+            program Chain;
+            {${'$'}mode objfpc}
+            type
+              TInner = record
+                Depth: Integer;
+              end;
+              TOuter = record
+                Inner: TInner;
+              end;
+              TMaker = class
+                function Make(A: Integer): TOuter;
+              end;
+
+            function MakeOuter(A: Integer): TOuter;
+            begin
+              Result.Inner.Depth := A;
+            end;
+
+            function TMaker.Make(A: Integer): TOuter;
+            begin
+              Result.Inner.Depth := A;
+            end;
+
+            var
+              M: TMaker;
+            begin
+              M := TMaker.Create;
+              WriteLn(STATEMENT);
+            end.
+        """.trimIndent()
+        assertEquals("Depth", resolvedNameAtCaret(program.replace("STATEMENT", "MakeOuter(1).Inner.De<caret>pth")))
+        assertEquals("Depth", resolvedNameAtCaret(program.replace("STATEMENT", "M.Make(2).Inner.De<caret>pth")))
+
+        myFixture.configureByText("Test.pas", program.replace("WriteLn(STATEMENT);", "M.Make(2).Inner.<caret>"))
+        myFixture.completeBasic()
+        val items = myFixture.lookupElementStrings.orEmpty()
+        assertEquals(listOf("Depth"), items)
+    }
 }

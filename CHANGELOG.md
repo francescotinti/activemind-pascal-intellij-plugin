@@ -9,6 +9,11 @@ Engineering detail — decisions, verified facts and things deliberately left ou
 
 ## [Unreleased]
 
+### Fixed
+- **A member after a call is found.** `MakeOuter(1).Inner.Depth`, `M.Make(2).Inner.<Ctrl+Space>` — a chain
+  that goes on past what a function returns — lost navigation and completion from the second link on, in
+  every Pascal file.
+
 ## [1.51.0] — 2026-12-10
 
 The Blaise release: the rest of the language as Blaise 0.16.2 reads it, what it refuses said where it stands,
