@@ -5595,3 +5595,13 @@ cui è compilato il server delle pagine, che il plugin non prova). `verifyPlugin
 `work/gate-1.52.0/`. Corpus non eseguito: `Pascal.bnf` non è cambiato. **Non eseguiti, dell'owner:**
 l'installazione dello ZIP nell'IDE in uso, una pagina con una classe e una data, il contatore «Plugin to
 blame» (1 prima del gate), `runIde`. Nessun push, nessun tag.
+
+**1.52.0, passaggio dell'owner e pubblicazione** (2026-12-19). L'owner ha installato lo ZIP nell'IDE in uso e
+riferito «tutto bene»; poi push, tag `v1.52.0` su 7b19b6c e release GitHub con lo ZIP del gate. Letto in
+`idea.log`: il plugin caricato è la 1.52.0; il contatore «Plugin to blame» è passato da 1 a 2, e la riga nuova
+(23:20:38, al riavvio per l'installazione) incolpa **MCP Server 263.9005.85** di JetBrains («Not connected»),
+non questo plugin; nessuna riga SEVERE con `com.activemind` dopo l'installazione. Non riferito in dettaglio, e
+quindi non dato per fatto: quali pagine e quali forme sono state provate. **Trovato leggendo il log:** l'IDE in
+uso è ora la 2026.3.2 (`263.9005.84`), che non è nella matrice del verifier (`platformVerifyVersions` risolve
+«2026.3» in `263.7307.200`): la prova a mano su quella build c'è stata, `verifyPlugin` no. Da aggiungere alla
+matrice (§2.2).
