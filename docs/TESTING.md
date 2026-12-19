@@ -112,7 +112,7 @@ must leave the same instance with its context. The Evaluate dialog itself is `ru
 `myFixture.configureByText("x.psp", …)` gives the page; its Pascal tree is `file.viewProvider.getPsi(PspLanguage)`,
 its HTML tree `getPsi(HTMLLanguage.INSTANCE)`, and both must have the page's whole text. Fixtures are cut from
 the server project's own pages. `PspLexerTest` runs on a stock JVM (every character in one token, restart in
-the middle of a block). `PspScriptSubsetTest` holds the measurement of Pascal Script as two tables — pages the
+the middle of a block). `PspScriptSubsetTest` holds the measurement of the page interpreter as two tables — pages the
 real server compiled, pages it refused — and asserts no error on the first and an error on each of the second:
 a new form is measured on the server first (`.claude/rules/psp.md`) and then added to one of the two. Errors
 of the annotator are read with `myFixture.doHighlighting(HighlightSeverity.ERROR)`.

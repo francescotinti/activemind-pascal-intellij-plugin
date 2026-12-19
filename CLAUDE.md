@@ -161,9 +161,11 @@ dettaglio delle regole 2, 9, 11, 14, 21 è in `.claude/rules/stubs-and-indices.m
     l'uno, **rifiutata sotto l'altro**); nomi forniti e tipi primitivi si chiedono al `PascalCompilerDriver`.
     Il corpus di fpcsrc deve restare **identico** a ogni commit di dialetto, non «non peggiore».
 
-20. **Il compilatore di una pagina `.psp` è Pascal Script** (1.48.0): il formato è quello del traduttore del
-    server, una forma si accetta o si segnala solo dopo averla misurata sul server (`PspScriptSubsetTest` ne tiene
-    le due metà), e `Pascal.bnf` non viene toccato per le pagine — tutto sta nel lexer e nella radice di `psp/`.
+20. **Il compilatore di una pagina `.psp` è l'interprete del server** (`pspscript.pas`, scritto in Blaise, ramo
+    `main`; fino alla 1.51.0 era Pascal Script, che resta sul ramo `fpc` e dalla release successiva non si segue
+    più — owner, 2026-12-19): il formato è quello del traduttore del server, una forma si accetta o si segnala
+    solo dopo averla misurata sul server (`PspScriptSubsetTest` ne tiene le due metà), e `Pascal.bnf` non viene
+    toccato per le pagine — tutto sta nel lexer e nella radice di `psp/`.
 21. **Anche le direttive sono del compilatore** (1.51.0, ADR-0005 punto 10): Blaise 0.16 legge solo `IFDEF`,
     `IFNDEF`, `ELSE`, `ENDIF`, `DEFINE`, `UNDEF` fra graffe; ogni altra **non è una direttiva** (non apre né
     chiude nulla, quindi sposta `{$ELSE}`/`{$ENDIF}` attorno) e porta un avviso. L'evaluator segue il

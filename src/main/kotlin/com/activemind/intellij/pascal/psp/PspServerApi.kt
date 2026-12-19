@@ -18,9 +18,9 @@ import com.intellij.psi.util.PsiTreeUtil
  * What the server gives every page: `Request`, `Response`, `Server`, `Session`, `Application`, `DB`, their
  * classes and the global functions (`Write`, `FormatDateTime`…).
  *
- * The server registers them with Pascal Script at run time, so no source the project holds declares them.
+ * The server gives them to its page interpreter at run time, so no source the project holds declares them.
  * They are declared here instead, in `resources/psp/PspServerApi.pas`: a transcription of the server's
- * `ScriptOnUses` (the commit is named in that file), read once per project into a Pascal tree of its own.
+ * member lists (the commit is named in that file), read once per project into a Pascal tree of its own.
  * Real declarations and not a list of names, because member completion, Parameter Info and the documentation
  * card all work from a declaration (CLAUDE.md Appendice E: through PSI and resolve, never around them).
  *

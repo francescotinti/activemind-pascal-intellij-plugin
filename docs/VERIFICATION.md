@@ -467,4 +467,6 @@ della matrice senza righe di API deprecate, sperimentali o interne.
   dialetto eredita le registrazioni `language=` del linguaggio base, formatter compreso.
 
 Fatti su Pascal Script (commit 20c4c18, dietro il server `pspd`), misurati servendo 85 pagine: l'elenco è in
-`docs/HISTORY.md` alla stessa data e, eseguibile, in `PspScriptSubsetTest`.
+`docs/HISTORY.md` alla stessa data. **Sostituiti il 2026-12-19** dai fatti sull'interprete del server
+(`pspscript.pas`, server 13c99c6 compilato con Blaise), misurati servendo 159 pagine di forme e 190 di nomi:
+l'elenco è in `docs/HISTORY.md` a quella data e, eseguibile, in `PspScriptSubsetTest` e `PspServerApiTest`.

@@ -258,7 +258,7 @@ depend on the answer first.
 
 | Symptom | First check | Fix / reference |
 |---|---|---|
-| A `.psp` page marks valid Pascal as an error, or misses a wrong name | Pascal Script is the page's compiler; the server's names come from `PspServerApi.pas`, a site's own stay silent | re-measure on `pspd` (`.claude/rules/psp.md`, §28.31) |
+| A `.psp` page marks valid Pascal as an error, or misses a wrong name | the server's interpreter (branch `main`) is the page's compiler, Pascal Script until 1.51.0; the server's names come from `PspServerApi.pas`, a site's own stay silent | re-measure on `pspd` (`.claude/rules/psp.md`, §28.31) |
 | In a Blaise project the `{$ELSE}` branch of an `{$IF}` is grey, or an include's names do not resolve | by decision: Blaise does not read `{$IF}` nor `{$I}` | the warning on the directive says so (0-bis 21, `BlaiseDirectivesTest`) |
 | "X does nothing across files" | `.idea/modules.xml` + `.iml`; dumb mode; first reindex after a bump | add module / wait (§28.12) |
 | `Stub count (N) doesn't match stubbed node length (M)` | grammar changed without `stubVersion`; or `shouldCreateStub` ≠ builder | bump; verdict in `shouldCreateStub` (0-bis 2, 14) |
@@ -307,7 +307,7 @@ there is a guard that was paid for.
 
 
 `lang/ lexer/ parser/ psi/` + `src/main/grammar` (layer A; `psp/` is the `.psp` page: its own lexer and root over
-the same grammar, HTML as a second tree, judged by Pascal Script — measure a form on the server before accepting
+the same grammar, HTML as a second tree, judged by the server's page interpreter — measure a form on the server before accepting
 or reporting it) · `resolve/ types/ stubs/ index/ directives/` (B;
 `resolve/PascalFragmentHosts` is the hop from a debugger fragment to its host) · `project/` (C) · `toolchain/
 run/ debugger/mi debugger/gdb` (D; `gdb/GdbExceptions` for `fpc_raiseexception`, `gdb/GdbObjects` for a class

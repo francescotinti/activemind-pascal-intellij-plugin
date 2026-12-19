@@ -36,7 +36,7 @@ open class PascalFile(viewProvider: FileViewProvider, language: Language = Pasca
         get() = getCopyableUserData(FRAGMENT_CONTEXT)?.element
 
     /**
-     * The compiler of this file when it is not the project's: null for every Pascal file, Pascal Script for a
+     * The compiler of this file when it is not the project's: null for every Pascal file, the server's interpreter for a
      * page (`psp/PspFile`). Asked before the project's `PascalCompilerDriver` wherever names are provided.
      */
     open val ownCompiler: com.activemind.intellij.pascal.resolve.PascalFileCompiler?

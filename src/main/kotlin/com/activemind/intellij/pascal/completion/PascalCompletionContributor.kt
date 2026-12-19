@@ -198,7 +198,7 @@ private class PascalCompletionProvider : CompletionProvider<CompletionParameters
      */
     private fun addBuiltins(result: CompletionResultSet, position: PsiElement) {
         // The compiler decides which they are (ADR-0005): `Int32` under Blaise, `Integer` under fpc — and the
-        // file's own compiler before the project's: a page gets Pascal Script's, never `WriteLn` (1.49.0).
+        // file's own compiler before the project's: a page gets its interpreter's, never `WriteLn` (1.49.0).
         val builtins = position.ownCompiler()?.builtins
             ?: com.activemind.intellij.pascal.toolchain.PascalCompilerDriver.forProject(position.project).builtins
         builtins.presentableNames().forEach { name ->

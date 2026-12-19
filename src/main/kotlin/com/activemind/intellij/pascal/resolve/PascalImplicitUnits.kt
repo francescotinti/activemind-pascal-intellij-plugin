@@ -18,7 +18,7 @@ import com.intellij.psi.search.GlobalSearchScope
 object PascalImplicitUnits {
 
     fun namesFor(file: PascalFile): List<String> {
-        // The implicit units are the project's compiler's. A page is compiled by Pascal Script, which has no
+        // The implicit units are the project's compiler's. A page is compiled by its server, which has no
         // `System` unit, and the server's declarations stand outside any compiler of the project.
         if (!file.hasImplicitUnits) return emptyList()
         val settings = PascalToolchainSettings.getInstance(file.project)

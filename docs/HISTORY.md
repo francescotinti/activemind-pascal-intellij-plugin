@@ -5545,3 +5545,45 @@ nell'IDE in uso e provato un progetto Blaise: «funziona». Quello che il gate d
 eseguito per l'installazione e per il progetto Blaise. Non riferiti, e quindi non dati per fatti: il contatore
 `grep -c "Plugin to blame"` di `idea.log`, `runIde`, la pagina del wizard nelle sue combinazioni, il popup su
 `Request.` in una pagina `.psp`.
+
+**Pagine `.psp`: il compilatore è l'interprete del server, non più Pascal Script** (owner, 2026-12-19: «fino
+alla versione attuale del plugin seguiamo fpc e blaise. Dalla prossima release solo Blaise», letto — e detto
+nella sessione — come riferito alle sole pagine: Free Pascal per i file `.pas` non è toccato). Origine: l'elenco
+«da segnalare a chi mantiene il plugin» in fondo a `doc/NEXT_SESSION.md` del server; `doc/en/TECHNICAL.md` dice
+il resto: su `main` le pagine le esegue `pspscript.pas`, scritto in Blaise, e Pascal Script è rimasto sul ramo
+`fpc`. La regola 0-bis 20 nominava un compilatore che il server non usa più, e il confronto
+`PSP_SERVER_SOURCE` leggeva `src/pspengine.pas`, che non esiste più (`motore/src/main/pascal/`).
+Misurato sul `pspd` del server a 13c99c6 (`pspd/target/pspd --dev`, una pagina per forma e per nome; pagine e
+risposte in `work/psp-probe-blaise/`): 159 forme, 190 nomi. Rispetto a Pascal Script **non compilano più**
+enumerati, insiemi (tipo e `[a, b]`), `in`, array a lunghezza fissa, `with`, `goto` e `label`, tipi procedura e
+`@P`; **compilano** le classi (campi, metodi, costruttori, `class(Base)`, `virtual`, `override`, `abstract`,
+`inherited`, `is`, proprietà senza indice, `private`/`protected`/`public`, anche `strict` e `published`), le
+costanti tipizzate, l'assegnazione al nome della funzione. Restano rifiutati puntatori, intervalli, generici,
+`raise`, `on E`, `for … in`, routine annidate, parametri con default, `uses`…; nuovi rifiuti delle classi:
+metodi e variabili di classe, costanti nella classe, distruttori, proprietà con indice, `as`, helper, `class
+abstract`/`sealed`, direttive diverse da `forward`/`virtual`/`override`/`abstract`. Rifiutati e **non**
+segnalati, perché l'albero non li mostra: `T(O)`, due routine omonime, `class(TObject)`, `&nome`, una costante
+record, un'istruzione in `<%! %>`; e `{$IFDEF}`, che l'interprete legge come commento. Nomi: 21 tipi primitivi
+(il `case` di `ParseType`), 24 builtin (`FindBuiltin`); non ci sono più `Variant`, `PadL`, `Sqrt`, `Pi`,
+`Succ`, `SizeOf`, le funzioni delle eccezioni, `Now`, `Date`.
+Fatto: `PspScriptSubsetAnnotator` riscritto sulla misura, con le due tabelle di `PspScriptSubsetTest`
+**generate** dalla tabella della sonda (59 accettate, 61 rifiutate); `PspScriptCompiler`/`PspBuiltins` con i
+nomi e le parole chiave dell'interprete; `PspServerApi.pas` ritrascritta (date come record con campi e metodi,
+`FieldDate`…, tolte `Now`, `Date`, `ParseDateTime(fmt, s)`, `IsDate(fmt, s)`); il confronto con il server
+rilegge le liste nuove e copre anche builtin e tipi primitivi — confronta i **nomi**, non le firme, che vengono
+dal manuale e da `DateUtils`. La radice della pagina apre una dichiarazione anche su `constructor`: il corpo
+di un costruttore era «Unexpected 'constructor'». Una dichiarazione in un blocco `<% %>` è ora segnalata
+(misurata: var, const, type, procedure, function). I nomi delle classi (`PspScript…`) restano: il file del
+server si chiama `pspscript.pas`.
+Due difetti trovati per strada. (1) `LocalNow(SystemOffset()).Date.` non completava: il sintomo era in una
+pagina, la causa nel motore di ogni file Pascal — `precedingReceiverOf` prendeva per ricevitore la lista degli
+argomenti, che non ha un nome, e la catena taceva dal secondo anello dopo una chiamata (`F(x).A.B`,
+`O.M(x).A.B`). Ora salta la lista e tipizza il nome chiamato; fixture compilata con fpc 3.2.3
+(`PascalMemberResolveTest.testAChainThroughACallIsTyped`). (2) Il messaggio mostrava `''raise''` con gli
+apici doppi: il nome della forma entra in `{0}` senza passare da `MessageFormat`. Dalla 1.48.0, mai asserito.
+Mutation check: tolta la correzione della catena, la regola di `with`, quella delle dichiarazioni in `<% %>` e
+una funzione da `PspServerApi.pas`, cinque test rossi. `Pascal.bnf` non toccato, `stubVersion` invariato (una
+pagina non ha stub: `PspFileElementType` è un `IFileElementType`). **Non fatto:** `before.psp` e
+`<!--#include-->` (restano in ROADMAP, e pesano di più ora che le classi condivise del sito stanno lì), il
+controllo della visibilità (`private` sul server vale per la sola classe), le variabili di `pspbean`; nessun
+bump di versione, nessuna release; `verifyPlugin`, `fpcIntegrationTest` e l'IDE non eseguiti.

@@ -1,10 +1,12 @@
 package com.activemind.intellij.pascal.psp
 
 import com.activemind.intellij.pascal.inspections.PascalUnresolvedReferenceInspection
+import com.activemind.intellij.pascal.psi.PascalFieldDecl
 import com.activemind.intellij.pascal.psi.PascalPropertyDecl
 import com.activemind.intellij.pascal.psi.PascalRoutineDecl
 import com.activemind.intellij.pascal.psi.PascalTypeDecl
 import com.activemind.intellij.pascal.psi.PascalVarDecl
+import com.activemind.intellij.pascal.resolve.PascalDeclaredNames
 import com.intellij.psi.PsiErrorElement
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
@@ -16,9 +18,10 @@ import java.nio.file.Path
  * is completed and resolved in the editor (1.49.0), from the declarations in `psp/PspServerApi.pas`. And what
  * the page's compiler does not have is not offered: Free Pascal's own names, and a `uses` clause.
  *
- * The names were measured on the server on 2026-12-10 (`pspd --dev`, one page per name, server commit
- * c089623): everything asserted "offered" below compiled there, everything asserted "not offered" answered
- * "Unknown identifier" / "Unknown type".
+ * The names were measured on the server on 2026-12-19 (`pspd --dev`, one page per name, server commit
+ * 13c99c6, the interpreter written in Blaise): everything asserted "offered" below compiled there, everything
+ * asserted "not offered" answered "identificatore sconosciuto" / "tipo sconosciuto". Until 1.51.0 the names
+ * were Pascal Script's.
  */
 class PspServerApiTest : BasePlatformTestCase() {
 
@@ -67,7 +70,7 @@ class PspServerApiTest : BasePlatformTestCase() {
         assertTrue("resolved to: ${variable?.text}", variable is PascalVarDecl && variable.text.startsWith("Session: TPspSession"))
     }
 
-    /** Pascal Script refuses `uses`: accepting a name of another unit must not write one into the page. */
+    /** The interpreter refuses `uses`: accepting a name of another unit must not write one into the page. */
     fun testCompletionNeverWritesAUsesClauseIntoAPage() {
         myFixture.addFileToProject("Altra.pas", "unit Altra;\ninterface\nfunction LontanaDallaPagina: Integer;\nimplementation\nfunction LontanaDallaPagina: Integer;\nbegin\n  Result := 1;\nend;\nend.")
         val offered = offeredIn("<% Lontana<caret> %>")
@@ -79,15 +82,20 @@ class PspServerApiTest : BasePlatformTestCase() {
         assertTrue("offered: $inAUnit", inAUnit.any { it.contains("LontanaDallaPagina") })
     }
 
-    fun testTheBuiltinsOfAPageArePascalScriptsNotFreePascals() {
+    fun testTheBuiltinsOfAPageAreTheInterpretersNotFreePascals() {
         val writes = offeredIn("<% Writ<caret> %>")
         assertFalse("offered: $writes", "WriteLn" in writes)
         assertOffers("<% IntTo<caret> %>", "IntToStr")
-        assertOffers("<% Pad<caret> %>", "PadL", "PadR", "PadZ")
+        assertOffers("<% SetL<caret> %>", "SetLength")
         assertOffers("<%! var E: Ext<caret>; %>", "Extended")
+        // Pascal Script's own, measured "identificatore sconosciuto" on the interpreter.
+        val pads = offeredIn("<% Pad<caret> %>")
+        assertFalse("offered: $pads", pads.any { it.contains("PadL") })
         val types = offeredIn("<%! var X: T<caret>; %>")
         assertFalse("offered: $types", "TObject" in types)
-        assertFalse("offered: $types", "TDateTime" in types)
+        assertTrue("offered: $types", "TDateTime" in types && "TDate" in types && "TInstant" in types)
+        val variants = offeredIn("<%! var X: Vari<caret>; %>")
+        assertFalse("offered: $variants", variants.any { it.contains("Variant") })
 
         // In a Pascal file nothing changes: Free Pascal's names, and none of the server's.
         val unit = offeredIn("program P;\nbegin\n  Writ<caret>\nend.", "P.pas")
@@ -112,13 +120,35 @@ class PspServerApiTest : BasePlatformTestCase() {
         assertFalse("measured: Request.Free is 'Unknown identifier'. offered: $members", "Free" in members)
     }
 
-    fun testTheKeywordsOfAPageAreTheOnesPascalScriptAccepts() {
+    fun testTheKeywordsOfAPageAreTheOnesTheInterpreterAccepts() {
         assertOffers("<% whi<caret> %>", "while")
         assertOffers("<% proc<caret> %>", "procedure")
-        listOf("rai" to "raise", "inher" to "inherited", "us" to "uses", "cla" to "class", "resour" to "resourcestring").forEach { (typed, word) ->
+        assertOffers("<%! type T = cla<caret> %>", "class")
+        assertOffers("<% inher<caret> %>", "inherited")
+        listOf("rai" to "raise", "us" to "uses", "wit" to "with", "got" to "goto", "resour" to "resourcestring").forEach { (typed, word) ->
             val offered = offeredIn("<% $typed<caret> %>")
             assertFalse("$word offered: $offered", word in offered || offered.any { it.startsWith("inserted") && it.contains(word) })
         }
+    }
+
+    /** The dates are Blaise's records: fields and methods, through a variable and through a call. */
+    fun testADateIsCompletedAndResolved() {
+        assertOffers("<%! var D: TDate; %><% D.<caret> %>", "Year", "Month", "Day", "ToString", "DayOfWeek")
+        assertOffers("<% LocalNow(SystemOffset()).<caret> %>", "Date", "Time", "ToString")
+        assertOffers("<% LocalNow(SystemOffset()).Date.<caret> %>", "Year", "IsLeapYear")
+        assertOffers("<% DB.FieldInstant('c').<caret> %>", "ToUtcDateTime", "Nanoseconds")
+        assertOffers("<% Make<caret> %>", "MakeDate", "MakeInstantUtc")
+
+        myFixture.configureByText("d.psp", "<%! var D: TDate; %><%= D.To<caret>String() %>")
+        val method = myFixture.getReferenceAtCaretPositionWithAssertion().resolve()
+        assertTrue("resolved to: ${method?.text}", method is PascalRoutineDecl && method.text.startsWith("function ToString"))
+        assertEquals("TDate", PsiTreeUtil.getParentOfType(method, PascalTypeDecl::class.java)?.name)
+    }
+
+    /** Measured: `Now` and `Date` are "identificatore sconosciuto" since the dates became Blaise's. */
+    fun testTheDatesOfPascalScriptAreGone() {
+        val offered = offeredIn("<%= No<caret> %>")
+        assertFalse("offered: $offered", "Now" in offered || offered.any { it.startsWith("inserted") && it.contains("Now") })
     }
 
     /** A site's own objects and `before.psp` are not modelled, so an unknown name is still not an error. */
@@ -133,7 +163,10 @@ class PspServerApiTest : BasePlatformTestCase() {
         val file = declarations.first().containingFile
         assertEquals(emptyList<String>(), PsiTreeUtil.findChildrenOfType(file, PsiErrorElement::class.java).map { "${it.errorDescription} @${it.textOffset}" })
         assertEquals(
-            listOf("TPspRequest", "TPspResponse", "TPspServer", "TPspSession", "TPspApplication", "TPspQuery", "TPspDB"),
+            listOf(
+                "TTimeZoneOffset", "TDate", "TTime", "TDateTime", "TDuration", "TInstant",
+                "TPspRequest", "TPspResponse", "TPspServer", "TPspSession", "TPspApplication", "TPspQuery", "TPspDB",
+            ),
             declarations.filterIsInstance<PascalTypeDecl>().map { it.name },
         )
         assertEquals(
@@ -144,49 +177,84 @@ class PspServerApiTest : BasePlatformTestCase() {
 
     /**
      * The measurement itself, repeated when the server's source is at hand
-     * (`PSP_SERVER_SOURCE=~/IdeaProjects/pascalscript`): every name `ScriptOnUses` registers is declared in
-     * `PspServerApi.pas` under the same class, and nothing else is.
+     * (`PSP_SERVER_SOURCE=~/IdeaProjects/pascalscript`, branch `main`): every name in the server's own tables —
+     * the member lists of `pspengine.pas`, the dates of `pspdate.pas`, `FindBuiltin` and the type names of
+     * `pspscript.pas` — is declared in `PspServerApi.pas` or listed in [PspBuiltins], and nothing else is.
+     * The server's names are lower case, so the comparison is too.
      */
     fun testTheDeclarationsAreTheOnesTheServerRegisters() {
         val root = System.getenv("PSP_SERVER_SOURCE") ?: return
-        val source = Files.readString(Path.of(root, "src", "pspengine.pas"))
-        val body = source.substringAfter("function ScriptOnUses(").substringBefore("function CreateImporter")
-        assertTrue("ScriptOnUses not found in $root", body.length > 1000 && body.length < source.length)
+        val sources = Path.of(root, "motore", "src", "main", "pascal")
+        val engine = Files.readString(sources.resolve("pspengine.pas"))
+        val dates = Files.readString(sources.resolve("pspdate.pas"))
+        val script = Files.readString(sources.resolve("pspscript.pas"))
 
-        val registered = sortedSetOf<String>()
-        var owner = ""
-        val call = Regex("""(AddDelphiFunction|AddClassN|RegisterMethod|RegisterProperty|AddUsedVariableN)\((.*)\);""")
-        val heading = Regex("""(?:procedure|function)\s+(?:' \+ PspWriteProc \+ '|(\w+))""")
-        body.lines().forEach { line ->
-            val match = call.find(line) ?: return@forEach
-            val arguments = match.groupValues[2]
-            val quoted = Regex("'([^']*)'").findAll(arguments).map { it.groupValues[1] }.toList()
-            when (match.groupValues[1]) {
-                "AddDelphiFunction" -> registered += "function " + (heading.find(arguments)!!.groupValues[1].ifEmpty { "Write" })
-                "AddClassN" -> { owner = quoted.first(); registered += "class $owner" }
-                "RegisterMethod" -> registered += "$owner." + heading.find(arguments)!!.groupValues[1]
-                "RegisterProperty" -> registered += "$owner." + quoted.first()
-                "AddUsedVariableN" -> registered += "var ${quoted[0]}: ${quoted[1]}"
-            }
+        /** The words of `Name = ' a b ' + ' c ';` */
+        fun words(source: String, name: String): List<String> {
+            val value = Regex("""\b$name\s*=([^;]*);""").find(source)?.groupValues?.get(1) ?: error("$name not found in $root")
+            val quoted = Regex("'([^']*)'").findAll(value.replace(Regex("""\{[^}]*}"""), "")).joinToString(" ") { it.groupValues[1] }
+            return quoted.split(' ').filter { it.isNotBlank() }.also { check(it.isNotEmpty()) { "$name is empty" } }
         }
 
+        val registered = sortedSetOf<String>()
+        val statement = words(engine, "StatementMembers")
+        mapOf(
+            "request" to words(engine, "RequestMembers"),
+            "response" to words(engine, "ResponseMembers"),
+            "server" to words(engine, "ServerMembers"),
+            "session" to words(engine, "SessionMembers"),
+            "application" to words(engine, "ApplicationMembers"),
+            "db" to statement + words(engine, "DbOnlyMembers"),
+            "tpspquery" to statement + "close",
+        ).forEach { (owner, members) -> members.forEach { registered += "$owner.$it" } }
+        Regex("""Result\.AddObject\('(\w+)'""").findAll(engine).forEach { registered += "object " + it.groupValues[1].lowercase() }
+        Regex("""AddTypeName\('(\w+)'\)""").findAll(engine).forEach { registered += "type " + it.groupValues[1].lowercase() }
+        (words(engine, "FreeFunctions") + words(dates, "FreeNames")).forEach { registered += "function $it" }
+        registered += words(dates, "MethodNames")
+        val recordOf = Regex("""AddRecordType\('(\w+)', (\w+)\)""").findAll(dates).associate { it.groupValues[2] to it.groupValues[1].lowercase() }
+        assertEquals(6, recordOf.size)
+        recordOf.values.forEach { registered += "type $it" }
+        Regex("""AddField\((\w+), '(\w+)'""").findAll(dates).forEach { registered += recordOf.getValue(it.groupValues[1]) + "." + it.groupValues[2] }
+        val builtins = script.substringAfter("function FindBuiltin(").substringBefore("{ ---")
+        Regex("""(?m)^\s+'(\w+)':""").findAll(builtins).forEach { registered += "builtin " + it.groupValues[1] }
+        val typeNames = script.substringAfter("FailHere('atteso un tipo, trovato '").substringAfter("case Name of").substringBefore("else")
+        Regex("'(\\w+)'").findAll(typeNames).forEach { registered += "primitive " + it.groupValues[1] }
+        assertTrue("the server's tables were not read: $registered", registered.size > 150)
+
         val declared = sortedSetOf<String>()
-        PspServerApi.getInstance(project).declarations.forEach { declaration ->
+        val declarations = PspServerApi.getInstance(project).declarations
+        fun membersOf(type: PascalTypeDecl): List<String> =
+            (PsiTreeUtil.findChildrenOfType(type, PascalRoutineDecl::class.java).mapNotNull { it.name } +
+                PsiTreeUtil.findChildrenOfType(type, PascalPropertyDecl::class.java).mapNotNull { it.name } +
+                PsiTreeUtil.findChildrenOfType(type, PascalFieldDecl::class.java).flatMap { PascalDeclaredNames.of(it) })
+                .map { it.lowercase() }
+        val types = declarations.filterIsInstance<PascalTypeDecl>().associateBy { it.name.orEmpty() }
+        declarations.forEach { declaration ->
             when (declaration) {
-                is PascalRoutineDecl -> declared += "function ${declaration.name}"
-                is PascalVarDecl -> declared += "var ${declaration.name}: ${declaration.typeRef?.text}"
+                is PascalRoutineDecl -> declared += (if (declaration.name == "Write") "builtin " else "function ") + declaration.name!!.lowercase()
+                is PascalVarDecl -> {
+                    val owner = declaration.name!!.lowercase()
+                    declared += "object $owner"
+                    // Request['name'] is the member '' on the server: Item is the editor's name for it.
+                    membersOf(types.getValue(declaration.typeRef!!.text)).filter { "$owner.$it" != "request.item" }.forEach { declared += "$owner.$it" }
+                }
                 is PascalTypeDecl -> {
-                    declared += "class ${declaration.name}"
-                    PsiTreeUtil.findChildrenOfType(declaration, PascalRoutineDecl::class.java).forEach { declared += "${declaration.name}.${it.name}" }
-                    PsiTreeUtil.findChildrenOfType(declaration, PascalPropertyDecl::class.java).forEach { declared += "${declaration.name}.${it.name}" }
+                    val name = declaration.name!!.lowercase()
+                    // Of the classes only TPspQuery is a name of the server's; the others stand for the objects.
+                    if (name == "tpspquery" || !name.startsWith("tpsp")) {
+                        declared += "type $name"
+                        membersOf(declaration).forEach { declared += "$name.$it" }
+                    }
                 }
             }
         }
+        PspBuiltins.FUNCTION_NAMES.forEach { declared += "builtin " + it.lowercase() }
+        PspBuiltins.TYPE_NAMES.forEach { declared += "primitive " + it.lowercase() }
         assertEquals(registered.joinToString("\n"), declared.joinToString("\n"))
     }
 
     /**
-     * The server's API and a page are judged by Pascal Script whatever the project builds with: in a Blaise
+     * The server's API and a page are judged by the page interpreter whatever the project builds with: in a Blaise
      * project the API is still read without errors, and `Request.` still offers its members. (The API file
      * declares classes and properties, which the Blaise checks of 1.51.0 would mark if it were read as Blaise
      * and they applied — `class`, `default`, untyped parameters.)

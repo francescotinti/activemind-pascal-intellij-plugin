@@ -9,10 +9,32 @@ Engineering detail — decisions, verified facts and things deliberately left ou
 
 ## [Unreleased]
 
+### Changed
+- **Pascal Server Pages follow the server's current version.** A `.psp` page is now judged by the interpreter
+  of the server's `main` branch (written in Blaise) and no longer by Pascal Script. A page may declare classes
+  — fields, methods, constructors, `virtual`/`override`/`abstract`, `inherited`, properties,
+  `private`/`protected`/`public` — and typed constants; `with`, sets and enumerated types, `in`, arrays of a
+  fixed length, `goto`, procedure types, `Exit(value)`, a variable with an initial value and a declaration
+  written in a `<% %>` block are marked as errors, as that server refuses them. Completion offers the
+  interpreter's own names and keywords.
+- **The message reads "A Pascal Server Page does not accept …"**, and names its form in single quotes (the
+  doubled quotes of the earlier message were a defect).
+
+### Added
+- **Dates in a page.** `TDate`, `TTime`, `TDateTime`, `TDuration`, `TInstant`, `TTimeZoneOffset` with their
+  fields and methods, `MakeDate`, `ParseDate`, `LocalNow`, `InstantNow`, `DateAddDays`, `IsDate`,
+  `IsValidDate` and the rest, `DB.FieldDate`/`FieldTime`/`FieldDateTime`/`FieldInstant`: completed, with
+  parameters and navigation. `Now`, `Date` and the two-argument `ParseDateTime` and `IsDate` are gone, as on
+  the server.
+
 ### Fixed
 - **A member after a call is found.** `MakeOuter(1).Inner.Depth`, `M.Make(2).Inner.<Ctrl+Space>` — a chain
   that goes on past what a function returns — lost navigation and completion from the second link on, in
   every Pascal file.
+
+### Known limit
+- A site still on the server's `fpc` branch (Pascal Script) is followed up to 1.51.0: from this version its
+  pages show as errors forms that compile there.
 
 ## [1.51.0] — 2026-12-10
 

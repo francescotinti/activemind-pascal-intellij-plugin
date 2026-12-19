@@ -117,7 +117,7 @@ extensions → Delphi source compatibility that needs no proprietary SDK/designe
 semantics get a differential test against FPC before being marked supported (see `docs/TESTING.md`).
 
 **Pascal Server Pages (1.48.0).** A `.psp` page is read with the same grammar — no rule was added for it —
-and then narrowed to what Pascal Script compiles by `PspScriptSubsetAnnotator`. The matrix above is therefore
+and then narrowed to what the server's page interpreter compiles by `PspScriptSubsetAnnotator`. The matrix above is therefore
 not the matrix of a page: the measured list of what a page may contain is `PspScriptSubsetTest`.
 
 ---

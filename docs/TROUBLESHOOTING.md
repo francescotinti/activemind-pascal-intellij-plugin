@@ -452,13 +452,16 @@ fixture.
 
 **Cosa fare.** Impostarle tutte e quattro e contare il totale in `build/test-results/fpcIntegrationTest/*.xml`.
 
-## 28.31 Pagina `.psp`: «Pascal Script does not accept …», un nome sbagliato non segnalato, o tutto di un colore
+## 28.31 Pagina `.psp`: «A Pascal Server Page does not accept …», un nome sbagliato non segnalato, o tutto di un colore
 
-**Sintomo.** In una pagina una classe, un puntatore, `raise`, `for … in` sono errori benché Free Pascal li
-compili; oppure un nome inesistente non è segnalato; oppure il file si apre come testo semplice.
+**Sintomo.** In una pagina `with`, un insieme, un array a lunghezza fissa, un puntatore, `raise`, `for … in`
+sono errori benché Free Pascal li compili; oppure un nome inesistente non è segnalato; oppure il file si apre come testo semplice.
 
-**Causa.** (1) Una pagina la compila **Pascal Script**, che legge un sottoinsieme: l'editor segnala ciò che è
-stato misurato come rifiutato (elenco in `docs/HISTORY.md`, 2026-12-07). (2) I nomi che il server dà alla pagina
+**Causa.** (1) Una pagina la compila **l'interprete del server** (ramo `main`, scritto in Blaise), che legge un
+sottoinsieme: l'editor segnala ciò che è stato misurato come rifiutato (elenco in `docs/HISTORY.md`, 2026-12-19).
+Fino alla 1.51.0 il metro era Pascal Script (ramo `fpc` del server): un sito rimasto su quel ramo vede segnate
+dalla 1.52.0 forme che lì compilano (`with`, insiemi, `array[0..3]`, `goto`, `Now`) e non segnate le classi,
+che lì non compilano — per decisione (owner, 2026-12-19), non per difetto. (2) I nomi che il server dà alla pagina
 (`Request`, `Response`, `Session`, `Server`, `Application`, `DB`, `Write`…) sono completati dalla 1.49.0, da una
 copia della registrazione del server inclusa nel plugin; gli oggetti propri del sito e ciò che dichiara
 `before.psp` no, quindi in una pagina un nome non risolto non viene mai segnalato — anche quando è un errore di
@@ -466,7 +469,7 @@ battitura. Se un membro che il server ha non compare nel popup, la copia è indi
 (`.claude/rules/psp.md` dice come confrontarle). (3) Il supporto alle pagine è
 un modulo opzionale che richiede il supporto HTML dell'IDE; oppure un altro plugin ha preso l'estensione `psp`.
 
-**Cosa fare.** (1) Riscrivere la forma come Pascal Script la vuole (un `except` semplice al posto di `on E: T
-do`, array annidati al posto di più indici…); se il server compila una forma che l'editor segnala, è un difetto
+**Cosa fare.** (1) Riscrivere la forma come l'interprete la vuole (un `except` semplice al posto di `on E: T
+do`, `array of` e `SetLength` al posto di un array a lunghezza fissa, `Result` al posto di `Exit(valore)`…); se il server compila una forma che l'editor segnala, è un difetto
 della misura: rimisurare (`.claude/rules/psp.md`). (3) *Settings → Editor → File Types*: `*.psp` deve stare
 sotto «Pascal Server Page».

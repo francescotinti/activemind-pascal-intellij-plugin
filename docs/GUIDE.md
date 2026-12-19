@@ -165,16 +165,22 @@ PasBuild `project.xml` that declares `<compilers>` sets the compiler on import, 
 `--compiler` with the executable you configured.
 
 **Pascal Server Pages** *(since 1.48.0)*. A `.psp` file is HTML with Pascal blocks — `<% statements %>`,
-`<%= expression %>`, `<%! declarations %>` — which a Pascal Server Pages server runs as one Pascal Script
-program per page. The editor shows both languages at once: the HTML with the IDE's own HTML support, the
+`<%= expression %>`, `<%! declarations %>` — which a Pascal Server Pages server runs as one script
+per page. The editor shows both languages at once: the HTML with the IDE's own HTML support, the
 blocks as Pascal, with syntax errors, folding, and navigation, completion and rename of what the page declares,
-from any block to any other. A page is compiled by Pascal Script, not by Free Pascal, and the editor agrees
-with it: a form Pascal Script refuses (a class, a pointer type, `raise`, `for … in`, a routine inside a routine,
-a default parameter, a typed constant, `uses`…) is marked as an error that names it. What the server gives every page *(since 1.49.0)* —
+from any block to any other. A page is compiled by the server's own interpreter, not by Free Pascal, and the editor agrees
+with it: a form the interpreter refuses (`with`, a set, an enumerated type, an array of a fixed length, a pointer
+type, `raise`, `for … in`, a routine inside a routine, a default parameter, `uses`, a declaration in a `<% %>`
+block…) is marked as an error that names it. *Since 1.52.0* the interpreter is the one of the server's current
+version, written in Blaise: a page may declare classes (fields, methods, constructors, `virtual`, `override`,
+`abstract`, `inherited`, properties, `private`/`protected`/`public`), and the dates are Blaise's types — `TDate`,
+`TTime`, `TDateTime`, `TDuration`, `TInstant` — completed with their fields and methods. The server's earlier
+version, which ran pages with Pascal Script (its `fpc` branch), is followed up to 1.51.0 only: with 1.52.0 a
+page written for it shows as errors forms it compiles (`with`, sets, `array[0..3]`, `Now`). What the server gives every page *(since 1.49.0)* —
 `Request`, `Response`, `Server`, `Session`, `Application`, `DB`, the functions `Write`, `FormatDateTime`,
 `PasswordHash`… — is completed, with the members of each object after the dot, their parameters and *Go to
 Declaration* (it opens the plugin's own read-only description of the server's API). The popup in a page offers
-what Pascal Script has (`IntToStr`, `PadL`, `VarIsNull`…) and never Free Pascal's `WriteLn` or a name that
+what the interpreter has (`IntToStr`, `SetLength`, `MakeDate`…) and never Free Pascal's `WriteLn` or a name that
 would need a `uses` clause. The objects your site adds itself, and what `before.psp` or an included file
 declares, are not known to the editor: for that reason an unknown name in a page is never reported. *Reformat Code* leaves a page untouched, and a page is not run from the IDE.
 

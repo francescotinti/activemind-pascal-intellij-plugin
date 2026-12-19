@@ -33,8 +33,10 @@ opinionated on purpose: a list of everything possible would help nobody choose.
   the names and primitive types it provides — while a Free Pascal project is read as before. Not run before the
   release: the manual pass in the installed IDE.
 - **Pascal Server Pages** (1.48.0): `.psp` pages open with two trees, Pascal and HTML, and are judged by what
-  Pascal Script was measured to compile; `Pascal.bnf` unchanged, so the corpus numbers below are 1.47.0's.
-  Since 1.49.0 the server's objects (`Request`, `Response`, `DB`…) are completed in a page.
+  their compiler was measured to compile; `Pascal.bnf` unchanged, so the corpus numbers below are 1.47.0's.
+  Since 1.49.0 the server's objects (`Request`, `Response`, `DB`…) are completed in a page. **Not released
+  yet (for 1.52.0):** the compiler of a page is the server's own interpreter (branch `main`, written in Blaise)
+  and no longer Pascal Script — owner, 2026-12-19; both tables and every name re-measured on that server.
 - **New Project** (1.50.0): compiler and its path, mode and FPC sources, PasBuild and its path, four starting
   shapes, a *Test tools* button; every shape is built by the real tools in the integration tests. Not run: the
   page itself and the opening of the project, which only the IDE shows.
@@ -404,17 +406,21 @@ window of PasBuild goals; the dependency tree; `publish` and registries; one IDE
 separate project and is still a prototype, so what follows waits for its format and its API to settle:
 
 - ~~**The names the server provides.**~~ Completed and resolved since 1.49.0 (owner's request, 2026-12-10),
-  from a copy of the server's registration bundled in the plugin; unknown names stay silent by the owner's
-  choice. **Still open:** the objects a site adds itself (`PspBeans.Add`) — a declarations file the project
+  from a copy of the server's member lists bundled in the plugin (re-transcribed from the Blaise server on 2026-12-19, dates included); unknown names stay silent by the owner's
+  choice. **Still open:** the objects a site adds itself (`pspbean`) — a declarations file the project
   points to would cover them; `before.psp` and `<!--#include-->`, whose declarations every page sees on the
   server and the editor does not; *checking* names, which needs all three first. The bundled copy follows the
   server by hand: `PSP_SERVER_SOURCE=<server> ./gradlew test --tests '*PspServerApi*'` says when it is behind.
 - **Exactness of the two block kinds**: a statement in `<%! %>` reported, a `<%! %>` inside a spanning
   statement accepted — each is what the server's translator does.
-- **The rest of the Pascal Script subset.** The forms are reported from a measurement (`PspScriptSubsetTest`);
-  measured as refused and still silent here: `Exit(value)`, assigning to the function's name, `&name`, a
-  label never set, a declaration in a `<% %>` block. To be re-measured when the server changes its Pascal
-  Script commit.
+- **The rest of the interpreter's subset** (re-measured on the Blaise server, 2026-12-19; `Exit(value)` and a
+  declaration in a `<% %>` block are reported since). The forms are reported from a measurement
+  (`PspScriptSubsetTest`); measured as refused and still silent here: a conversion `T(O)`, two routines of one
+  name, `class(TObject)`, `&name`, a record constant, a statement in a `<%! %>` block, and `{$IFDEF}`, which
+  the interpreter reads as a comment while the editor greys the dead branch. `private` is the class's alone on
+  the server (Delphi's `strict private`): the editor does not check visibility in a page. To be re-measured
+  when the server changes its interpreter; what the server reports for the plugin is at the end of its
+  `doc/NEXT_SESSION.md`.
 - ~~Pascal Script's own builtins instead of Free Pascal's in completion~~ (1.49.0, measured); formatting; a run
   configuration for the development server. None is planned until asked for.
 

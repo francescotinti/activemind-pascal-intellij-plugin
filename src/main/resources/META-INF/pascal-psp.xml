@@ -36,7 +36,7 @@
             language="Pascal Server Pages"
             implementationClass="com.activemind.intellij.pascal.psp.PspFormattingModelBuilder"/>
 
-        <!-- The compiler of a page is Pascal Script: what it was measured to refuse is an error here (ADR-0005).
+        <!-- The compiler of a page is the server's page interpreter: what it was measured to refuse is an error here (ADR-0005).
              Registered for "Object Pascal" on purpose: the platform picks annotators by the language of each
              ELEMENT, and the elements of a page are Pascal's own. The annotator looks at pages only. -->
         <annotator

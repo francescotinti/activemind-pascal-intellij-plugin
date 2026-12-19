@@ -62,18 +62,19 @@ attributes — no generated class is ever edited. Named declarations share `Pasc
 also extend `ASTWrapperPsiElement`.
 
 **Pascal Server Pages (1.48.0, `psp/`).** A `.psp` page is HTML with `<% statements %>`, `<%= expression %>`
-and `<%! declarations %>`, which a server translates into one Pascal Script program. It is two trees over one
+and `<%! declarations %>`, which a server translates into one script. It is two trees over one
 document (`PspFileViewProvider`): the HTML, cut out with `TemplateDataElementType`, and the Pascal of the
 blocks — a `PspFile`, which is a `PascalFile` under `PspLanguage`, a *dialect* of `PascalLanguage`. Being a
 dialect is what makes the rest of the plugin apply unchanged: the elements are Pascal's own. `Pascal.bnf` knows
 nothing of pages. `PspLexer` gives HTML, delimiters and Pascal tokens; its parser view turns the delimiters
 into white space, the `%>` of an expression block into `;` and the `%>` of a declaration block into a stop
 token, and `PspFileElementType` then enters the grammar's public `declaration` and `statementList` rules as
-the debugger fragment enters `expr`. The compiler of a page is Pascal Script, so `PspScriptSubsetAnnotator`
+the debugger fragment enters `expr`. The compiler of a page is the server's own interpreter (`pspscript.pas` on the server's `main` branch; Pascal
+Script until 1.51.0), so `PspScriptSubsetAnnotator`
 reports the forms it was measured to refuse (ADR-0005's principle, applied on the tree instead of in the
 grammar because here the dialect only takes away). Names the server registers at run time are in no source
 of the project: `PspServerApi` declares them (1.49.0) — `resources/psp/PspServerApi.pas`, a transcription of
-the server's `ScriptOnUses`, read once per project into a Pascal tree that is not indexed. A page reaches
+the server's member lists, read once per project into a Pascal tree that is not indexed. A page reaches
 them through `PascalFile.ownCompiler` (`resolve/PascalFileCompiler`): the compiler of ONE file when it is not
 the project's. `PspScriptCompiler` is the only one; the scope walk yields its declarations after the page's
 own, the implicit units and the cross-unit completion stage stand down, and completion takes its builtins and

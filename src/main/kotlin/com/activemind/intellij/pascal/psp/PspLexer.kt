@@ -13,8 +13,8 @@ import com.intellij.psi.tree.IElementType
  * block opens at `<%` and ends at the **first** `%>` in the text, whatever Pascal token that falls in —
  * the translator searches the text, so a `%>` inside a string or a comment ends the block there too.
  *
- * Pascal Script reads Delphi's Pascal, so the blocks are lexed in the Free Pascal dialect whatever the
- * project's compiler is.
+ * The server's page interpreter reads classic Pascal (it is written in Blaise and does not read Blaise's
+ * dialect), so the blocks are lexed in the Free Pascal dialect whatever the project's compiler is.
  *
  * @param forParser the parser's view, which differs in two closing delimiters. The `%>` of
  *   `<%= expression %>` is a `;`: the translator writes `Write(expression);` for such a block, the grammar

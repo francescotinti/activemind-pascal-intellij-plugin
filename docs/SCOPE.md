@@ -110,7 +110,7 @@ Fasi successive:
 - `.cfg`
 - `project.xml` di PasBuild (letto come progetto, ADR-0004; resta un file XML per l'editor);
 - `.psp`, le pagine Pascal Server Pages — consegnate nella 1.48.0: HTML e Pascal insieme nell'editor, giudicate
-  da ciò che Pascal Script compila. Il server che le esegue è un progetto a parte e resta fuori ambito, come
+  da ciò che l'interprete del server compila (ramo `main`, dalla 1.52.0; prima Pascal Script). Il server che le esegue è un progetto a parte e resta fuori ambito, come
   l'esecuzione o il debug di una pagina dall'IDE;
 - eventuali manifest/package metadata FPC.
 

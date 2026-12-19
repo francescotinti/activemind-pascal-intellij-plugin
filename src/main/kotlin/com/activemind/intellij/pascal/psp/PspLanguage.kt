@@ -10,7 +10,7 @@ import javax.swing.Icon
 
 /**
  * The Pascal of a Pascal Server Page (`.psp`): HTML with `<% statements %>`, `<%= expression %>` and
- * `<%! declarations %>`, which the server translates into **one** Pascal Script program per page.
+ * `<%! declarations %>`, which the server translates into **one** script per page.
  *
  * A dialect of [PascalLanguage]: the tree is made of the same elements, so resolution, completion,
  * folding and the rest apply without knowing a page exists. What a page does differently — its lexer, its

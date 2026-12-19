@@ -25,7 +25,7 @@ class PspFile(viewProvider: FileViewProvider) : PascalFile(viewProvider, PspLang
     override fun getFileType(): com.intellij.openapi.fileTypes.FileType = PspFileType
     override fun toString(): String = "Pascal Server Page"
 
-    /** The compiler of a page is Pascal Script, whatever the project compiles its units with. */
+    /** The compiler of a page is the server's page interpreter, whatever the project compiles its units with. */
     override val ownCompiler: com.activemind.intellij.pascal.resolve.PascalFileCompiler
         get() = PspScriptCompiler
 }
@@ -104,6 +104,8 @@ class PspFileElementType : IFileElementType("PSP_FILE", PspLanguage) {
     private companion object {
         val DECLARATION_STARTS: TokenSet = TokenSet.create(
             PascalTypes.VAR, PascalTypes.TYPE, PascalTypes.CONST, PascalTypes.PROCEDURE, PascalTypes.FUNCTION, PascalTypes.LABEL,
+            // The body of a constructor of a class the page declares (1.52.0); a destructor, so that it is named as refused.
+            PascalTypes.CONSTRUCTOR, PascalTypes.DESTRUCTOR,
         )
     }
 }
