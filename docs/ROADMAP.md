@@ -7,7 +7,7 @@ What a 2.0 would need, why, and what it would cost. Written 2026-07-28; last rev
 state was reached and what remains unproven. This file is the only forward-looking document, and it is
 opinionated on purpose: a list of everything possible would help nobody choose.
 
-## Where 1.51.0 stands
+## Where 1.52.0 stands
 
 - **The debugger exists** (1.37.0, ADR-0003): Linux x86_64 with GDB/MI — breakpoints, continue/pause/stop,
   step over/into/out (into stays in the project's code), call stack, locals and arguments with strings as
@@ -34,13 +34,12 @@ opinionated on purpose: a list of everything possible would help nobody choose.
   release: the manual pass in the installed IDE.
 - **Pascal Server Pages** (1.48.0): `.psp` pages open with two trees, Pascal and HTML, and are judged by what
   their compiler was measured to compile; `Pascal.bnf` unchanged, so the corpus numbers below are 1.47.0's.
-  Since 1.49.0 the server's objects (`Request`, `Response`, `DB`…) are completed in a page. **Not released
-  yet (for 1.52.0):** the compiler of a page is the server's own interpreter (branch `main`, written in Blaise)
+  Since 1.49.0 the server's objects (`Request`, `Response`, `DB`…) are completed in a page. **Since 1.52.0** the compiler of a page is the server's own interpreter (branch `main`, written in Blaise)
   and no longer Pascal Script — owner, 2026-12-19; both tables and every name re-measured on that server.
 - **New Project** (1.50.0): compiler and its path, mode and FPC sources, PasBuild and its path, four starting
   shapes, a *Test tools* button; every shape is built by the real tools in the integration tests. Not run: the
   page itself and the opening of the project, which only the IDE shows.
-- 1608 tests green (37 opt-in platform tests skipped without their environment), `fpcIntegrationTest` 37/37
+- 1612 tests green (37 opt-in platform tests skipped without their environment), `fpcIntegrationTest` 37/37
   against real fpc, gdb, PasBuild 1.11.1 and Blaise 0.16.2; Plugin Verifier reports `Compatible` against `262.8665.337`
   (the compile target), `262.11879.100` (2026.2.4) and `263.7307.200` (2026.3), with no deprecated, experimental
   or internal API.

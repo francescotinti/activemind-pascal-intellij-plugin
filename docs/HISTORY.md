@@ -5587,3 +5587,11 @@ pagina non ha stub: `PspFileElementType` è un `IFileElementType`). **Non fatto:
 `<!--#include-->` (restano in ROADMAP, e pesano di più ora che le classi condivise del sito stanno lì), il
 controllo della visibilità (`private` sul server vale per la sola classe), le variabili di `pspbean`; nessun
 bump di versione, nessuna release; `verifyPlugin`, `fpcIntegrationTest` e l'IDE non eseguiti.
+
+**1.52.0, gate** (2026-12-19). Suite con la RTL e `PSP_SERVER_SOURCE`: 1612 verdi, 37 opt-in saltati.
+`fpcIntegrationTest --rerun` 37/37 (fpc 3.2.3, gdb 18.1, PasBuild 1.11.1, Blaise 0.16.2 — non il Blaise 0.17 con
+cui è compilato il server delle pagine, che il plugin non prova). `verifyPlugin` `Compatible` su 262.8665.337,
+262.11879.100 e 263.7307.200, senza righe su API deprecate, sperimentali o interne. ZIP in
+`work/gate-1.52.0/`. Corpus non eseguito: `Pascal.bnf` non è cambiato. **Non eseguiti, dell'owner:**
+l'installazione dello ZIP nell'IDE in uso, una pagina con una classe e una data, il contatore «Plugin to
+blame» (1 prima del gate), `runIde`. Nessun push, nessun tag.

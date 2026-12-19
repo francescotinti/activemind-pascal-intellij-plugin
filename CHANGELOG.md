@@ -9,6 +9,11 @@ Engineering detail — decisions, verified facts and things deliberately left ou
 
 ## [Unreleased]
 
+## [1.52.0] — 2026-12-19
+
+Pascal Server Pages follow the server's current version: a page is judged by the interpreter written in Blaise,
+with classes and Blaise's dates. Pascal files are read as before, plus one fix.
+
 ### Changed
 - **Pascal Server Pages follow the server's current version.** A `.psp` page is now judged by the interpreter
   of the server's `main` branch (written in Blaise) and no longer by Pascal Script. A page may declare classes
